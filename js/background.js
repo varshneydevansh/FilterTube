@@ -4808,6 +4808,7 @@ async function getCompiledSettings(sender = null, profileType = null, forceRefre
             compiledSettings.hideSearchShelves = boolFromV4('hideSearchShelves', items.hideSearchShelves || false);
 
             const profileSettings = activeProfile?.settings || {};
+            compiledSettings.searchFilters = profileSettings.searchFilters && typeof profileSettings.searchFilters === "object" ? profileSettings.searchFilters : null;
             const profileContentFilters = (() => {
                 try {
                     if (shouldUseKidsProfile) {

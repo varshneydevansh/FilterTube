@@ -149,7 +149,7 @@
                 "js/content/content_playback_response.js",
                 "js/filter_logic.js",
                 "js/seed.js",
-                "js/shared/identity.js", "js/shared/view_count.js",
+                "js/shared/identity.js", "js/shared/view_count.js", "js/shared/search_filters.js",
                 "js/shared/search_suggestions_filter.js", "js/content/search_suggestions_dom.js", "js/shared/feed_guard.js", "js/content/admission_overlay.js",
                 "data/ui_locales/*.json",
                 "assets/images/homepage_hero_day.mp4",
