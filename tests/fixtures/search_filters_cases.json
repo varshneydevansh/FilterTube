@@ -1,0 +1,547 @@
+{
+ "comment": "Shared conformance cases for js/shared/search_filters.js and Android SearchFilterEngine.kt. Both test suites must pass every case.",
+ "nowMs": 1765500000000,
+ "records": {
+  "longOld": {
+   "title": "Learn Kotlin coroutines",
+   "description": "A full course on flows",
+   "channelName": "Code Academy",
+   "durationSeconds": 3600,
+   "viewCount": 1200000,
+   "publishedAtMs": 1734000000000,
+   "isShort": false
+  },
+  "shortNew": {
+   "title": "Funny cat #shorts",
+   "description": null,
+   "channelName": "Cat Clips",
+   "durationSeconds": 30,
+   "viewCount": 5000,
+   "publishedAtMs": 1765450000000,
+   "isShort": true
+  },
+  "midWeek": {
+   "title": "Kotlin tips for beginners",
+   "description": "Tips and tricks",
+   "channelName": "Dev Daily",
+   "durationSeconds": 600,
+   "viewCount": 70000,
+   "publishedAtMs": 1765000000000,
+   "isShort": false
+  },
+  "unknown": {
+   "title": "Mystery upload",
+   "channelName": "Somebody",
+   "isShort": false
+  },
+  "approxOld": {
+   "title": "Old talk",
+   "channelName": "Talks",
+   "viewCount": 900,
+   "publishedAtMs": 1700000000000,
+   "publishedExact": false,
+   "isShort": false
+  },
+  "exactNew": {
+   "title": "Fresh talk",
+   "channelName": "Talks",
+   "viewCount": 900,
+   "publishedAtMs": 1765480000000,
+   "publishedExact": true,
+   "isShort": false
+  }
+ },
+ "matchCases": [
+  {
+   "name": "disabled keeps everything",
+   "settings": {
+    "enabled": false,
+    "shortsMode": "hide"
+   },
+   "keep": [
+    "longOld",
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "hide short videos",
+   "settings": {
+    "shortsMode": "hide"
+   },
+   "keep": [
+    "longOld",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "only short videos",
+   "settings": {
+    "shortsMode": "only"
+   },
+   "keep": [
+    "shortNew"
+   ]
+  },
+  {
+   "name": "this week",
+   "settings": {
+    "datePreset": "week"
+   },
+   "keep": [
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "today",
+   "settings": {
+    "datePreset": "today"
+   },
+   "keep": [
+    "shortNew",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "custom range",
+   "settings": {
+    "datePreset": "custom",
+    "publishedAfterMs": 1760000000000,
+    "publishedBeforeMs": 1765100000000
+   },
+   "keep": [
+    "midWeek",
+    "unknown",
+    "approxOld"
+   ]
+  },
+  {
+   "name": "duration between 5 and 30 minutes",
+   "settings": {
+    "durationMinSeconds": 300,
+    "durationMaxSeconds": 1800
+   },
+   "keep": [
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "views at least 10k",
+   "settings": {
+    "viewsMin": 10000
+   },
+   "keep": [
+    "longOld",
+    "midWeek",
+    "unknown"
+   ]
+  },
+  {
+   "name": "views at most 100k",
+   "settings": {
+    "viewsMax": "100000"
+   },
+   "keep": [
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "views per day at least 5000",
+   "settings": {
+    "viewsPerDayMin": 5000
+   },
+   "keep": [
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld"
+   ]
+  },
+  {
+   "name": "title must include all terms",
+   "settings": {
+    "titleInclude": [
+     "kotlin",
+     "TIPS"
+    ]
+   },
+   "keep": [
+    "midWeek"
+   ]
+  },
+  {
+   "name": "title include from comma text",
+   "settings": {
+    "titleInclude": "kotlin"
+   },
+   "keep": [
+    "longOld",
+    "midWeek"
+   ]
+  },
+  {
+   "name": "title exclude",
+   "settings": {
+    "titleExclude": [
+     "cat",
+     "mystery"
+    ]
+   },
+   "keep": [
+    "longOld",
+    "midWeek",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "description include skips missing",
+   "settings": {
+    "descriptionInclude": [
+     "course"
+    ]
+   },
+   "keep": [
+    "longOld",
+    "shortNew",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "description exclude",
+   "settings": {
+    "descriptionExclude": [
+     "tricks"
+    ]
+   },
+   "keep": [
+    "longOld",
+    "shortNew",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "exclude channel keyword",
+   "settings": {
+    "excludeChannelKeywords": [
+     "academy",
+     " daily "
+    ]
+   },
+   "keep": [
+    "shortNew",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "bad values fall back",
+   "settings": {
+    "shortsMode": "bogus",
+    "viewsMin": -5,
+    "durationMaxSeconds": "abc",
+    "futureKey": 1
+   },
+   "keep": [
+    "longOld",
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "exact date hides old, approximate waits",
+   "settings": {
+    "datePreset": "today"
+   },
+   "keep": [
+    "shortNew",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  }
+ ],
+ "sortCases": [
+  {
+   "name": "relevance keeps order",
+   "settings": {
+    "sortBy": "relevance"
+   },
+   "order": [
+    "longOld",
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "newest first",
+   "settings": {
+    "sortBy": "date"
+   },
+   "order": [
+    "exactNew",
+    "shortNew",
+    "midWeek",
+    "longOld",
+    "approxOld",
+    "unknown"
+   ]
+  },
+  {
+   "name": "oldest first",
+   "settings": {
+    "sortBy": "date",
+    "sortAscending": true
+   },
+   "order": [
+    "approxOld",
+    "longOld",
+    "midWeek",
+    "shortNew",
+    "exactNew",
+    "unknown"
+   ]
+  },
+  {
+   "name": "most views",
+   "settings": {
+    "sortBy": "views"
+   },
+   "order": [
+    "longOld",
+    "midWeek",
+    "shortNew",
+    "approxOld",
+    "exactNew",
+    "unknown"
+   ]
+  },
+  {
+   "name": "views per day",
+   "settings": {
+    "sortBy": "viewsPerDay"
+   },
+   "order": [
+    "midWeek",
+    "shortNew",
+    "longOld",
+    "exactNew",
+    "approxOld",
+    "unknown"
+   ]
+  },
+  {
+   "name": "shortest first",
+   "settings": {
+    "sortBy": "duration",
+    "sortAscending": true
+   },
+   "order": [
+    "shortNew",
+    "midWeek",
+    "longOld",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  },
+  {
+   "name": "sort ignored when disabled",
+   "settings": {
+    "sortBy": "views",
+    "enabled": false
+   },
+   "order": [
+    "longOld",
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  }
+ ],
+ "activeCases": [
+  {
+   "settings": {},
+   "active": false
+  },
+  {
+   "settings": {
+    "datePreset": "custom"
+   },
+   "active": false
+  },
+  {
+   "settings": {
+    "viewsMin": 1
+   },
+   "active": true
+  },
+  {
+   "settings": {
+    "sortBy": "date"
+   },
+   "active": true
+  },
+  {
+   "settings": {
+    "sortBy": "date",
+    "enabled": false
+   },
+   "active": false
+  }
+ ],
+ "parseCases": {
+  "age": [
+   [
+    "3 days ago",
+    259200000
+   ],
+   [
+    "Streamed 2 hours ago",
+    7200000
+   ],
+   [
+    "1 year ago",
+    31536000000
+   ],
+   [
+    "5 minutes ago",
+    300000
+   ],
+   [
+    "Premiered Jan 3, 2024",
+    null
+   ]
+  ],
+  "clock": [
+   [
+    "12:34",
+    754
+   ],
+   [
+    "1:02:03",
+    3723
+   ],
+   [
+    "0:59",
+    59
+   ],
+   [
+    "LIVE",
+    null
+   ]
+  ],
+  "count": [
+   [
+    "1.2M views",
+    1200000
+   ],
+   [
+    "12,345 views",
+    12345
+   ],
+   [
+    "845K views",
+    845000
+   ],
+   [
+    "No views",
+    0
+   ],
+   [
+    "2.1B views",
+    2100000000
+   ],
+   [
+    "1,204 watching",
+    null
+   ],
+   [
+    "views",
+    null
+   ]
+  ],
+  "date": [
+   [
+    "2024-01-03",
+    1704240000000
+   ],
+   [
+    "2024-01-03T10:00:00-08:00",
+    1704304800000
+   ],
+   [
+    "3 days ago",
+    null
+   ]
+  ]
+ },
+ "pendingCases": [
+  {
+   "name": "date filter waits for approximate dates",
+   "settings": {
+    "datePreset": "week"
+   },
+   "pending": [
+    "longOld",
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld"
+   ]
+  },
+  {
+   "name": "no date rule never pending",
+   "settings": {
+    "viewsMin": 1
+   },
+   "pending": []
+  },
+  {
+   "name": "likes filter waits for likes",
+   "settings": {
+    "likesMin": 10
+   },
+   "pending": [
+    "longOld",
+    "shortNew",
+    "midWeek",
+    "unknown",
+    "approxOld",
+    "exactNew"
+   ]
+  }
+ ]
+}

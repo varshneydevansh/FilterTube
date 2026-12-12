@@ -671,6 +671,8 @@
         'videoWithContextRenderer', 'richGridMedia', 'lockupViewModel'
     ]);
 
+    const SEARCH_FILTER_RENDERERS = new Set(['videoRenderer', 'reelItemRenderer', 'shortsLockupViewModel', 'shortsLockupViewModelV2', 'lockupViewModel']);
+    const SEARCH_SHORT_RENDERERS = new Set(['reelItemRenderer', 'shortsLockupViewModel', 'shortsLockupViewModelV2']);
     const CHIP_RENDERERS = new Set([
         'relatedChipCloudRenderer',
         'chipCloudRenderer',
@@ -2797,7 +2799,7 @@
 
             const listMode = (this.settings.listMode === 'whitelist') ? 'whitelist' : 'blocklist';
             const needsChannelIdentity = this._hasChannelPolicyRules(listMode);
-            const needsSearchMetadata = this.debugEnabled || [
+            const needsSearchMetadata = this.debugEnabled || this._searchFiltersApply() || [
                 this.settings.filterKeywords,
                 this.settings.whitelistKeywords,
                 this.settings.filterKeywordsComments
@@ -2883,6 +2885,11 @@
             // Shorts filtering
             if (this.settings.hideAllShorts && (rendererType === 'reelItemRenderer' || rendererType === 'shortsLockupViewModel' || rendererType === 'shortsLockupViewModelV2')) {
                 this._log(`🚫 Blocking Shorts: ${title || 'Unknown'}`);
+                return true;
+            }
+
+            if (!isCommentRenderer && this._blocksBySearchFilters(item, rules, rendererType, candidate)) {
+                this._log(`🚫 Search filters: ${title || 'Unknown'}`);
                 return true;
             }
 
@@ -3895,6 +3902,80 @@
             return null;
         }
 
+        // Search filters run only on the results page and only on videos.
+        _searchFiltersApply() {
+            const engine = window.FilterTubeSearchFilters;
+            if (!engine || !engine.isActive(this.settings.searchFilters)) return false;
+            try { return document.location?.pathname === '/results'; } catch (e) { return false; }
+        }
+
+        _searchFilterRecord(item, rules, rendererType, candidate) {
+            const engine = window.FilterTubeSearchFilters;
+            const isShort = SEARCH_SHORT_RENDERERS.has(rendererType)
+                || !!item?.navigationEndpoint?.reelWatchEndpoint;
+            const views = this._extractViewCount(item, rules, rendererType);
+            const badges = Array.isArray(item?.ownerBadges) ? item.ownerBadges : [];
+            // Exact dates come from the shared watch-metadata cache (player microformat).
+            const videoId = candidate?.videoId || '';
+            const meta = videoId && this.settings.videoMetaMap ? this.settings.videoMetaMap[videoId] : null;
+            const exactPublished = meta ? engine.parseDate(String(meta.publishDate || meta.uploadDate || '')) : null;
+            const metaLikes = meta && meta.likeCount !== undefined ? engine.parseCount(meta.likeCount) : null;
+            return {
+                title: candidate?.title || '',
+                description: candidate?.description || null,
+                channelName: candidate?.channel?.name || '',
+                durationSeconds: this._extractDuration(item, rules, rendererType),
+                viewCount: views && typeof views.count === 'number' ? views.count
+                    : (views && typeof views.lowerBound === 'number' ? views.lowerBound : null),
+                publishedAtMs: exactPublished ?? this._extractPublishedTime(item, rules, rendererType),
+                publishedExact: exactPublished !== null,
+                likeCount: metaLikes,
+                isShort,
+                verified: badges.length ? badges.some(b => /VERIFIED/.test(b?.metadataBadgeRenderer?.style || '')) : null,
+                subscriberCount: null,
+                _engine: engine
+            };
+        }
+
+        _blocksBySearchFilters(item, rules, rendererType, candidate) {
+            if (!SEARCH_FILTER_RENDERERS.has(rendererType) || !this._searchFiltersApply()) return false;
+            const record = this._searchFilterRecord(item, rules, rendererType, candidate);
+            return !record._engine.matches(record, this.settings.searchFilters, Date.now());
+        }
+
+        // Reorders video results inside each search section; other rows stay put.
+        _sortSearchResults(node, depth = 0) {
+            if (!node || typeof node !== 'object' || depth > 40) return;
+            if (Array.isArray(node)) {
+                node.forEach(child => this._sortSearchResults(child, depth + 1));
+                return;
+            }
+            const list = node.itemSectionRenderer?.contents || node.appendContinuationItemsAction?.continuationItems;
+            if (Array.isArray(list)) this._sortSearchList(list);
+            for (const key of Object.keys(node)) {
+                const child = node[key];
+                if (child && typeof child === 'object') this._sortSearchResults(child, depth + 1);
+            }
+        }
+
+        _sortSearchList(list) {
+            const engine = window.FilterTubeSearchFilters;
+            const slots = [];
+            const records = [];
+            list.forEach((entry, index) => {
+                const type = entry && typeof entry === 'object' ? Object.keys(entry)[0] : null;
+                if (!type || !SEARCH_FILTER_RENDERERS.has(type)) return;
+                const rules = FILTER_RULES[type] || {};
+                const candidate = this._buildCandidate(entry[type], type, null, { extractChannelIdentity: false, extractSearchMetadata: false });
+                slots.push(index);
+                records.push(this._searchFilterRecord(entry[type], rules, type, candidate));
+            });
+            if (slots.length < 2) return;
+            const order = engine.order(records, this.settings.searchFilters, Date.now());
+            const sorted = order.map(i => list[slots[i]]);
+            slots.forEach((slot, i) => { list[slot] = sorted[i]; });
+        }
+
         _checkContentFilters(item, rules, rendererType) {
             const cf = this.settings.contentFilters;
 
@@ -4755,6 +4836,9 @@
             this._autoplayPool = null;
             this._autoplayPoolDecisions = null;
             const filtered = this.filter(data);
+            if (this._searchFiltersApply() && this.settings.searchFilters?.sortBy && this.settings.searchFilters.sortBy !== 'relevance') {
+                try { this._sortSearchResults(filtered); } catch (e) { console.warn('FilterTube: search sort failed', e); }
+            }
             this._autoplayReplacementRoot = null;
             this._autoplayPool = null;
             this._autoplayPoolDecisions = null;

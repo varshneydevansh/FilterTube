@@ -107,7 +107,7 @@
 
         bridgeState.injectionInProgress = true;
         bridgeState.injectionPromise = (async () => {
-            const scriptsToInject = ['shared/identity', 'shared/view_count', 'filter_logic'];
+            const scriptsToInject = ['shared/identity', 'shared/view_count', 'shared/search_filters', 'filter_logic'];
             if (isFirefox) scriptsToInject.push('seed');
             scriptsToInject.push('content/content_playback_response');
             scriptsToInject.push('injector');

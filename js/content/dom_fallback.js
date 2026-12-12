@@ -8308,6 +8308,11 @@ async function applyDOMFallback(settings, options = {}) {
     } catch (e) {
     }
 
+    try {
+        applySearchFilterExactData(effectiveSettings);
+    } catch (e) {
+    }
+
     } finally {
         if (perfEnabled) {
             const durationMs = perf.now() - perfStartedAt;
@@ -8768,4 +8773,69 @@ function installFilterTubeRoutineConsoleGate() {
         globalThis.__filterTubeRoutineConsoleGateInstalled = true;
     } catch (e) {
     }
+}
+
+
+// Search filters: exact publish dates (and likes when cached) come from the shared
+// watch-metadata queue and videoMetaMap. Only results on or near the screen are
+// requested; a card waits as pending and is never hidden before its data lands.
+const SEARCH_FILTER_PENDING_ATTR = 'data-filtertube-pending-search-meta';
+const SEARCH_FILTER_HIDDEN_ATTR = 'data-filtertube-search-filter-hidden';
+const SEARCH_FILTER_EXACT_KEYS = ['enabled', 'datePreset', 'publishedAfterMs', 'publishedBeforeMs', 'viewsPerDayMin', 'viewsPerDayMax', 'likesMin', 'likesMax'];
+
+function applySearchFilterExactData(settings) {
+    const engine = window.FilterTubeSearchFilters;
+    const path = document.location?.pathname || '';
+    const raw = settings?.searchFilters;
+    const cards = document.querySelectorAll(`ytd-search ytd-video-renderer, [${SEARCH_FILTER_PENDING_ATTR}], [${SEARCH_FILTER_HIDDEN_ATTR}]`);
+    const active = !!engine && path === '/results' && (engine.needsExactDate(raw) || engine.needsLikes(raw));
+    if (!active) {
+        cards.forEach(card => {
+            card.removeAttribute(SEARCH_FILTER_PENDING_ATTR);
+            if (card.hasAttribute(SEARCH_FILTER_HIDDEN_ATTR)) {
+                card.removeAttribute(SEARCH_FILTER_HIDDEN_ATTR);
+                toggleVisibility(card, false, 'search-filter');
+            }
+        });
+        return;
+    }
+    // Only the rules that need fetched data are judged here; the JSON pass handles the rest.
+    const exactRules = {};
+    SEARCH_FILTER_EXACT_KEYS.forEach(key => { if (raw && key in raw) exactRules[key] = raw[key]; });
+    const margin = (window.innerHeight || 800) * 1.5;
+    const now = Date.now();
+    cards.forEach(card => {
+        const link = card.querySelector('a#thumbnail[href], a#video-title[href]');
+        const match = (link?.getAttribute('href') || '').match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+        const videoId = match ? match[1] : '';
+        if (!videoId) return;
+        const meta = settings?.videoMetaMap?.[videoId] || null;
+        const exactPublished = meta ? engine.parseDate(String(meta.publishDate || meta.uploadDate || '')) : null;
+        const viewCount = meta && /^\d+$/.test(String(meta.viewCount || '')) ? Number(meta.viewCount) : null;
+        const record = {
+            publishedAtMs: exactPublished,
+            publishedExact: exactPublished !== null,
+            viewCount,
+            likeCount: meta && meta.likeCount !== undefined ? engine.parseCount(meta.likeCount) : null
+        };
+        if (engine.isPending(record, raw)) {
+            card.setAttribute(SEARCH_FILTER_PENDING_ATTR, 'true');
+            const rect = card.getBoundingClientRect();
+            const near = rect.bottom > -margin && rect.top < (window.innerHeight || 800) + margin;
+            // Dates come from the player response; likes need a source this queue doesn't fetch yet.
+            if (near && exactPublished === null && engine.needsExactDate(raw) && typeof scheduleVideoMetaFetch === 'function') {
+                scheduleVideoMetaFetch(videoId, { needDuration: false, needDates: true });
+            }
+        } else {
+            card.removeAttribute(SEARCH_FILTER_PENDING_ATTR);
+        }
+        const hide = !engine.matches(record, exactRules, now);
+        if (hide) {
+            card.setAttribute(SEARCH_FILTER_HIDDEN_ATTR, 'true');
+            toggleVisibility(card, true, 'search-filter');
+        } else if (card.hasAttribute(SEARCH_FILTER_HIDDEN_ATTR)) {
+            card.removeAttribute(SEARCH_FILTER_HIDDEN_ATTR);
+            toggleVisibility(card, false, 'search-filter');
+        }
+    });
 }
