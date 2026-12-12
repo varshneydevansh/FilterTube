@@ -591,7 +591,7 @@
      * StudyChildReport.toJson: totals only (minutes per day this week, never titles), the child's time
      * requests and when a parent's lock ends. The extension keeps no per-channel time, so `channels` is empty.
      */
-    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], lockEndsAt = null }) {
+    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], lockEndsAt = null, appControlsAccessibilityOffAt = null }) {
         const days = {};
         for (const [day, minutes] of Object.entries(dayMinutes && typeof dayMinutes === 'object' ? dayMinutes : {})) {
             const value = Math.max(0, Math.min(24 * 60, Math.trunc(Number(minutes) || 0)));
@@ -600,6 +600,9 @@
         const out = { type: REPORT_TYPE, childProfileId, generatedAt, weekStart: weekStart(generatedAt), dayMinutes: days, channels: [],
             requests: normalizeTimeRequests(requests, generatedAt).filter(request => request.childProfileId === childProfileId).map(timeRequestToJson) };
         if (Number.isFinite(lockEndsAt)) out.lockEndsAt = lockEndsAt;
+        if (Number.isFinite(appControlsAccessibilityOffAt) && appControlsAccessibilityOffAt > 0) {
+            out.appControlsAccessibilityOffAt = appControlsAccessibilityOffAt;
+        }
         return out;
     }
 
@@ -614,8 +617,10 @@
         }
         const requests = (Array.isArray(json.requests) ? json.requests : []).map(timeRequestFrom).filter(Boolean)
             .filter(request => request.childProfileId === child).slice(0, TIME_MAX_KEPT);
+        const accessibilityOffAt = finite(json.appControlsAccessibilityOffAt);
         return { type: REPORT_TYPE, childProfileId: child, generatedAt: finite(json.generatedAt) || 0, weekStart: json.weekStart,
-            dayMinutes, requests: requests.map(timeRequestToJson), lockEndsAt: finite(json.lockEndsAt) };
+            dayMinutes, requests: requests.map(timeRequestToJson), lockEndsAt: finite(json.lockEndsAt),
+            appControlsAccessibilityOffAt: accessibilityOffAt && accessibilityOffAt > 0 ? accessibilityOffAt : null };
     }
 
     return Object.freeze({

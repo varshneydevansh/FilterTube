@@ -872,7 +872,7 @@
         /** Phase 5 edits: packs, packEdits, focus, plan, breakMode, weekView. Never the lock or progress. */
         async function update(patch = {}) {
             if (await deps.getSelfControlSession?.()) return { ok: false, error: 'locked' };
-            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly'];
+            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly', 'appControls'];
             const { profileId, profile, runtime } = await readAll();
             const current = Model.profileStudy(profile);
             const apply = study => {
@@ -891,9 +891,9 @@
             const held = current ? clockFor(profile, runtime, profileId, now()) : null;
             const running = !!held && held.clock.clockHold === true;
             const selfRunning = !!held && !!held.local.session && held.clock.studying === true && held.clock.source === 'session';
-            if (current && (isChild || running || selfRunning || current.plan?.setByParentId || current.lock?.setByParentId)
+            if (current && (isChild || running || selfRunning || current.plan?.setByParentId || current.lock?.setByParentId || current.appControls?.setByParentId)
                 && !Model.tightenAllowed(current, apply(clone(current)), { now: now(), held: isChild || running || selfRunning })) {
-                if (isChild || current.plan?.setByParentId || current.lock?.setByParentId) return { ok: false, error: 'set_by_parent' };
+                if (isChild || current.plan?.setByParentId || current.lock?.setByParentId || current.appControls?.setByParentId) return { ok: false, error: 'set_by_parent' };
                 return { ok: false, error: selfRunning && held.local.session.lockMode === 'locked' ? 'locked' : 'study_running' };
             }
             const result = await updateProfileStudy(profileId, apply);
@@ -943,15 +943,27 @@
             if (!context.ok) return context;
             const current = Model.profileStudy(context.child) || Model.createStudy();
             const owner = value => text(object(value).setByParentId);
-            if ((owner(current.plan) && owner(current.plan) !== context.parentId) || (owner(current.lock) && owner(current.lock) !== context.parentId)) {
+            if ((owner(current.plan) && owner(current.plan) !== context.parentId)
+                || (owner(current.lock) && owner(current.lock) !== context.parentId)
+                || (owner(current.appControls) && owner(current.appControls) !== context.parentId && Object.prototype.hasOwnProperty.call(object(patch), 'appControls'))) {
                 return { ok: false, error: 'set_by_other_parent' };
             }
-            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly'];
+            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly', 'appControls'];
             const value = object(patch);
+            if (owner(current.appControls) === context.parentId && Object.prototype.hasOwnProperty.call(value, 'appControls')) {
+                const candidate = isObject(value.appControls) ? { ...value.appControls, setByParentId: context.parentId } : value.appControls;
+                if (typeof Model.appControlsTighter === 'function' && !Model.appControlsTighter(current.appControls, candidate)) {
+                    return { ok: false, error: 'set_by_parent' };
+                }
+            }
             const result = await updateProfileStudy(context.childId, study => {
                 const next = { ...study };
                 for (const key of allowed) if (Object.prototype.hasOwnProperty.call(value, key)) next[key] = clone(value[key]);
                 if (next.plan) next.plan = { ...next.plan, setByParentId: context.parentId };
+                if (Object.prototype.hasOwnProperty.call(value, 'appControls')) {
+                    if (isObject(next.appControls)) next.appControls = { ...next.appControls, setByParentId: context.parentId };
+                    else delete next.appControls;
+                }
                 return next;
             });
             if (result?.ok === false) return result;

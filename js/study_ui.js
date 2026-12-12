@@ -2758,7 +2758,7 @@
                 view.appendChild(ask);
             }
         }
-        for (const part of [linksCard(data, local), preferencesCard(data, local), familyCard(data, local)]) if (part) view.appendChild(part);
+        for (const part of [linksCard(data, local), appControlsWebCard(study, role, ctx), preferencesCard(data, local), familyCard(data, local)]) if (part) view.appendChild(part);
         // What an extension can't cover (review 4.4): said plainly, never enforced from here.
         if (state.incognitoAllowed === false && (state.study || running(state))) {
             const note = el('section', 'ft-home-card ft-study-coverage');
@@ -2769,6 +2769,93 @@
             view.appendChild(note);
         }
         replaceKeepingFocus(host, view);
+    }
+
+    function appControlsWebCard(study, role, ctx) {
+        if (role === 'child') return null;
+        const card = el('section', 'ft-home-card ft-app-controls-web-card');
+        card.setAttribute('data-ft-app-controls-web', 'true');
+        const current = object(study.appControls);
+        const enabled = current.enabled !== false;
+        const surfaces = array(current.surfaceRules);
+        const hasSurface = name => surfaces.some(r => isObject(r) && r.surface === name);
+        const whenOf = name => (surfaces.find(r => isObject(r) && r.surface === name)?.appliesIn) || 'always';
+
+        const header = el('div', 'ft-study-row');
+        const copy = el('div', '');
+        copy.append(
+            el('h4', 'ft-study-card__title', t('appControls.title', 'App controls (Web)')),
+            el('p', 'ft-study-muted', t('appControls.webBody', 'Hide short-video feeds on supported sites. Mobile app rules stay preserved in sync and backups.'))
+        );
+        const master = el('input', '');
+        master.type = 'checkbox';
+        master.checked = enabled && surfaces.length > 0;
+        master.addEventListener('change', async () => {
+            const next = {
+                version: Math.max(1, Number(current.version || 1)),
+                ...current,
+                enabled: master.checked,
+                appRules: array(current.appRules),
+                surfaceRules: surfaces
+            };
+            await send({ action: 'FilterTube_StudyUpdate', patch: { appControls: next } });
+            await ctx.refresh();
+        });
+        header.append(copy, master);
+        card.appendChild(header);
+
+        const defs = [
+            { wire: 'youtube.shorts', label: t('appControls.videoShorts', 'Video-app short videos') },
+            { wire: 'instagram.reels', label: t('appControls.socialReels', 'Social short videos (web)') }
+        ];
+        for (const def of defs) {
+            const row = el('div', 'ft-study-row');
+            const active = hasSurface(def.wire);
+            const scope = whenOf(def.wire);
+            const lbl = el('span', '', def.label);
+            const controls = el('div', 'ft-study-actions');
+            const toggle = button(
+                active ? t('appControls.on', 'On') : t('appControls.off', 'Off'),
+                active ? 'btn-primary' : 'btn-secondary',
+                async () => {
+                    const filtered = surfaces.filter(r => !isObject(r) || r.surface !== def.wire);
+                    const nextSurfaces = active ? filtered : [...filtered, { surface: def.wire, action: 'blockOpen', appliesIn: 'always' }];
+                    const next = {
+                        version: Math.max(1, Number(current.version || 1)),
+                        ...current,
+                        enabled: nextSurfaces.length > 0 ? true : enabled,
+                        appRules: array(current.appRules),
+                        surfaceRules: nextSurfaces
+                    };
+                    await send({ action: 'FilterTube_StudyUpdate', patch: { appControls: next } });
+                    await ctx.refresh();
+                }
+            );
+            controls.appendChild(toggle);
+            if (active) {
+                const whenBtn = button(
+                    scope === 'studyPeriod' ? t('appControls.duringStudy', 'During study') : t('appControls.always', 'Always'),
+                    'btn-secondary',
+                    async () => {
+                        const nextWhen = scope === 'studyPeriod' ? 'always' : 'studyPeriod';
+                        const nextSurfaces = surfaces.map(r => (isObject(r) && r.surface === def.wire) ? { ...r, appliesIn: nextWhen } : r);
+                        const next = {
+                            version: Math.max(1, Number(current.version || 1)),
+                            ...current,
+                            enabled: true,
+                            appRules: array(current.appRules),
+                            surfaceRules: nextSurfaces
+                        };
+                        await send({ action: 'FilterTube_StudyUpdate', patch: { appControls: next } });
+                        await ctx.refresh();
+                    }
+                );
+                controls.appendChild(whenBtn);
+            }
+            row.append(lbl, controls);
+            card.appendChild(row);
+        }
+        return card;
     }
     /**
      * "Ask for time" (Android StudyFamilyUi.addAskForTime): the child's request line, then the button, or

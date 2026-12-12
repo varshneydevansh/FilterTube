@@ -342,12 +342,17 @@
                 childName: text(object(link.policy).targetProfileName) || text(link.deviceLabel),
                 deviceLabel: text(link.deviceLabel), waiting: array(store.outbox[link.linkId]).length
             })));
-            const remoteChildren = childLinks(links).map(link => ({
-                linkId: link.linkId, name: text(object(link.policy).targetProfileName) || text(link.deviceLabel),
-                askingOff: askingOff(store, `link:${link.linkId}`),
-                // "Aarav's device stopped reporting": its last report is older than 3 days.
-                stoppedSince: reportStopped(store.reports[link.linkId], at)
-            }));
+            const remoteChildren = childLinks(links).map(link => {
+                const report = store.reports[link.linkId];
+                const offAt = Number(report?.appControlsAccessibilityOffAt);
+                return {
+                    linkId: link.linkId, name: text(object(link.policy).targetProfileName) || text(link.deviceLabel),
+                    askingOff: askingOff(store, `link:${link.linkId}`),
+                    // "Aarav's device stopped reporting": its last report is older than 3 days.
+                    stoppedSince: reportStopped(report, at),
+                    appControlsAccessibilityOffAt: Number.isFinite(offAt) && offAt > 0 ? offAt : null
+                };
+            });
             // Ask for time: requests from children here, and each linked child's last report minus what
             // this parent already answered (a grant waiting to send, or "Not now").
             const timeHere = Ask.pendingTimeRequests(store.timeRequests, at).filter(item => ids.has(item.childProfileId)).map(item => ({

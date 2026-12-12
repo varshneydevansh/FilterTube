@@ -382,13 +382,15 @@
         const before = normalizeStudy(beforeValue);
         if (!before) return true;
         const parentPlan = !!text(object(before.plan).setByParentId);
+        const parentAppControls = !!text(object(before.appControls).setByParentId);
         const parentLock = typeof lockActive === 'function'
             ? lockActive(before.lock) === true
             : isParentLock(before.lock) && now < Number(before.lock.endsAt);
         // `held`: a round or a hold runs now (Android StudyRuntime.holdsLoosening), whoever set it.
-        if (!parentPlan && !parentLock && !held) return true;
+        if (!parentPlan && !parentAppControls && !parentLock && !held) return true;
         const after = normalizeStudy(afterValue);
         if (!after) return false;
+        if (parentAppControls && !appControlsTighter(before.appControls, after.appControls)) return false;
         if (parentLock) {
             const a = after.lock;
             const b = before.lock;
@@ -579,11 +581,63 @@
         return { settings: clone(object(value.settings)), main: clone(object(value.main)), kids: clone(object(value.kids)) };
     }
 
+    /** True when `afterControls` is at least as strict as `beforeControls` (Android StudyTighten.appControlsTighter). */
+    function appControlsTighter(beforeControls, afterControls) {
+        if (!beforeControls || typeof beforeControls !== 'object') return true;
+        if (!afterControls || typeof afterControls !== 'object') return false;
+        if (text(afterControls.setByParentId) !== text(beforeControls.setByParentId)) return false;
+        if (beforeControls.enabled !== false && afterControls.enabled === false) return false;
+        const afterApps = array(afterControls.appRules).filter(r => r && typeof r === 'object');
+        for (const rule of array(beforeControls.appRules)) {
+            if (!rule || typeof rule !== 'object') continue;
+            const pkg = text(rule.packageName).toLowerCase();
+            const next = afterApps.find(r => text(r.packageName).toLowerCase() === pkg);
+            if (!next) return false;
+            if (rule.appliesIn === 'always' && next.appliesIn !== 'always') return false;
+        }
+        const afterSurfaces = array(afterControls.surfaceRules).filter(r => r && typeof r === 'object');
+        for (const rule of array(beforeControls.surfaceRules)) {
+            if (!rule || typeof rule !== 'object') continue;
+            const next = afterSurfaces.find(r => r.surface === rule.surface);
+            if (!next) return false;
+            if (rule.appliesIn === 'always' && next.appliesIn !== 'always') return false;
+        }
+        const beforeFocus = beforeControls.focusShield;
+        if (beforeFocus && typeof beforeFocus === 'object') {
+            const afterFocus = afterControls.focusShield;
+            if (!afterFocus || typeof afterFocus !== 'object') return false;
+            const afterFocusSurfaces = array(afterFocus.surfaceRules).filter(r => r && typeof r === 'object');
+            for (const surf of array(beforeFocus.surfaceRules)) {
+                if (!surf || typeof surf !== 'object') continue;
+                const cap = Number.isFinite(surf.dailyReelCap) ? surf.dailyReelCap : null;
+                const minCap = Number.isFinite(surf.dailyMinuteCap) ? surf.dailyMinuteCap : null;
+                if (cap === null && minCap === null) continue;
+                const nextSurf = afterFocusSurfaces.find(r => r.platform === surf.platform && r.surface === surf.surface);
+                if (!nextSurf) return false;
+                if (nextSurf.action !== 'BLOCK_OPEN' && nextSurf.action !== 'blockOpen') {
+                    if (cap !== null && (!Number.isFinite(nextSurf.dailyReelCap) || nextSurf.dailyReelCap > cap)) return false;
+                    if (minCap !== null && (!Number.isFinite(nextSurf.dailyMinuteCap) || nextSurf.dailyMinuteCap > minCap)) return false;
+                }
+            }
+            const afterFocusApps = array(afterFocus.appRules).filter(r => r && typeof r === 'object');
+            for (const appRule of array(beforeFocus.appRules)) {
+                if (!appRule || typeof appRule !== 'object') continue;
+                const limit = Number.isFinite(appRule.dailyLimitMinutes) ? appRule.dailyLimitMinutes : null;
+                if (limit === null || appRule.mode !== 'LIMIT') continue;
+                const pkg = text(appRule.packageName).toLowerCase();
+                const nextApp = afterFocusApps.find(r => text(r.packageName).toLowerCase() === pkg);
+                if (!nextApp) return false;
+                if (nextApp.mode !== 'BLOCK' && (!Number.isFinite(nextApp.dailyLimitMinutes) || nextApp.dailyLimitMinutes > limit)) return false;
+            }
+        }
+        return true;
+    }
+
     return Object.freeze({
         VERSION, PROFILE_KEY, CAPABILITY, MANAGED_SCOPES, TAG_PREFIX, DEFAULT_FOCUS, FOCUS_LIMITS, DAYS,
         BREAK_REST, BREAK_NORMAL, SAVED_LIST_MODES,
         normalizeStudy, createStudy, weekViewEnabled, mergeStudy, mergeProgress, mergePackEdits, withoutLock,
-        tightenAllowed, isParentLock, musicAllowed,
+        tightenAllowed, appControlsTighter, isParentLock, musicAllowed,
         channelKey, topicKey, isPackId, packIdOfTag, packIdsFromTags, profileStudy,
         ruleLayers, withRuleLayering, validateForSync,
         ruleLoosens, looseningSheetKind, withHeldRules, ruleSnapshot

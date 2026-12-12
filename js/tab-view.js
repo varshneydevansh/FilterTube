@@ -28694,7 +28694,22 @@ document.addEventListener('DOMContentLoaded', async () => {
             notice.append(head, body);
             return notice;
         });
-        host.replaceChildren(...stopped, title, list, switches);
+        const accessibilityOff = safeArray(data.remoteChildren).filter(child => Number.isFinite(child.appControlsAccessibilityOffAt) && child.appControlsAccessibilityOffAt > 0).map(child => {
+            const notice = document.createElement('div');
+            notice.className = 'ft-ask-inbox__stopped';
+            notice.dataset.appControlsAccessibilityOff = 'true';
+            notice.setAttribute('role', 'status');
+            const head = document.createElement('strong');
+            head.textContent = tabViewUiText('study.family.accessibilityOff', '{name}\'s App controls Accessibility is off', { name: child.name });
+            const body = document.createElement('p');
+            body.className = 'help-item-body';
+            let when = '';
+            try { when = new Date(child.appControlsAccessibilityOffAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { }
+            body.textContent = tabViewUiText('study.family.accessibilityOffBody', 'App controls were paused or turned off on this device ({time}). Turn Accessibility back on in FilterTube on the child\'s device.', { time: when });
+            notice.append(head, body);
+            return notice;
+        });
+        host.replaceChildren(...stopped, ...accessibilityOff, title, list, switches);
     }
 
     function renderProfilesManager(profilesV4) {
