@@ -24,13 +24,26 @@
     ];
     const MANAGED_STUDY_SCOPES = ['study', 'focus_lock', 'schedule'];
     const STUDY_CAPABILITY = 'filtertube.study.v1';
+    const APP_CONTROLS_CAPABILITY = 'filtertube.appcontrols.v1';
+    const APP_CONTROLS_GRANT_CAPABILITY = 'filtertube.appcontrols.grant.v1';
     const STUDY_CARRIER_PERMISSION = 'time_limits';
     const DEFAULT_DEVICE_CAPABILITIES = [
         'sync.send',
         'sync.receive',
         'control.propose',
-        STUDY_CAPABILITY
+        STUDY_CAPABILITY,
+        APP_CONTROLS_CAPABILITY
     ];
+
+    /** Feature handshake: check whether a remote peer descriptor or capability array advertises a capability. */
+    function peerSupportsCapability(peerOrCaps, capability) {
+        const target = normalizeString(capability);
+        if (!target) return false;
+        const caps = Array.isArray(peerOrCaps)
+            ? peerOrCaps
+            : safeArray(safeObject(peerOrCaps).capabilities || safeObject(peerOrCaps).remoteCapabilities);
+        return caps.some(item => normalizeString(item) === target);
+    }
 
     /** The signer and receiver both know this scope (nanah_managed_live_policy.js asks before sending). */
     function supportsManagedPolicyScope(scope) {
@@ -2543,7 +2556,10 @@
         applyIncomingEnvelope,
         extractPortableFromEnvelope,
         supportsManagedPolicyScope,
+        peerSupportsCapability,
         managedStudyScopes: MANAGED_STUDY_SCOPES.slice(),
-        studyCapability: STUDY_CAPABILITY
+        studyCapability: STUDY_CAPABILITY,
+        appControlsCapability: APP_CONTROLS_CAPABILITY,
+        appControlsGrantCapability: APP_CONTROLS_GRANT_CAPABILITY
     };
 })(typeof window !== 'undefined' ? window : this);

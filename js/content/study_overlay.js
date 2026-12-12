@@ -673,11 +673,77 @@
 
         function onMessage(message) {
             if (message?.action === 'FilterTube_StudyState') setState(message.state);
-            else if (message?.action === 'FilterTube_ApplySettings' && message.settings && 'study' in message.settings) setState(message.settings.study);
+            else if (message?.action === 'FilterTube_ApplySettings' && message.settings) {
+                if ('study' in message.settings) setState(message.settings.study);
+                if ('appControls' in message.settings) applyAppControlsOverlayFromSettings(message.settings);
+            }
+        }
+
+        const APP_CONTROLS_OVERLAY_ID = 'filtertube-appcontrols-overlay';
+        let appControlsDecision = null;
+
+        function renderAppControlsOverlay(decision) {
+            appControlsDecision = decision && decision.blocked === true ? decision : null;
+            const existing = doc.getElementById?.(APP_CONTROLS_OVERLAY_ID);
+            if (!appControlsDecision) {
+                if (existing) existing.remove();
+                return;
+            }
+            try {
+                for (const video of doc.querySelectorAll?.('video') || []) {
+                    if (video && !video.paused) video.pause();
+                }
+            } catch (e) { }
+            const host = existing || doc.createElement('div');
+            host.id = APP_CONTROLS_OVERLAY_ID;
+            host.setAttribute('role', 'dialog');
+            host.setAttribute('aria-modal', 'true');
+            host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,18,22,0.94);color:#f5f5f7;font-family:system-ui,-apple-system,sans-serif;';
+            const titleText = appControlsDecision.quickLockRemainingMinutes
+                ? `Quick Lock is on (${appControlsDecision.quickLockRemainingMinutes} min left)`
+                : (appControlsDecision.scheduleName
+                    ? `Paused by schedule: ${appControlsDecision.scheduleName}`
+                    : 'This page is paused by App controls');
+            const detailText = appControlsDecision.matchedPattern
+                ? `Rule: ${appControlsDecision.matchedPattern}`
+                : 'Change rules in FilterTube App controls.';
+            host.innerHTML = '';
+            const card = doc.createElement('div');
+            card.style.cssText = 'max-width:420px;width:100%;padding:28px;border-radius:16px;background:#1f2028;border:1px solid rgba(255,255,255,0.12);text-align:center;box-shadow:0 16px 40px rgba(0,0,0,0.45);';
+            const heading = doc.createElement('h2');
+            heading.style.cssText = 'margin:0 0 10px;font-size:20px;font-weight:600;line-height:1.3;';
+            heading.textContent = titleText;
+            const body = doc.createElement('p');
+            body.style.cssText = 'margin:0;font-size:14px;line-height:1.5;color:#c7c9d3;';
+            body.textContent = detailText;
+            card.append(heading, body);
+            host.appendChild(card);
+            if (!existing && doc.documentElement) doc.documentElement.appendChild(host);
+        }
+
+        function applyAppControlsOverlayFromSettings(settings) {
+            try {
+                const evaluator = root.FilterTubeAppControlsWeb;
+                if (!evaluator || !settings?.appControls || !win.location?.href) {
+                    renderAppControlsOverlay(null);
+                    return;
+                }
+                const context = settings.appControlsContext || evaluator.activeContextFromStudy(settings.study);
+                const decision = evaluator.evaluateWebsite(settings.appControls, win.location.href, { context, nowMs: now() });
+                renderAppControlsOverlay(decision);
+            } catch (e) { }
+        }
+
+        function onWindowMessage(event) {
+            if (!event || event.source !== win || !event.data) return;
+            if (event.data.type === 'FilterTube_AppControlsBlock' && event.data.source === 'injector') {
+                renderAppControlsOverlay(event.data.payload || null);
+            }
         }
 
         function start() {
             try { runtime.onMessage?.addListener?.(onMessage); } catch (e) { }
+            try { win.addEventListener?.('message', onWindowMessage); } catch (e) { }
             try { doc.addEventListener('play', onPlay, true); } catch (e) { }
             // SPA navigations (yt-navigate-finish) and leaving the watch page into the miniplayer.
             try { doc.addEventListener('yt-navigate-finish', () => { guardMiniplayer(); renderSkip(); }, true); } catch (e) { }
@@ -698,7 +764,7 @@
             return api;
         }
 
-        const api = { start, setState, refresh, render, renderSkip, checkTime, flush, onMessage, onPlay, guardMiniplayer, get state() { return state; }, get pendingSeconds() { return pendingSeconds; } };
+        const api = { start, setState, refresh, render, renderSkip, checkTime, flush, onMessage, onPlay, guardMiniplayer, renderAppControlsOverlay, get state() { return state; }, get pendingSeconds() { return pendingSeconds; } };
         return api;
     }
 

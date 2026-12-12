@@ -8787,6 +8787,7 @@ function applySearchFilterExactData(settings) {
     const engine = window.FilterTubeSearchFilters;
     const path = document.location?.pathname || '';
     const raw = settings?.searchFilters;
+    ensureSearchFiltersUi(settings, path === '/results');
     const cards = document.querySelectorAll(`ytd-search ytd-video-renderer, [${SEARCH_FILTER_PENDING_ATTR}], [${SEARCH_FILTER_HIDDEN_ATTR}]`);
     const active = !!engine && path === '/results' && (engine.needsExactDate(raw) || engine.needsLikes(raw));
     if (!active) {
@@ -8838,4 +8839,376 @@ function applySearchFilterExactData(settings) {
             toggleVisibility(card, false, 'search-filter');
         }
     });
+}
+
+const FT_SEARCH_FILTERS_WRAP_ID = 'ft-search-filters-ui';
+const FT_SEARCH_FILTERS_STYLE_ID = 'ft-search-filters-style';
+
+function formatDateInputMs(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return '';
+    try {
+        const d = new Date(ms);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    } catch (_) {
+        return '';
+    }
+}
+
+function parseDateInputStartMs(val) {
+    if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
+    const ms = Date.parse(`${val}T00:00:00`);
+    return Number.isFinite(ms) ? ms : null;
+}
+
+function parseDateInputEndMs(val) {
+    if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
+    const ms = Date.parse(`${val}T23:59:59.999`);
+    return Number.isFinite(ms) ? ms : null;
+}
+
+function injectSearchFiltersUiStyles() {
+    if (document.getElementById(FT_SEARCH_FILTERS_STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = FT_SEARCH_FILTERS_STYLE_ID;
+    style.textContent = `
+        #${FT_SEARCH_FILTERS_WRAP_ID} {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            margin-left: 8px;
+            z-index: 2050;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .ft-sf-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 18px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            background: rgba(255, 255, 255, 0.92);
+            color: #1c1917;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        html[dark] .ft-sf-trigger, ytd-app[dark] .ft-sf-trigger {
+            background: rgba(39, 39, 42, 0.92);
+            color: #f4f4f5;
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        .ft-sf-trigger.is-active {
+            border-color: #c2410c;
+            box-shadow: 0 0 0 1px #c2410c inset;
+        }
+        .ft-sf-panel {
+            position: absolute;
+            top: 44px;
+            right: 0;
+            width: 340px;
+            max-width: calc(100vw - 24px);
+            padding: 14px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(128, 128, 128, 0.3);
+            background: #ffffff;
+            color: #1c1917;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+            display: grid;
+            gap: 10px;
+            font-size: 13px;
+            z-index: 2100;
+        }
+        html[dark] .ft-sf-panel, ytd-app[dark] .ft-sf-panel {
+            background: #1f1f23;
+            color: #f4f4f5;
+            border-color: rgba(255, 255, 255, 0.16);
+        }
+        .ft-sf-panel[hidden] { display: none; }
+        .ft-sf-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 700;
+            font-size: 14px;
+        }
+        .ft-sf-row {
+            display: grid;
+            gap: 4px;
+        }
+        .ft-sf-grid2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .ft-sf-label {
+            font-size: 12px;
+            opacity: 0.78;
+            font-weight: 600;
+        }
+        .ft-sf-input, .ft-sf-select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            background: transparent;
+            color: inherit;
+            font-size: 13px;
+        }
+        .ft-sf-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .ft-sf-btn {
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            background: transparent;
+            color: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ft-sf-btn--primary {
+            background: #c2410c;
+            border-color: #c2410c;
+            color: #ffffff;
+        }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+}
+
+function ensureSearchFiltersUi(settings, onResultsPage) {
+    const existing = document.getElementById(FT_SEARCH_FILTERS_WRAP_ID);
+    if (!onResultsPage) {
+        if (existing) existing.remove();
+        return;
+    }
+    const engine = window.FilterTubeSearchFilters;
+    if (!engine) return;
+    const anchor = document.querySelector('#center.ytd-masthead, ytd-searchbox, #search-form');
+    if (!anchor || !anchor.parentElement) return;
+    injectSearchFiltersUiStyles();
+
+    const current = engine.normalize(settings?.searchFilters || {});
+    const active = engine.isActive(current);
+
+    let wrap = existing;
+    if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = FT_SEARCH_FILTERS_WRAP_ID;
+
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'ft-sf-trigger';
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.setAttribute('aria-controls', 'ft-sf-panel');
+
+        const panel = document.createElement('form');
+        panel.id = 'ft-sf-panel';
+        panel.className = 'ft-sf-panel';
+        panel.hidden = true;
+
+        const head = document.createElement('div');
+        head.className = 'ft-sf-head';
+        const headTitle = document.createElement('span');
+        headTitle.textContent = 'Search filters';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'ft-sf-btn';
+        closeBtn.textContent = 'Close';
+        closeBtn.addEventListener('click', () => {
+            panel.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+        });
+        head.append(headTitle, closeBtn);
+
+        const makeSelect = (id, labelText, options) => {
+            const box = document.createElement('label');
+            box.className = 'ft-sf-row';
+            const lbl = document.createElement('span');
+            lbl.className = 'ft-sf-label';
+            lbl.textContent = labelText;
+            const sel = document.createElement('select');
+            sel.id = id;
+            sel.className = 'ft-sf-select';
+            options.forEach(([val, text]) => {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = text;
+                sel.appendChild(opt);
+            });
+            box.append(lbl, sel);
+            return { box, sel };
+        };
+
+        const makeInput = (id, labelText, type, placeholder = '') => {
+            const box = document.createElement('label');
+            box.className = 'ft-sf-row';
+            const lbl = document.createElement('span');
+            lbl.className = 'ft-sf-label';
+            lbl.textContent = labelText;
+            const inp = document.createElement('input');
+            inp.id = id;
+            inp.type = type;
+            inp.className = 'ft-sf-input';
+            if (placeholder) inp.placeholder = placeholder;
+            box.append(lbl, inp);
+            return { box, inp };
+        };
+
+        const sortRow = document.createElement('div');
+        sortRow.className = 'ft-sf-grid2';
+        const sortBy = makeSelect('ft-sf-sort', 'Sort by', [
+            ['relevance', 'Relevance'],
+            ['date', 'Upload date'],
+            ['views', 'Views'],
+            ['viewsPerDay', 'Views per day'],
+            ['likes', 'Likes'],
+            ['subscribers', 'Subscribers'],
+            ['duration', 'Duration']
+        ]);
+        const sortDir = makeSelect('ft-sf-dir', 'Order', [
+            ['desc', 'High to low'],
+            ['asc', 'Low to high']
+        ]);
+        sortRow.append(sortBy.box, sortDir.box);
+
+        const datePreset = makeSelect('ft-sf-date-preset', 'Upload date', [
+            ['any', 'Any time'],
+            ['hour', 'Last hour'],
+            ['today', 'Today'],
+            ['week', 'This week'],
+            ['month', 'This month'],
+            ['year', 'This year'],
+            ['custom', 'Custom dates']
+        ]);
+
+        const customDateRow = document.createElement('div');
+        customDateRow.className = 'ft-sf-grid2';
+        customDateRow.id = 'ft-sf-custom-dates';
+        const dateFrom = makeInput('ft-sf-date-from', 'From date', 'date');
+        const dateTo = makeInput('ft-sf-date-to', 'To date', 'date');
+        customDateRow.append(dateFrom.box, dateTo.box);
+
+        datePreset.sel.addEventListener('change', () => {
+            customDateRow.hidden = datePreset.sel.value !== 'custom';
+        });
+
+        const shortsMode = makeSelect('ft-sf-shorts', 'Short videos', [
+            ['all', 'Show all'],
+            ['hide', 'Hide short videos'],
+            ['only', 'Only short videos']
+        ]);
+
+        const durRow = document.createElement('div');
+        durRow.className = 'ft-sf-grid2';
+        const durMin = makeInput('ft-sf-dur-min', 'Min length (min)', 'number', '0');
+        const durMax = makeInput('ft-sf-dur-max', 'Max length (min)', 'number', '60');
+        durRow.append(durMin.box, durMax.box);
+
+        const viewsRow = document.createElement('div');
+        viewsRow.className = 'ft-sf-grid2';
+        const viewsMin = makeInput('ft-sf-views-min', 'Min views', 'number', '1000');
+        const viewsMax = makeInput('ft-sf-views-max', 'Max views', 'number', '');
+        viewsRow.append(viewsMin.box, viewsMax.box);
+
+        const titleInclude = makeInput('ft-sf-title-inc', 'Title must include', 'text', 'comma-separated words');
+        const titleExclude = makeInput('ft-sf-title-exc', 'Title must exclude', 'text', 'comma-separated words');
+
+        const actions = document.createElement('div');
+        actions.className = 'ft-sf-actions';
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'ft-sf-btn';
+        resetBtn.textContent = 'Reset';
+        const applyBtn = document.createElement('button');
+        applyBtn.type = 'submit';
+        applyBtn.className = 'ft-sf-btn ft-sf-btn--primary';
+        applyBtn.textContent = 'Apply';
+        actions.append(resetBtn, applyBtn);
+
+        const sendUpdate = (nextFilters) => {
+            const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+            if (!api?.runtime?.sendMessage) return;
+            api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, () => {
+                panel.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+            });
+        };
+
+        resetBtn.addEventListener('click', () => {
+            sendUpdate(null);
+        });
+
+        panel.addEventListener('submit', event => {
+            event.preventDefault();
+            const splitList = rawText => String(rawText || '').split(',').map(s => s.trim()).filter(Boolean);
+            const numOrNull = val => {
+                const s = String(val || '').trim();
+                if (!s) return null;
+                const n = Number(s);
+                return Number.isFinite(n) && n >= 0 ? n : null;
+            };
+            const dMin = numOrNull(durMin.inp.value);
+            const dMax = numOrNull(durMax.inp.value);
+            const next = {
+                enabled: true,
+                sortBy: sortBy.sel.value,
+                sortAscending: sortDir.sel.value === 'asc',
+                datePreset: datePreset.sel.value,
+                publishedAfterMs: datePreset.sel.value === 'custom' ? parseDateInputStartMs(dateFrom.inp.value) : null,
+                publishedBeforeMs: datePreset.sel.value === 'custom' ? parseDateInputEndMs(dateTo.inp.value) : null,
+                shortsMode: shortsMode.sel.value,
+                durationMinSeconds: dMin !== null ? Math.round(dMin * 60) : null,
+                durationMaxSeconds: dMax !== null ? Math.round(dMax * 60) : null,
+                viewsMin: numOrNull(viewsMin.inp.value),
+                viewsMax: numOrNull(viewsMax.inp.value),
+                titleInclude: splitList(titleInclude.inp.value),
+                titleExclude: splitList(titleExclude.inp.value)
+            };
+            sendUpdate(engine.normalize(next));
+        });
+
+        trigger.addEventListener('click', () => {
+            const willOpen = panel.hidden;
+            panel.hidden = !willOpen;
+            trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+
+        panel.append(head, sortRow, datePreset.box, customDateRow, shortsMode.box, durRow, viewsRow, titleInclude.box, titleExclude.box, actions);
+        wrap.append(trigger, panel);
+        anchor.insertAdjacentElement('afterend', wrap);
+    }
+
+    const trigger = wrap.querySelector('.ft-sf-trigger');
+    if (trigger) {
+        trigger.classList.toggle('is-active', active);
+        trigger.textContent = active ? 'Search filters · On' : 'Search filters';
+    }
+    const panel = wrap.querySelector('#ft-sf-panel');
+    if (panel && panel.hidden) {
+        const setVal = (id, v) => { const el = panel.querySelector(`#${id}`); if (el) el.value = v; };
+        setVal('ft-sf-sort', current.sortBy || 'relevance');
+        setVal('ft-sf-dir', current.sortAscending ? 'asc' : 'desc');
+        setVal('ft-sf-date-preset', current.datePreset || 'any');
+        setVal('ft-sf-date-from', formatDateInputMs(current.publishedAfterMs));
+        setVal('ft-sf-date-to', formatDateInputMs(current.publishedBeforeMs));
+        const customRow = panel.querySelector('#ft-sf-custom-dates');
+        if (customRow) customRow.hidden = (current.datePreset || 'any') !== 'custom';
+        setVal('ft-sf-shorts', current.shortsMode || 'all');
+        setVal('ft-sf-dur-min', current.durationMinSeconds !== null ? String(Math.round(current.durationMinSeconds / 60)) : '');
+        setVal('ft-sf-dur-max', current.durationMaxSeconds !== null ? String(Math.round(current.durationMaxSeconds / 60)) : '');
+        setVal('ft-sf-views-min', current.viewsMin !== null ? String(current.viewsMin) : '');
+        setVal('ft-sf-views-max', current.viewsMax !== null ? String(current.viewsMax) : '');
+        setVal('ft-sf-title-inc', (current.titleInclude || []).join(', '));
+        setVal('ft-sf-title-exc', (current.titleExclude || []).join(', '));
+    }
 }

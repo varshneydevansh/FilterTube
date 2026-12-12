@@ -349,11 +349,23 @@
                 const effectiveOffAt = Number.isFinite(offAt) && offAt > 0
                     ? offAt
                     : (offPeriods.length ? offPeriods[offPeriods.length - 1].startedAt : null);
+                const dayMinutes = object(report?.dayMinutes);
+                const todayKey = new Date(at).toISOString().slice(0, 10);
+                const todayMinutes = Math.max(0, Math.trunc(Number(dayMinutes[todayKey]) || 0));
+                const dayValues = Object.values(dayMinutes).map(v => Math.max(0, Math.trunc(Number(v) || 0)));
+                const weekMinutes = dayValues.reduce((sum, v) => sum + v, 0);
+                const studyDays = dayValues.filter(v => v > 0).length;
+                const remoteCapabilities = array(link.remoteCapabilities || link.capabilities).map(text).filter(Boolean);
                 return {
                     linkId: link.linkId, name: text(object(link.policy).targetProfileName) || text(link.deviceLabel),
                     askingOff: askingOff(store, `link:${link.linkId}`),
                     // "Aarav's device stopped reporting": its last report is older than 3 days.
                     stoppedSince: reportStopped(report, at),
+                    todayMinutes,
+                    weekMinutes,
+                    studyDays,
+                    lastReportAt: Number.isFinite(Number(report?.generatedAt)) && Number(report.generatedAt) > 0 ? Number(report.generatedAt) : null,
+                    remoteCapabilities,
                     appControlsAccessibilityOffAt: effectiveOffAt,
                     accessibilityOffPeriods: offPeriods
                 };

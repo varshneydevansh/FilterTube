@@ -2324,6 +2324,270 @@
         return existing;
     }
 
+    // Task 2: Self-contained App controls website & short-video policy evaluator for MAIN world.
+    // Mirrors js/shared/app_controls_web.js (FocusWebsiteBlocker.kt + FocusShieldPolicy.kt) and
+    // notifies study_overlay.js via postMessage so the isolated world renders/clears the block card.
+    const APP_CONTROLS_SHORT_FORM_PATTERNS = [
+        'youtube.com/shorts',
+        'instagram.com/reels',
+        'instagram.com/reel',
+        'tiktok.com',
+        'facebook.com/reel',
+        'facebook.com/reels',
+        'snapchat.com/spotlight'
+    ];
+    const APP_CONTROLS_ACTION_RANK = { ALLOW: 0, BLOCK_SCROLL: 1, HIDE: 2, BLOCK_OPEN: 3 };
+    const APP_CONTROLS_WIRE_SURFACES = {
+        'youtube.shorts': { platform: 'YOUTUBE', surface: 'SHORTS' },
+        'instagram.reels': { platform: 'INSTAGRAM', surface: 'REELS' },
+        'instagram.explore': { platform: 'INSTAGRAM', surface: 'EXPLORE' },
+        'instagram.stories': { platform: 'INSTAGRAM', surface: 'STORIES' },
+        'facebook.reels': { platform: 'FACEBOOK', surface: 'REELS' },
+        'tiktok.reels': { platform: 'TIKTOK', surface: 'REELS' },
+        'tiktok.feed': { platform: 'TIKTOK', surface: 'FEED' },
+        'snapchat.spotlight': { platform: 'SNAPCHAT', surface: 'SPOTLIGHT' }
+    };
+    let lastAppControlsBlocked = false;
+    let lastAppControlsShortUrl = '';
+    const appControlsSessionUsage = { day: '', counts: {}, seconds: {}, lastTickMs: 0 };
+
+    function appControlsNormalizePattern(raw) {
+        let s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+        if (!s) return '';
+        if (s.startsWith('https://')) s = s.slice(8);
+        else if (s.startsWith('http://')) s = s.slice(7);
+        s = s.split('?')[0].split('#')[0].replace(/\/+$/, '');
+        if (s.startsWith('www.')) s = s.slice(4);
+        if (s.startsWith('m.')) s = s.slice(2);
+        if (!s.includes('.') || /\s/.test(s) || s.length > 200) return '';
+        return s;
+    }
+
+    function appControlsParseUrl(rawUrl) {
+        let s = typeof rawUrl === 'string' ? rawUrl.trim().toLowerCase() : '';
+        if (!s || /\s/.test(s)) return null;
+        if (/^(?:chrome|brave|about|moz-extension|chrome-extension):/.test(s)) return null;
+        if (s.startsWith('https://')) s = s.slice(8);
+        else if (s.startsWith('http://')) s = s.slice(7);
+        s = s.split('?')[0].split('#')[0];
+        const slashIdx = s.indexOf('/');
+        const host = (slashIdx >= 0 ? s.slice(0, slashIdx) : s)
+            .split(':')[0]
+            .replace(/^www\./, '')
+            .replace(/^m\./, '');
+        if (!host || !host.includes('.')) return null;
+        const path = slashIdx >= 0 ? (s.slice(slashIdx).replace(/\/+$/, '') || '/') : '/';
+        return { host, path };
+    }
+
+    function appControlsMatchesPattern(rawUrl, pattern) {
+        const pat = appControlsNormalizePattern(pattern);
+        if (!pat) return false;
+        const parsed = appControlsParseUrl(rawUrl);
+        if (!parsed) return false;
+        const patSlash = pat.indexOf('/');
+        const patHost = patSlash >= 0 ? pat.slice(0, patSlash) : pat;
+        const patPath = patSlash >= 0 ? pat.slice(patSlash).replace(/\/+$/, '') : '';
+        if (!(parsed.host === patHost || parsed.host.endsWith(`.${patHost}`))) return false;
+        if (!patPath) return true;
+        return parsed.path === patPath || parsed.path.startsWith(`${patPath}/`);
+    }
+
+    function appControlsInferShortSurface(rawUrl) {
+        const parsed = appControlsParseUrl(rawUrl);
+        if (!parsed) return null;
+        const { host, path } = parsed;
+        if ((host === 'youtube.com' || host.endsWith('.youtube.com')) && (path === '/shorts' || path.startsWith('/shorts/'))) {
+            return { platform: 'YOUTUBE', surface: 'SHORTS' };
+        }
+        if ((host === 'instagram.com' || host.endsWith('.instagram.com')) && (path === '/reels' || path.startsWith('/reels/') || path === '/reel' || path.startsWith('/reel/'))) {
+            return { platform: 'INSTAGRAM', surface: 'REELS' };
+        }
+        if ((host === 'facebook.com' || host.endsWith('.facebook.com')) && (path === '/reels' || path.startsWith('/reels/') || path === '/reel' || path.startsWith('/reel/'))) {
+            return { platform: 'FACEBOOK', surface: 'REELS' };
+        }
+        if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+            return { platform: 'TIKTOK', surface: 'REELS' };
+        }
+        if ((host === 'snapchat.com' || host.endsWith('.snapchat.com')) && (path === '/spotlight' || path.startsWith('/spotlight/'))) {
+            return { platform: 'SNAPCHAT', surface: 'SPOTLIGHT' };
+        }
+        return null;
+    }
+
+    function appControlsScopeMatches(appliesIn, context) {
+        const ctx = String(context || 'FREE').toUpperCase();
+        const list = Array.isArray(appliesIn) ? appliesIn : (typeof appliesIn === 'string' ? [appliesIn] : ['ALWAYS']);
+        if (!list.length) return true;
+        return list.some(raw => {
+            let s = String(raw || '').trim().toUpperCase();
+            if (s === 'STUDYPERIOD' || s === 'STUDY_PERIOD') s = 'STUDY';
+            return s === 'ALWAYS' || s === ctx;
+        });
+    }
+
+    function appControlsScheduleActive(schedule, nowMs) {
+        if (!schedule || typeof schedule !== 'object' || schedule.enabled === false) return false;
+        const days = Array.isArray(schedule.daysOfWeek) ? schedule.daysOfWeek.map(Number).filter(d => d >= 1 && d <= 7) : [];
+        const daySet = new Set(days.length ? days : [1, 2, 3, 4, 5, 6, 7]);
+        const start = Number(schedule.startMinute);
+        const end = Number(schedule.endMinute);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+        const dt = new Date(nowMs);
+        const minuteOfDay = dt.getHours() * 60 + dt.getMinutes();
+        const todayIso = dt.getDay() === 0 ? 7 : dt.getDay();
+        if (start < end) return daySet.has(todayIso) && minuteOfDay >= start && minuteOfDay < end;
+        if (start > end) {
+            const yesterdayIso = todayIso === 1 ? 7 : todayIso - 1;
+            return (daySet.has(todayIso) && minuteOfDay >= start) || (daySet.has(yesterdayIso) && minuteOfDay < end);
+        }
+        return daySet.has(todayIso);
+    }
+
+    function evaluateAppControlsWebUrl(settings, rawUrl) {
+        const ac = settings?.appControls && typeof settings.appControls === 'object' ? settings.appControls : null;
+        if (!ac || ac.enabled === false || !Object.keys(ac).length) return null;
+        if (!appControlsParseUrl(rawUrl)) return null;
+
+        const nowMs = Date.now();
+        const studyState = String(settings?.study?.state || '').toUpperCase();
+        const context = settings?.appControlsContext
+            || (studyState === 'STUDY' || studyState === 'LIMIT' ? 'STUDY' : (studyState === 'BREAK' ? 'BREAK' : 'FREE'));
+        const focus = ac.focusShield && typeof ac.focusShield === 'object' ? ac.focusShield : null;
+        const focusOn = !!focus && focus.enabled !== false && Object.keys(focus).length > 0;
+        const quickUntil = focusOn ? (Number(focus.quickLockUntilMs) || 0) : 0;
+        const quickRemMs = quickUntil > nowMs ? quickUntil - nowMs : 0;
+        const quickActive = quickRemMs > 0;
+        const quickRemMin = quickActive ? Math.max(1, Math.ceil(quickRemMs / 60000)) : null;
+        const activeSched = focusOn && Array.isArray(focus.schedules)
+            ? focus.schedules.find(s => s && s.blockShortForm !== false && appControlsScheduleActive(s, nowMs)) || null
+            : null;
+
+        if (quickActive || activeSched) {
+            const matchedShort = APP_CONTROLS_SHORT_FORM_PATTERNS.find(pat => appControlsMatchesPattern(rawUrl, pat));
+            if (matchedShort) {
+                return {
+                    blocked: true,
+                    reason: quickActive ? 'quick_lock' : 'schedule',
+                    url: rawUrl,
+                    matchedPattern: matchedShort,
+                    scheduleName: quickActive ? null : (String(activeSched?.name || activeSched?.id || '').trim() || null),
+                    quickLockRemainingMinutes: quickRemMin
+                };
+            }
+        }
+
+        const websiteRules = [
+            ...(focusOn && Array.isArray(focus.websiteRules) ? focus.websiteRules : []),
+            ...(Array.isArray(ac.websiteRules) ? ac.websiteRules : [])
+        ];
+        for (const rule of websiteRules) {
+            if (!rule || typeof rule !== 'object') continue;
+            const pat = appControlsNormalizePattern(rule.pattern);
+            if (!pat) continue;
+            const applies = quickActive || !!activeSched || appControlsScopeMatches(rule.appliesIn, context);
+            if (applies && appControlsMatchesPattern(rawUrl, pat)) {
+                return {
+                    blocked: true,
+                    reason: quickActive ? 'quick_lock' : (activeSched ? 'schedule' : 'website_rule'),
+                    url: rawUrl,
+                    matchedPattern: pat,
+                    scheduleName: quickActive ? null : (String(activeSched?.name || activeSched?.id || '').trim() || null),
+                    quickLockRemainingMinutes: quickRemMin
+                };
+            }
+        }
+
+        const inferred = appControlsInferShortSurface(rawUrl);
+        if (inferred) {
+            const dayKey = new Date(nowMs).toISOString().slice(0, 10);
+            if (appControlsSessionUsage.day !== dayKey) {
+                appControlsSessionUsage.day = dayKey;
+                appControlsSessionUsage.counts = {};
+                appControlsSessionUsage.seconds = {};
+                appControlsSessionUsage.lastTickMs = nowMs;
+            }
+            const surfKey = `${inferred.platform}.${inferred.surface}`;
+            if (rawUrl !== lastAppControlsShortUrl) {
+                lastAppControlsShortUrl = rawUrl;
+                appControlsSessionUsage.counts[surfKey] = (appControlsSessionUsage.counts[surfKey] || 0) + 1;
+            }
+            const todayScrollCount = appControlsSessionUsage.counts[surfKey] || 0;
+            const todayActiveSeconds = appControlsSessionUsage.seconds[surfKey] || 0;
+
+            let strictest = 'ALLOW';
+            const bump = (raw) => {
+                const s = String(raw || 'ALLOW').trim().toUpperCase();
+                const norm = (s === 'BLOCK_OPEN' || s === 'BLOCKOPEN') ? 'BLOCK_OPEN'
+                    : (s === 'HIDE' ? 'HIDE' : ((s === 'BLOCK_SCROLL' || s === 'BLOCKSCROLL') ? 'BLOCK_SCROLL' : 'ALLOW'));
+                if ((APP_CONTROLS_ACTION_RANK[norm] || 0) > (APP_CONTROLS_ACTION_RANK[strictest] || 0)) strictest = norm;
+            };
+
+            if (quickActive || activeSched) bump('BLOCK_OPEN');
+            for (const rule of Array.isArray(ac.surfaceRules) ? ac.surfaceRules : []) {
+                if (!rule || typeof rule !== 'object') continue;
+                const mapped = APP_CONTROLS_WIRE_SURFACES[String(rule.surface || '').trim().toLowerCase()];
+                if (!mapped || mapped.platform !== inferred.platform || mapped.surface !== inferred.surface) continue;
+                if (!appControlsScopeMatches(rule.appliesIn, context)) continue;
+                bump(rule.action || 'HIDE');
+            }
+            if (focusOn && Array.isArray(focus.surfaceRules)) {
+                for (const rule of focus.surfaceRules) {
+                    if (!rule || typeof rule !== 'object') continue;
+                    if (String(rule.platform || '').toUpperCase() !== inferred.platform || String(rule.surface || '').toUpperCase() !== inferred.surface) continue;
+                    if (!appControlsScopeMatches(rule.appliesIn, context)) continue;
+                    const reelCap = Number.isFinite(rule.dailyReelCap) ? rule.dailyReelCap : null;
+                    const minCap = Number.isFinite(rule.dailyMinuteCap) ? rule.dailyMinuteCap : null;
+                    const exceeded = (reelCap !== null && todayScrollCount >= reelCap)
+                        || (minCap !== null && todayActiveSeconds >= minCap * 60);
+                    const act = String(rule.action || 'BLOCK_OPEN').toUpperCase();
+                    bump(exceeded ? (act === 'HIDE' ? 'HIDE' : 'BLOCK_OPEN') : act);
+                }
+            }
+            if (strictest === 'BLOCK_OPEN' || strictest === 'HIDE') {
+                return {
+                    blocked: true,
+                    reason: 'surface_rule',
+                    url: rawUrl,
+                    matchedPattern: surfKey.toLowerCase(),
+                    platform: inferred.platform,
+                    surface: inferred.surface,
+                    surfaceAction: strictest,
+                    scheduleName: null,
+                    quickLockRemainingMinutes: null
+                };
+            }
+        }
+        return null;
+    }
+
+    function enforceAppControlsWebPolicy(settings) {
+        try {
+            const href = String(window.location?.href || '');
+            const decision = evaluateAppControlsWebUrl(settings || currentSettings, href);
+            const blocked = !!(decision && decision.blocked === true);
+            if (blocked) {
+                try {
+                    document.querySelectorAll('video').forEach(v => { if (v && !v.paused) v.pause(); });
+                } catch (e) { }
+            }
+            if (blocked || lastAppControlsBlocked) {
+                lastAppControlsBlocked = blocked;
+                window.postMessage({
+                    type: 'FilterTube_AppControlsBlock',
+                    source: 'injector',
+                    payload: blocked ? decision : null
+                }, '*');
+            }
+        } catch (e) { }
+    }
+
+    try {
+        window.addEventListener('yt-navigate-finish', () => enforceAppControlsWebPolicy(currentSettings), true);
+        window.addEventListener('popstate', () => enforceAppControlsWebPolicy(currentSettings));
+        window.addEventListener('hashchange', () => enforceAppControlsWebPolicy(currentSettings));
+    } catch (e) { }
+
     // Listen for settings and data requests from content_bridge
     window.addEventListener('message', (event) => {
         if (event.source !== window || !event.data) return;
@@ -2348,6 +2612,9 @@
 
             // Update seed.js via global filterTube object
             updateSeedSettings(currentSettingsRevision);
+
+            // Task 2: Enforce App controls website rules and short-video limits on browser pages.
+            enforceAppControlsWebPolicy(currentSettings);
 
             // Process any queued data
             if (!hasNetworkJsonWork(currentSettings)) {

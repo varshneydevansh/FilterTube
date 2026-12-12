@@ -678,3 +678,42 @@ body.ft-extension-surface .ft-dayplan__handle:focus-visible { outline: none !imp
     .ft-day-ring .is-rippling, .ft-hero__ring.is-exhaling { animation: none; }
     .ft-day-ring__scribble { display: none; }
 }
+
+/* App controls (Web) websites & parent child summary */
+.ft-app-controls-meta {
+    margin: 4px 0 8px;
+    font-size: 12.5px;
+}
+.ft-app-controls-websites {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--pk-rule, rgba(0, 0, 0, 0.12));
+}
+.ft-app-controls-websites__title {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+.ft-app-controls-website-pattern {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    word-break: break-all;
+}
+.ft-app-controls-website-form {
+    margin-top: 8px;
+    gap: 8px;
+}
+.ft-app-controls-website-form .text-input {
+    flex: 1;
+    min-width: 0;
+}
+.ft-ask-inbox__child-summary {
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    border: 1px solid var(--pk-rule, rgba(0, 0, 0, 0.1));
+    background: var(--pk-paper, rgba(0, 0, 0, 0.02));
+}
+.ft-ask-inbox__child-summary .help-item-body {
+    margin: 4px 0 0;
+}

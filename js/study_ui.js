@@ -2771,25 +2771,53 @@
         replaceKeepingFocus(host, view);
     }
 
-    function appControlsWebCard(study, role, ctx) {
+    function normalizeWebsiteRulePattern(raw) {
+        if (root.FilterTubeAppControlsWeb?.normalizePattern) {
+            return root.FilterTubeAppControlsWeb.normalizePattern(raw);
+        }
+        const s = text(raw).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+        return s && s.includes('.') ? s : '';
+    }
+
+    function appControlsWebCard(study, role, ctx, options = {}) {
         if (role === 'child') return null;
+        const editable = options.editable !== false;
         const card = el('section', 'ft-home-card ft-app-controls-web-card');
         card.setAttribute('data-ft-app-controls-web', 'true');
         const current = object(study.appControls);
         const enabled = current.enabled !== false;
         const surfaces = array(current.surfaceRules);
+        const focusShield = object(current.focusShield);
+        const websiteRules = array(focusShield.websiteRules).filter(r => isObject(r) && text(r.pattern));
+        const mobileAppsCount = array(current.appRules).length + array(focusShield.appRules).length;
+        const schedulesCount = array(focusShield.schedules).filter(s => isObject(s) && s.enabled !== false).length;
+        const quickLockUntil = Number(focusShield.quickLockUntilMs);
+        const quickLockActive = Number.isFinite(quickLockUntil) && quickLockUntil > Date.now();
         const hasSurface = name => surfaces.some(r => isObject(r) && r.surface === name);
         const whenOf = name => (surfaces.find(r => isObject(r) && r.surface === name)?.appliesIn) || 'always';
+        const savePatch = async nextAppControls => {
+            const fn = options.onPatch || (patch => send({ action: 'FilterTube_StudyUpdate', patch }));
+            const result = await fn({ appControls: nextAppControls });
+            if (result?.ok === false) {
+                notify(options.toastHost || card, errorText(result.error), null);
+                return result;
+            }
+            await ctx?.refresh?.();
+            return result;
+        };
 
         const header = el('div', 'ft-study-row');
         const copy = el('div', '');
         copy.append(
             el('h4', 'ft-study-card__title', t('appControls.title', 'App controls (Web)')),
-            el('p', 'ft-study-muted', t('appControls.webBody', 'Hide short-video feeds on supported sites. Mobile app rules stay preserved in sync and backups.'))
+            el('p', 'ft-study-muted', t('appControls.webBody', 'Hide short-video feeds and block distracting websites. Mobile app rules stay preserved in sync and backups.'))
         );
-        const master = el('input', '');
+        const master = el('input', 'ft-switch');
         master.type = 'checkbox';
-        master.checked = enabled && surfaces.length > 0;
+        master.setAttribute('role', 'switch');
+        master.setAttribute('aria-label', t('appControls.title', 'App controls (Web)'));
+        master.checked = enabled && (surfaces.length > 0 || websiteRules.length > 0);
+        master.disabled = !editable;
         master.addEventListener('change', async () => {
             const next = {
                 version: Math.max(1, Number(current.version || 1)),
@@ -2798,15 +2826,32 @@
                 appRules: array(current.appRules),
                 surfaceRules: surfaces
             };
-            await send({ action: 'FilterTube_StudyUpdate', patch: { appControls: next } });
-            await ctx.refresh();
+            await savePatch(next);
         });
         header.append(copy, master);
         card.appendChild(header);
 
+        if (quickLockActive || mobileAppsCount > 0 || schedulesCount > 0) {
+            const metaBits = [];
+            if (quickLockActive) {
+                const mins = Math.max(1, Math.ceil((quickLockUntil - Date.now()) / MINUTE));
+                metaBits.push(t('appControls.quickLockActive', 'Quick Lock active · {minutes} min left', { minutes: mins }));
+            }
+            if (mobileAppsCount > 0) {
+                metaBits.push(t('appControls.mobileRulesSynced', '{count} mobile app rules synced', { count: mobileAppsCount }));
+            }
+            if (schedulesCount > 0) {
+                metaBits.push(t('appControls.schedulesSynced', '{count} schedules synced', { count: schedulesCount }));
+            }
+            card.appendChild(el('p', 'ft-study-muted ft-app-controls-meta', metaBits.join(' · ')));
+        }
+
         const defs = [
             { wire: 'youtube.shorts', label: t('appControls.videoShorts', 'Video-app short videos') },
-            { wire: 'instagram.reels', label: t('appControls.socialReels', 'Social short videos (web)') }
+            { wire: 'instagram.reels', label: t('appControls.instagramReels', 'Instagram Reels (web)') },
+            { wire: 'facebook.reels', label: t('appControls.facebookReels', 'Facebook Reels (web)') },
+            { wire: 'tiktok.reels', label: t('appControls.tiktokFeed', 'TikTok feed (web)') },
+            { wire: 'snapchat.spotlight', label: t('appControls.snapchatSpotlight', 'Snapchat Spotlight (web)') }
         ];
         for (const def of defs) {
             const row = el('div', 'ft-study-row');
@@ -2818,25 +2863,27 @@
                 active ? t('appControls.on', 'On') : t('appControls.off', 'Off'),
                 active ? 'btn-primary' : 'btn-secondary',
                 async () => {
+                    if (!editable) return;
                     const filtered = surfaces.filter(r => !isObject(r) || r.surface !== def.wire);
                     const nextSurfaces = active ? filtered : [...filtered, { surface: def.wire, action: 'blockOpen', appliesIn: 'always' }];
                     const next = {
                         version: Math.max(1, Number(current.version || 1)),
                         ...current,
-                        enabled: nextSurfaces.length > 0 ? true : enabled,
+                        enabled: nextSurfaces.length > 0 || websiteRules.length > 0 ? true : enabled,
                         appRules: array(current.appRules),
                         surfaceRules: nextSurfaces
                     };
-                    await send({ action: 'FilterTube_StudyUpdate', patch: { appControls: next } });
-                    await ctx.refresh();
+                    await savePatch(next);
                 }
             );
+            toggle.disabled = !editable;
             controls.appendChild(toggle);
             if (active) {
                 const whenBtn = button(
                     scope === 'studyPeriod' ? t('appControls.duringStudy', 'During study') : t('appControls.always', 'Always'),
                     'btn-secondary',
                     async () => {
+                        if (!editable) return;
                         const nextWhen = scope === 'studyPeriod' ? 'always' : 'studyPeriod';
                         const nextSurfaces = surfaces.map(r => (isObject(r) && r.surface === def.wire) ? { ...r, appliesIn: nextWhen } : r);
                         const next = {
@@ -2846,15 +2893,89 @@
                             appRules: array(current.appRules),
                             surfaceRules: nextSurfaces
                         };
-                        await send({ action: 'FilterTube_StudyUpdate', patch: { appControls: next } });
-                        await ctx.refresh();
+                        await savePatch(next);
                     }
                 );
+                whenBtn.disabled = !editable;
                 controls.appendChild(whenBtn);
             }
             row.append(lbl, controls);
             card.appendChild(row);
         }
+
+        const sitesSection = el('div', 'ft-app-controls-websites');
+        sitesSection.appendChild(el('h5', 'ft-app-controls-websites__title', t('appControls.websitesTitle', 'Blocked websites')));
+        const updateWebsites = async nextRules => {
+            const nextFocus = {
+                ...focusShield,
+                websiteRules: nextRules
+            };
+            const next = {
+                version: Math.max(1, Number(current.version || 1)),
+                ...current,
+                enabled: nextRules.length > 0 || surfaces.length > 0 ? true : enabled,
+                appRules: array(current.appRules),
+                surfaceRules: surfaces,
+                focusShield: nextFocus
+            };
+            await savePatch(next);
+        };
+        if (websiteRules.length) {
+            for (const rule of websiteRules) {
+                const row = el('div', 'ft-study-row ft-app-controls-website-row');
+                const scopes = array(rule.appliesIn).map(s => text(s).toUpperCase());
+                const studyOnly = scopes.length > 0 && !scopes.includes('ALWAYS');
+                row.appendChild(el('span', 'ft-app-controls-website-pattern', rule.pattern));
+                const controls = el('div', 'ft-study-actions');
+                const scopeBtn = button(
+                    studyOnly ? t('appControls.duringStudy', 'During study') : t('appControls.always', 'Always'),
+                    'btn-secondary',
+                    async () => {
+                        if (!editable) return;
+                        const nextScopes = studyOnly ? ['ALWAYS'] : ['STUDY_PERIOD'];
+                        const nextRules = websiteRules.map(r => r.pattern === rule.pattern ? { ...r, appliesIn: nextScopes } : r);
+                        await updateWebsites(nextRules);
+                    }
+                );
+                scopeBtn.disabled = !editable;
+                const removeBtn = button(t('appControls.removeSite', 'Remove'), 'btn-secondary', async () => {
+                    if (!editable) return;
+                    await updateWebsites(websiteRules.filter(r => r.pattern !== rule.pattern));
+                });
+                removeBtn.disabled = !editable;
+                controls.append(scopeBtn, removeBtn);
+                row.appendChild(controls);
+                sitesSection.appendChild(row);
+            }
+        } else {
+            sitesSection.appendChild(el('p', 'ft-study-muted', t('appControls.websitesEmpty', 'No websites blocked yet. Add a domain or path like reddit.com or instagram.com/reels.')));
+        }
+        if (editable) {
+            const form = el('form', 'ft-study-row ft-app-controls-website-form');
+            const input = el('input', 'text-input');
+            input.type = 'text';
+            input.placeholder = t('appControls.websitePlaceholder', 'example.com or site.com/path');
+            input.setAttribute('aria-label', t('appControls.websitePlaceholder', 'example.com or site.com/path'));
+            const addBtn = button(t('appControls.addSite', 'Add'), 'btn-primary', null);
+            addBtn.type = 'submit';
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const normalized = normalizeWebsiteRulePattern(input.value);
+                if (!normalized) {
+                    notify(options.toastHost || card, t('appControls.websiteInvalid', 'Enter a valid domain, like reddit.com.'), null);
+                    return;
+                }
+                if (websiteRules.some(r => normalizeWebsiteRulePattern(r.pattern) === normalized)) {
+                    input.value = '';
+                    return;
+                }
+                input.value = '';
+                await updateWebsites([...websiteRules, { pattern: normalized, appliesIn: ['ALWAYS'], enabled: true }]);
+            });
+            form.append(input, addBtn);
+            sitesSection.appendChild(form);
+        }
+        card.appendChild(sitesSection);
         return card;
     }
     /**
@@ -3155,7 +3276,8 @@
             openSetup(packsRow, { study: data.study || {}, catalog, isSelf: false, profileId: childId, onPatch, onClose: redraw });
         });
         links.appendChild(packsRow);
-        body.replaceChildren(links, plannerHost, lockRow);
+        const appControlsCard = appControlsWebCard(data.study || {}, 'parent', { refresh: redraw }, { onPatch, editable: true, toastHost: body });
+        body.replaceChildren(links, plannerHost, appControlsCard, lockRow);
         renderPlanPage(plannerHost, {
             study: data.study || {}, catalog, editable: true, toastHost: body, readOnlyLabel: t('study.setByYou', 'Set by you'), onPatch
         });
@@ -3291,7 +3413,7 @@
 
     root.FilterTubeStudyUi = Object.freeze({
         t, phaseInfo, planSegments, segmentWords, setByLabel, packLabel, renderStrip, mountStrip,
-        renderPlanPage, renderDashboard, mountDashboard, mountLengthSlider, showLooseningNotice, lengthLabel, dayRing, ringState, heroLines, renderParentPlans, searchExplainerCard, askForTime, applyCountryAccent, openSetup
+        renderPlanPage, renderDashboard, mountDashboard, mountLengthSlider, showLooseningNotice, lengthLabel, dayRing, ringState, heroLines, renderParentPlans, searchExplainerCard, askForTime, applyCountryAccent, openSetup, appControlsWebCard
     });
 
     // Any page that loads this file shows the sheet when the background puts a loosening back.

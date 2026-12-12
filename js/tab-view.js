@@ -17668,14 +17668,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function getNanahCapabilitiesForRole(role) {
+        // filtertube.appcontrols.v1: this device understands App controls rules (websites & short-video feeds).
         if (role === 'source') {
-            return ['sync.send', 'control.propose', 'device.link'];
+            return ['sync.send', 'control.propose', 'device.link', 'filtertube.appcontrols.v1'];
         }
         // filtertube.study.v1: this device applies the Study mode scopes (study, focus_lock, schedule).
         if (role === 'replica') {
-            return ['sync.receive', 'control.apply', 'device.link', 'filtertube.study.v1'];
+            return ['sync.receive', 'control.apply', 'device.link', 'filtertube.study.v1', 'filtertube.appcontrols.v1'];
         }
-        return ['sync.send', 'sync.receive', 'control.propose', 'control.apply', 'device.link', 'filtertube.study.v1'];
+        return ['sync.send', 'sync.receive', 'control.propose', 'control.apply', 'device.link', 'filtertube.study.v1', 'filtertube.appcontrols.v1'];
     }
 
     function buildNanahPairUri(code) {
@@ -28731,7 +28732,34 @@ document.addEventListener('DOMContentLoaded', async () => {
             notice.append(head, body);
             return notice;
         });
-        host.replaceChildren(...stopped, ...accessibilityOff, title, list, switches);
+        const childSummaries = safeArray(data.remoteChildren).map(child => {
+            const card = document.createElement('div');
+            card.className = 'ft-ask-inbox__child-summary';
+            card.dataset.remoteChildSummary = child.linkId || '';
+            const head = document.createElement('strong');
+            head.textContent = child.name || tabViewUiText('askParent.childFallback', 'Child');
+            const meta = document.createElement('p');
+            meta.className = 'help-item-body';
+            const parts = [];
+            if (Number.isFinite(child.lastReportAt) && child.lastReportAt > 0) {
+                parts.push(tabViewUiText('study.family.usageSummary', '{today} min today · {week} min this week ({days} study days)', {
+                    today: Number(child.todayMinutes) || 0,
+                    week: Number(child.weekMinutes) || 0,
+                    days: Number(child.studyDays) || 0
+                }));
+            } else {
+                parts.push(tabViewUiText('study.family.noReportYet', 'No study report received yet.'));
+            }
+            const remoteCaps = safeArray(child.remoteCapabilities);
+            const adapter = window.FilterTubeNanahAdapter;
+            if (remoteCaps.length && adapter?.peerSupportsCapability && !adapter.peerSupportsCapability(remoteCaps, adapter.appControlsCapability || 'filtertube.appcontrols.v1')) {
+                parts.push(tabViewUiText('askParent.updateToApprove', 'Update to approve'));
+            }
+            meta.textContent = parts.join(' · ');
+            card.append(head, meta);
+            return card;
+        });
+        host.replaceChildren(...stopped, ...accessibilityOff, ...childSummaries, title, list, switches);
     }
 
     function renderProfilesManager(profilesV4) {

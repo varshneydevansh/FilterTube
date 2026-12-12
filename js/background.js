@@ -1229,7 +1229,7 @@ const browserAPI = IS_FIREFOX ? browser : chrome;
 // Private Notes modules are browser-only; never forwarded to MAIN or native assets.
 try {
     if (typeof importScripts === 'function' && !globalThis.FilterTubeVideoNotesBackground) {
-        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js');
+        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js');
     }
     globalThis.FilterTubeVideoNotesBackground?.install({
         api: browserAPI,
@@ -4773,7 +4773,18 @@ async function getCompiledSettings(sender = null, profileType = null, forceRefre
             compiledSettings.hideAllComments = hideCommentsFromV4;
             compiledSettings.filterComments = false;
             compiledSettings.useExactWordMatching = useExact;
-            compiledSettings.hideAllShorts = boolFromV4('hideShorts', items.hideAllShorts || false);
+            const activeAppControls = activeProfile?.study?.appControls && typeof activeProfile.study.appControls === 'object'
+                ? activeProfile.study.appControls
+                : null;
+            const appControlsWeb = globalThis.FilterTubeAppControlsWeb;
+            const appControlsContext = appControlsWeb
+                ? appControlsWeb.activeContextFromStudy(compiledSettings.study)
+                : 'FREE';
+            compiledSettings.appControls = activeAppControls;
+            compiledSettings.appControlsContext = appControlsContext;
+            const appControlsHidesShorts = !!(appControlsWeb && activeAppControls
+                && appControlsWeb.shouldHideVideoShorts(activeAppControls, { context: appControlsContext, nowMs: Date.now() }));
+            compiledSettings.hideAllShorts = boolFromV4('hideShorts', items.hideAllShorts || false) || appControlsHidesShorts;
             compiledSettings.hideHomeFeed = boolFromV4('hideHomeFeed', items.hideHomeFeed || false);
             compiledSettings.hideSponsoredCards = boolFromV4('hideSponsoredCards', items.hideSponsoredCards !== false);
             compiledSettings.contentOnlyPlayback = hasProfilesV4 ? activeSettings.contentOnlyPlayback !== false : items.contentOnlyPlayback !== false;
@@ -7047,6 +7058,52 @@ browserAPI.runtime.onMessage.addListener(function (request, sender, sendResponse
 
     else if (request.action === "FilterTube_PackChannelAvatar") {
         studyChannelAvatar(request).then(logo => sendResponse({ ok: !!logo, logo: logo || null })).catch(() => sendResponse({ ok: false, logo: null }));
+        return true;
+    }
+
+    else if (request.action === "FilterTube_UpdateSearchFilters") {
+        (async () => {
+            try {
+                const stored = await new Promise(resolve => browserAPI.storage.local.get(['ftProfilesV4'], resolve));
+                const root = stored?.ftProfilesV4 && typeof stored.ftProfilesV4 === 'object'
+                    ? JSON.parse(JSON.stringify(stored.ftProfilesV4))
+                    : null;
+                if (!root || !root.profiles || typeof root.profiles !== 'object') {
+                    sendResponse({ ok: false, error: 'no_profiles' });
+                    return;
+                }
+                const activeId = typeof root.activeProfileId === 'string' && root.profiles[root.activeProfileId]
+                    ? root.activeProfileId
+                    : 'default';
+                const profile = root.profiles[activeId];
+                if (!profile || typeof profile !== 'object') {
+                    sendResponse({ ok: false, error: 'no_active_profile' });
+                    return;
+                }
+                if (!profile.settings || typeof profile.settings !== 'object') profile.settings = {};
+                const nextFilters = request.searchFilters && typeof request.searchFilters === 'object'
+                    ? request.searchFilters
+                    : null;
+                if (nextFilters) {
+                    profile.settings.searchFilters = nextFilters;
+                } else {
+                    delete profile.settings.searchFilters;
+                }
+                await new Promise(resolve => browserAPI.storage.local.set({ ftProfilesV4: root }, resolve));
+                compiledSettingsCache.main = null;
+                const syntheticSender = { tab: { url: 'https://www.youtube.com/' } };
+                const compiledSettings = await getCompiledSettings(syntheticSender, 'main', true);
+                browserAPI.tabs.query({ url: ["*://*.youtube.com/*"] }, tabs => {
+                    (tabs || []).forEach(tab => {
+                        sendMessageToTabQuietly(tab.id, { action: 'FilterTube_ApplySettings', settings: compiledSettings });
+                    });
+                });
+                sendResponse({ ok: true, searchFilters: compiledSettings.searchFilters || null });
+            } catch (error) {
+                compiledSettingsCache.main = null;
+                sendResponse({ ok: false, error: error?.message || 'save_failed' });
+            }
+        })();
         return true;
     }
 
