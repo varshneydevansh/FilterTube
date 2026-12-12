@@ -345,12 +345,17 @@
             const remoteChildren = childLinks(links).map(link => {
                 const report = store.reports[link.linkId];
                 const offAt = Number(report?.appControlsAccessibilityOffAt);
+                const offPeriods = array(report?.accessibilityOffPeriods).filter(p => p && typeof p === 'object' && Number.isFinite(p.startedAt) && p.startedAt > 0);
+                const effectiveOffAt = Number.isFinite(offAt) && offAt > 0
+                    ? offAt
+                    : (offPeriods.length ? offPeriods[offPeriods.length - 1].startedAt : null);
                 return {
                     linkId: link.linkId, name: text(object(link.policy).targetProfileName) || text(link.deviceLabel),
                     askingOff: askingOff(store, `link:${link.linkId}`),
                     // "Aarav's device stopped reporting": its last report is older than 3 days.
                     stoppedSince: reportStopped(report, at),
-                    appControlsAccessibilityOffAt: Number.isFinite(offAt) && offAt > 0 ? offAt : null
+                    appControlsAccessibilityOffAt: effectiveOffAt,
+                    accessibilityOffPeriods: offPeriods
                 };
             });
             // Ask for time: requests from children here, and each linked child's last report minus what

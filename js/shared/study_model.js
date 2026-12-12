@@ -13,15 +13,20 @@
  *   "savedListMode": "blocklist" | "whitelist" | "layered" | null,
  *   "breakMode": "rest" | "normal",
  *   "progress": {"<deviceId>": {"2026-11-15": 45}},
- *   "weekView": true | false | null
+ *   "weekView": true | false | null,
+ *   "timetable": {lanes, periods, between, ...} (js/shared/study_timetable.js; written only when set)
  * }
- * Every key is always written; null means unset. Fields a newer app wrote are kept on each object. */
+ * Every other key is always written; null means unset. Fields a newer app wrote are kept on each object. */
 (function (root, factory) {
     const api = factory();
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.FilterTubeStudyModel = api;
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
+
+    // The timetable's own rules (Android StudyTimetable); a context without the module keeps the value as it is.
+    const Timetable = (typeof module === 'object' && module.exports)
+        ? require('./study_timetable.js') : (typeof globalThis !== 'undefined' ? globalThis.FilterTubeStudyTimetable : null);
 
     const VERSION = 1;
     const PROFILE_KEY = 'study';
@@ -45,7 +50,7 @@
     const MAX_PROGRESS_DAYS = 400;
     const MAX_DAY_MINUTES = 1440;
     const KNOWN = Object.freeze({
-        study: ['version', 'activePackIds', 'packEdits', 'focus', 'plan', 'lock', 'savedListMode', 'breakMode', 'progress', 'weekView'],
+        study: ['version', 'activePackIds', 'packEdits', 'focus', 'plan', 'lock', 'savedListMode', 'breakMode', 'progress', 'weekView', 'timetable'],
         edits: ['channelsAdded', 'channelsRemoved', 'topicsAdded', 'topicsRemoved'],
         channel: ['channelId', 'handle', 'name'],
         focus: ['roundMinutes', 'breakMinutes', 'dailyGoalMinutes'],
@@ -211,8 +216,16 @@
             savedListMode: choice(value.savedListMode, SAVED_LIST_MODES),
             breakMode: choice(value.breakMode, [BREAK_REST, BREAK_NORMAL]) || BREAK_REST,
             progress: normalizeProgress(value.progress),
-            weekView: typeof value.weekView === 'boolean' ? value.weekView : null
+            weekView: typeof value.weekView === 'boolean' ? value.weekView : null,
+            ...withTimetable(value.timetable)
         };
+    }
+
+    /** {timetable} when the value holds one (Android StudyState.timetable, a614cc44e), else {}. */
+    function withTimetable(value) {
+        if (!isObject(value)) return {};
+        const timetable = Timetable?.normalize ? Timetable.normalize(value) : clone(value);
+        return timetable ? { timetable } : {};
     }
 
     function createStudy(overrides = {}) {
@@ -309,6 +322,11 @@
             progress: mergeProgress(mine.progress, theirs.progress),
             weekView: theirs.weekView ?? mine.weekView
         };
+        // A parent's timetable is a parent plan: it stays unless carryLock; otherwise the incoming one wins.
+        const parentTimetable = !!text(object(mine.timetable).setByParentId) && !carryLock;
+        const timetable = parentTimetable || (!replace && !theirs.timetable) ? mine.timetable : theirs.timetable;
+        if (timetable) merged.timetable = timetable;
+        else delete merged.timetable;
         if (typeof packChannelsOnly === 'boolean') merged.packChannelsOnly = packChannelsOnly;
         else delete merged.packChannelsOnly;
         return merged;
@@ -331,6 +349,12 @@
         return typeof value.music === 'boolean' ? value.music : !text(value.setByParentId);
     }
 
+    /** Skip break: unset is on for a person's own plan and off for a parent's (Android StudyPlan.breakSkipAllowed). */
+    function breakSkipAllowed(plan) {
+        const value = object(plan);
+        return typeof value.skipBreaks === 'boolean' ? value.skipBreaks : !text(value.setByParentId);
+    }
+
     function planTighter(before, after) {
         if (!isObject(after)) return false;
         if (text(after.setByParentId) !== text(before.setByParentId)) return false;
@@ -348,6 +372,7 @@
         const afterLimit = minuteOf(after.limit);
         if (beforeLimit !== null && (afterLimit === null || afterLimit > beforeLimit)) return false;
         if (!musicAllowed(before) && musicAllowed(after)) return false;
+        if (!breakSkipAllowed(before) && breakSkipAllowed(after)) return false;
         return true;
     }
 
@@ -390,7 +415,9 @@
         if (!parentPlan && !parentAppControls && !parentLock && !held) return true;
         const after = normalizeStudy(afterValue);
         if (!after) return false;
-        if (parentAppControls && !appControlsTighter(before.appControls, after.appControls)) return false;
+        if (parentAppControls && !appControlsTighter(before.appControls, after.appControls, now)) return false;
+        // When only parent App controls are set (no parent plan/lock and no active hold), Study packs/focus aren't restricted.
+        if (!parentPlan && !parentLock && !held) return true;
         if (parentLock) {
             const a = after.lock;
             const b = before.lock;
@@ -581,8 +608,16 @@
         return { settings: clone(object(value.settings)), main: clone(object(value.main)), kids: clone(object(value.kids)) };
     }
 
+    function hasAlwaysScope(appliesIn) {
+        return array(appliesIn).some(scope => text(scope).toUpperCase() === 'ALWAYS');
+    }
+
+    function normalizeWebsitePattern(raw) {
+        return text(raw).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+    }
+
     /** True when `afterControls` is at least as strict as `beforeControls` (Android StudyTighten.appControlsTighter). */
-    function appControlsTighter(beforeControls, afterControls) {
+    function appControlsTighter(beforeControls, afterControls, now = Date.now()) {
         if (!beforeControls || typeof beforeControls !== 'object') return true;
         if (!afterControls || typeof afterControls !== 'object') return false;
         if (text(afterControls.setByParentId) !== text(beforeControls.setByParentId)) return false;
@@ -629,6 +664,71 @@
                 if (!nextApp) return false;
                 if (nextApp.mode !== 'BLOCK' && (!Number.isFinite(nextApp.dailyLimitMinutes) || nextApp.dailyLimitMinutes > limit)) return false;
             }
+            // Schedules: enabled schedules must remain enabled with at least as broad days, flags, packages and window.
+            const afterSchedules = array(afterFocus.schedules).filter(r => r && typeof r === 'object');
+            for (const sched of array(beforeFocus.schedules)) {
+                if (!sched || typeof sched !== 'object' || sched.enabled === false) continue;
+                const nextSched = afterSchedules.find(s => text(s.id) === text(sched.id));
+                if (!nextSched || nextSched.enabled === false) return false;
+                const nextDays = new Set(array(nextSched.daysOfWeek));
+                if (!array(sched.daysOfWeek).every(d => nextDays.has(d))) return false;
+                if (sched.blockShortForm !== false && nextSched.blockShortForm === false) return false;
+                if (sched.blockConfiguredApps !== false && nextSched.blockConfiguredApps === false) return false;
+                const nextPkgs = new Set(array(nextSched.blockPackages).map(p => text(p).toLowerCase()));
+                if (!array(sched.blockPackages).every(p => nextPkgs.has(text(p).toLowerCase()))) return false;
+                const bs = Number(sched.startMinute); const be = Number(sched.endMinute);
+                const ns = Number(nextSched.startMinute); const ne = Number(nextSched.endMinute);
+                if (!Number.isFinite(bs) || !Number.isFinite(be) || !Number.isFinite(ns) || !Number.isFinite(ne)) return false;
+                const beforeOvernight = be <= bs;
+                const afterOvernight = ne <= ns;
+                if (beforeOvernight !== afterOvernight) {
+                    if (!(ns === bs && ne === be)) return false;
+                } else if (ns > bs || ne < be) {
+                    return false;
+                }
+            }
+            // Breathing rules: must remain at least as strict unless upgraded to a BLOCK appRule covering ALWAYS.
+            const afterBreathing = array(afterFocus.breathingRules).filter(r => r && typeof r === 'object');
+            for (const breath of array(beforeFocus.breathingRules)) {
+                if (!breath || typeof breath !== 'object') continue;
+                const pkg = text(breath.packageName).toLowerCase();
+                const breathAlways = hasAlwaysScope(breath.appliesIn);
+                const upgradedToBlock = afterFocusApps.some(r => text(r.packageName).toLowerCase() === pkg
+                    && text(r.mode).toUpperCase() === 'BLOCK'
+                    && (!breathAlways || hasAlwaysScope(r.appliesIn)));
+                if (upgradedToBlock) continue;
+                const nextBreath = afterBreathing.find(r => text(r.packageName).toLowerCase() === pkg);
+                if (!nextBreath) return false;
+                const beforePause = Number.isFinite(breath.pauseSeconds) ? breath.pauseSeconds : 15;
+                const nextPause = Number.isFinite(nextBreath.pauseSeconds) ? nextBreath.pauseSeconds : 15;
+                const beforeGrant = Number.isFinite(breath.grantMinutes) ? breath.grantMinutes : 10;
+                const nextGrant = Number.isFinite(nextBreath.grantMinutes) ? nextBreath.grantMinutes : 10;
+                if (nextPause < beforePause) return false;
+                if (nextGrant > beforeGrant) return false;
+                if (breathAlways && !hasAlwaysScope(nextBreath.appliesIn)) return false;
+                if (Number.isFinite(breath.dailyOpenLimit)) {
+                    if (!Number.isFinite(nextBreath.dailyOpenLimit) || nextBreath.dailyOpenLimit > breath.dailyOpenLimit) return false;
+                }
+            }
+            // Website rules: every normalized pattern must remain and ALWAYS cannot be dropped.
+            const afterWebsites = array(afterFocus.websiteRules).filter(r => r && typeof r === 'object');
+            for (const site of array(beforeFocus.websiteRules)) {
+                if (!site || typeof site !== 'object') continue;
+                const pat = normalizeWebsitePattern(site.pattern);
+                if (!pat) continue;
+                const nextSite = afterWebsites.find(r => normalizeWebsitePattern(r.pattern) === pat);
+                if (!nextSite) return false;
+                if (hasAlwaysScope(site.appliesIn) && !hasAlwaysScope(nextSite.appliesIn)) return false;
+            }
+            // Quick Lock: an active Quick Lock cannot be shortened or cleared.
+            const beforeQuick = Number(beforeFocus.quickLockUntilMs) || 0;
+            const afterQuick = Number(afterFocus.quickLockUntilMs) || 0;
+            if (beforeQuick > now && afterQuick < beforeQuick) return false;
+            // Accountability: preventUninstallInLockedMode cannot be turned off.
+            if (object(beforeFocus.accountability).preventUninstallInLockedMode === true
+                && object(afterFocus.accountability).preventUninstallInLockedMode !== true) {
+                return false;
+            }
         }
         return true;
     }
@@ -637,7 +737,7 @@
         VERSION, PROFILE_KEY, CAPABILITY, MANAGED_SCOPES, TAG_PREFIX, DEFAULT_FOCUS, FOCUS_LIMITS, DAYS,
         BREAK_REST, BREAK_NORMAL, SAVED_LIST_MODES,
         normalizeStudy, createStudy, weekViewEnabled, mergeStudy, mergeProgress, mergePackEdits, withoutLock,
-        tightenAllowed, appControlsTighter, isParentLock, musicAllowed,
+        tightenAllowed, appControlsTighter, isParentLock, musicAllowed, breakSkipAllowed,
         channelKey, topicKey, isPackId, packIdOfTag, packIdsFromTags, profileStudy,
         ruleLayers, withRuleLayering, validateForSync,
         ruleLoosens, looseningSheetKind, withHeldRules, ruleSnapshot

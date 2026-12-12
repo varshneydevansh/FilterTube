@@ -28694,7 +28694,24 @@ document.addEventListener('DOMContentLoaded', async () => {
             notice.append(head, body);
             return notice;
         });
-        const accessibilityOff = safeArray(data.remoteChildren).filter(child => Number.isFinite(child.appControlsAccessibilityOffAt) && child.appControlsAccessibilityOffAt > 0).map(child => {
+        const formatOffPeriod = (period) => {
+            const start = Number(period?.startedAt);
+            const end = Number(period?.endedAt);
+            if (!Number.isFinite(start) || start <= 0) return '';
+            const fmtHm = (ms) => {
+                try { return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }); }
+                catch (e) { return ''; }
+            };
+            if (Number.isFinite(end) && end >= start) {
+                const totalMin = Math.max(1, Math.round((end - start) / 60000));
+                const hrs = Math.floor(totalMin / 60);
+                const mins = totalMin % 60;
+                const dur = hrs > 0 ? (mins > 0 ? `${hrs} h ${mins} min` : `${hrs} h`) : `${mins} min`;
+                return `Turned off for ${dur}, ${fmtHm(start)}–${fmtHm(end)}`;
+            }
+            return `Turned off since ${fmtHm(start)}`;
+        };
+        const accessibilityOff = safeArray(data.remoteChildren).filter(child => (Number.isFinite(child.appControlsAccessibilityOffAt) && child.appControlsAccessibilityOffAt > 0) || safeArray(child.accessibilityOffPeriods).length > 0).map(child => {
             const notice = document.createElement('div');
             notice.className = 'ft-ask-inbox__stopped';
             notice.dataset.appControlsAccessibilityOff = 'true';
@@ -28703,9 +28720,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             head.textContent = tabViewUiText('study.family.accessibilityOff', '{name}\'s App controls Accessibility is off', { name: child.name });
             const body = document.createElement('p');
             body.className = 'help-item-body';
-            let when = '';
-            try { when = new Date(child.appControlsAccessibilityOffAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { }
-            body.textContent = tabViewUiText('study.family.accessibilityOffBody', 'App controls were paused or turned off on this device ({time}). Turn Accessibility back on in FilterTube on the child\'s device.', { time: when });
+            const periods = safeArray(child.accessibilityOffPeriods).map(formatOffPeriod).filter(Boolean);
+            if (periods.length) {
+                body.textContent = periods.join(' · ');
+            } else {
+                let when = '';
+                try { when = new Date(child.appControlsAccessibilityOffAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { }
+                body.textContent = tabViewUiText('study.family.accessibilityOffBody', 'App controls were paused or turned off on this device ({time}). Turn Accessibility back on in FilterTube on the child\'s device.', { time: when });
+            }
             notice.append(head, body);
             return notice;
         });

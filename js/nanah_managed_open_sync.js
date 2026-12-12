@@ -58,7 +58,9 @@
             return accepted;
         }
 
-        function explainIneligibleLink(link, { activeProfileId = '', profilesV4 = {} } = {}) {
+        // includeInactiveFixedTargets (seamless sync spec §6): a link bound to one fixed child profile
+        // is checked even when another profile is active; every apply check is unchanged.
+        function explainIneligibleLink(link, { activeProfileId = '', profilesV4 = {}, includeInactiveFixedTargets = false } = {}) {
             const root = safeObject(link);
             const policy = getPolicy(root);
             if (normalizeString(root.linkType) !== 'managed_link') return 'not_managed_link';
@@ -78,7 +80,9 @@
             if (!safeObject(profiles[targetProfileId]) || Object.keys(safeObject(profiles[targetProfileId])).length === 0) {
                 return 'target_profile_missing';
             }
-            if (normalizeString(activeProfileId) && targetProfileId !== normalizeString(activeProfileId)) {
+            const fixedTarget = normalizeString(policy.targetProfileBehavior).toLowerCase() === 'fixed_profile';
+            if (normalizeString(activeProfileId) && targetProfileId !== normalizeString(activeProfileId)
+                && !(includeInactiveFixedTargets === true && fixedTarget)) {
                 return 'different_target_profile';
             }
             const sourceDeviceId = normalizeString(root.sourceDeviceId || policy.sourceDeviceId) || normalizeString(root.remoteDeviceId);
@@ -90,12 +94,13 @@
             return '';
         }
 
-        function collectManagedOpenSyncLinks({ links = [], activeProfileId = '', profilesV4 = {}, targetDeviceId = '' } = {}) {
+        function collectManagedOpenSyncLinks({ links = [], activeProfileId = '', profilesV4 = {}, targetDeviceId = '',
+            includeInactiveFixedTargets = false } = {}) {
             const profiles = safeObject(safeObject(profilesV4).profiles);
             return safeArray(links)
                 .map((link) => {
                     const root = safeObject(link);
-                    const reason = explainIneligibleLink(link, { activeProfileId, profilesV4 });
+                    const reason = explainIneligibleLink(link, { activeProfileId, profilesV4, includeInactiveFixedTargets });
                     if (reason) return null;
                     const policy = getPolicy(root);
                     const targetProfileId = resolveTargetProfileId(root, activeProfileId);
@@ -203,7 +208,9 @@
                 accepted: result.accepted === true,
                 applied: result.applied === true,
                 decision: normalizeString(result.decision),
-                reason: normalizeString(result.reason) || errorReason || null
+                reason: normalizeString(result.reason) || errorReason || null,
+                // Study packs the child couldn't resolve (seamless sync spec §9); empty otherwise.
+                ...(safeArray(result.unresolvedPackIds).length ? { unresolvedPackIds: safeArray(result.unresolvedPackIds).slice(0, 64) } : {})
             };
         }
 
@@ -290,10 +297,14 @@
             reason = 'dashboard_open',
             applyMailboxItem = null,
             recordAckHistory = null,
-            writeState = null
+            writeState = null,
+            includeInactiveFixedTargets = false,
+            // One run with another provider (the extension's courier, SEAMLESS_SYNC_SPEC.md §3.1).
+            provider: explicitProvider = null
         } = {}) {
             const startedAt = now();
-            const candidates = collectManagedOpenSyncLinks({ links, activeProfileId, profilesV4, targetDeviceId });
+            const candidates = collectManagedOpenSyncLinks({ links, activeProfileId, profilesV4, targetDeviceId,
+                includeInactiveFixedTargets });
             const state = {
                 schema: STATE_SCHEMA,
                 version: 1,
@@ -311,10 +322,14 @@
                 ackFailedCount: 0,
                 ackHistoryRecordedCount: 0,
                 ackHistoryFailedCount: 0,
+                // Profiles an item really changed (applied: true), for the viewer banner.
+                appliedProfileIds: [],
+                // reason code -> count, so a rejection is never silent (device test 2026-11-21).
+                rejectedReasons: {},
                 linkResults: []
             };
 
-            const provider = getProvider();
+            const provider = explicitProvider || getProvider();
             state.providerAvailable = !!(provider && typeof provider.pullDecryptedMailboxItems === 'function');
             if (!state.providerAvailable || candidates.length === 0 || typeof applyMailboxItem !== 'function') {
                 if (!state.providerAvailable && candidates.length > 0) {
@@ -366,15 +381,23 @@
                         if (applyResult?.accepted === true || applyResult?.applied === true || applyResult === true) {
                             linkRow.appliedItemCount += 1;
                             state.appliedItemCount += 1;
+                            if ((applyResult === true || applyResult?.applied === true)
+                                && candidate.targetProfileId && !state.appliedProfileIds.includes(candidate.targetProfileId)) {
+                                state.appliedProfileIds.push(candidate.targetProfileId);
+                            }
                             ackRecords.push(buildAckRecord(candidate, item, applyResult === true ? { accepted: true, applied: true } : applyResult));
                         } else {
                             linkRow.rejectedItemCount += 1;
                             state.rejectedItemCount += 1;
+                            const reasonCode = normalizeString(applyResult?.reason) || 'rejected';
+                            state.rejectedReasons[reasonCode] = (state.rejectedReasons[reasonCode] || 0) + 1;
                             ackRecords.push(buildAckRecord(candidate, item, applyResult));
                         }
                     } catch (error) {
                         linkRow.rejectedItemCount += 1;
                         state.rejectedItemCount += 1;
+                        const reasonCode = normalizeString(error?.reason || error?.message) || 'apply_failed';
+                        state.rejectedReasons[reasonCode] = (state.rejectedReasons[reasonCode] || 0) + 1;
                         ackRecords.push(buildAckRecord(candidate, item, { accepted: false }, error));
                     }
                 }

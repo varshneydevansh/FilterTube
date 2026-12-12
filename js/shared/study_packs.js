@@ -12,8 +12,10 @@
     const SCHEMA = 'filtertube_study_packs';
     const VERSION = 1;
     const GLOBAL_PREFIX = 'global_';
-    /** Study-picker kinds; "exam" and "class" are the v2 names. Kids packs are "kids_age" and "kids_classic". */
-    const STUDY_KINDS = Object.freeze(['study', 'exam', 'class']);
+    /** Study-picker kinds; "exam", "class", "interview" and "degree" are the v2 names. Kids packs are "kids_age" and "kids_classic". */
+    const KIND_INTERVIEW = 'interview';
+    const KIND_DEGREE = 'degree';
+    const STUDY_KINDS = Object.freeze(['study', 'exam', 'class', KIND_INTERVIEW, KIND_DEGREE]);
     const KIDS_KINDS = Object.freeze(['kids_age', 'kids_classic']);
     const PACK_ID = /^[A-Za-z0-9_.-]{1,64}$/;
     let cached = null;
@@ -29,7 +31,7 @@
         const handle = text(row.handle) || null;
         const name = text(row.name);
         if ((!channelId && !handle) || !name) return null;
-        return { channelId, handle, name, language: text(row.language) || null };
+        return { channelId, handle, name, language: text(row.language) || null, country: text(row.country) || null };
     }
 
     function parseGradeKeywords(value) {
@@ -91,8 +93,17 @@
                 board: text(json.board) || null,
                 gradeKeywords: parseGradeKeywords(json.gradeKeywords),
                 blockedWords: strings(json.blockedWords),
-                // The exam's short label ("GATE"), the study Home's subject chips and the branches.
+                // The exam's short label ("GATE"), career/exam metadata, subject chips and branches.
                 shortName: text(json.shortName) || null,
+                group: text(json.group) || null,
+                level: text(json.level) || null,
+                area: parseNames(json.area),
+                category: text(json.category) || null,
+                specialization: parseNames(json.specialization),
+                subjectChannels: parseGradeKeywords(json.subjectChannels),
+                sharesChannelsWith: text(json.sharesChannelsWith) || null,
+                taughtIn: parseNames(json.taughtIn),
+                variantLabels: parseNames(json.variantLabel),
                 chips: strings(json.chips),
                 variants: parseVariants(json.variants),
                 // True when the variants are levels of one syllabus (JEE Main and Advanced), not branches.

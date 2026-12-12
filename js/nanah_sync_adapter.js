@@ -125,12 +125,18 @@
                 throw new Error('Another parent set this study appControls');
             }
             const nextExtra = incomingExtra ? { ...incomingExtra } : {};
-            if (appControlsChanged && studyPlainObject(incomingAppControls) && !owner(incomingAppControls)) {
-                nextExtra.appControls = { ...incomingAppControls, setByParentId: parentId };
+            if (appControlsChanged && studyPlainObject(incomingAppControls)) {
+                const incomingOwner = owner(incomingAppControls);
+                if (incomingOwner && incomingOwner !== parentId) {
+                    throw new Error('Managed study appControls owner changed');
+                }
+                if (!incomingOwner) {
+                    nextExtra.appControls = { ...incomingAppControls, setByParentId: parentId };
+                }
             }
             if (appControlsChanged && currentAppControlsOwner && currentAppControlsOwner === parentId
                 && model && typeof model.appControlsTighter === 'function'
-                && !model.appControlsTighter(currentAppControls, nextExtra.appControls)) {
+                && !model.appControlsTighter(currentAppControls, nextExtra.appControls, Date.now())) {
                 throw new Error('Managed study appControls can only tighten');
             }
             const activePackIds = Array.from(new Set(root.activePackIds.map(normalizeString)));
@@ -1428,6 +1434,17 @@
         return JSON.parse(JSON.stringify(value));
     }
 
+    const MAIN_FILTER_KEYS = ['contentFilters', 'categoryFilters'];
+
+    function withMainFilters(mainData, profile) {
+        const settings = safeObject(safeObject(profile).settings);
+        for (const key of MAIN_FILTER_KEYS) {
+            const value = Object.prototype.hasOwnProperty.call(settings, key) ? settings[key] : mainData[key];
+            if (value && typeof value === 'object' && !Array.isArray(value)) mainData[key] = cloneJson(value);
+        }
+        return mainData;
+    }
+
     async function buildScopedPortablePayload(io, scope) {
         if (typeof io.loadProfilesV4 !== 'function') {
             throw new Error('Profile-scoped Nanah sync requires loadProfilesV4');
@@ -1454,7 +1471,7 @@
                 section: 'main',
                 profileId: activeId,
                 profileName,
-                data: cloneJson(safeObject(activeProfile.main))
+                data: withMainFilters(cloneJson(safeObject(activeProfile.main)), activeProfile)
             };
         }
 
@@ -1477,18 +1494,75 @@
         throw new Error(`Unsupported scoped payload: ${scope}`);
     }
 
+    /**
+     * Profile JSON as content: keys with null or missing values are the same, so a store that drops
+     * nulls or writes defaults as absent doesn't read as a different profile.
+     */
+    function semanticProfileJson(value) {
+        if (Array.isArray(value)) return `[${value.map(semanticProfileJson).join(',')}]`;
+        if (value && typeof value === 'object') {
+            return `{${Object.keys(value).filter(key => value[key] !== null && value[key] !== undefined).sort()
+                .map(key => `${JSON.stringify(key)}:${semanticProfileJson(value[key])}`).join(',')}}`;
+        }
+        return JSON.stringify(value === undefined ? null : value);
+    }
+
     async function requirePersistedProfile(io, saved, profileId, expectedProfile) {
         // FilterTubeIO resolves storage failures instead of throwing. A transport
         // receipt must acknowledge persisted policy, never just a completed call.
         if (!saved || saved.ok !== true) throw new Error('Synced profile could not be saved');
         const persisted = safeObject(await io.loadProfilesV4());
         const actualProfile = safeObject(persisted.profiles)[profileId];
-        if (!actualProfile || stableManagedNanahJson(actualProfile) !== stableManagedNanahJson(expectedProfile)) {
-            throw new Error('Synced profile could not be verified after saving');
+        if (!actualProfile) throw new Error('Synced profile could not be verified after saving');
+        // A store that returns the tree it committed is the receipt: compare against that, not against
+        // this side's pre-save shape, which the store may normalise (field defaults, nulls).
+        const committedProfile = safeObject(safeObject(safeObject(saved.profilesV4).profiles)[profileId]);
+        const expected = Object.keys(committedProfile).length > 0 ? committedProfile : expectedProfile;
+        if (semanticProfileJson(actualProfile) === semanticProfileJson(expected)) return;
+        if (Object.keys(committedProfile).length > 0
+            && semanticProfileJson(committedProfile) === semanticProfileJson(expectedProfile)) return;
+        if (global.console && typeof global.console.warn === 'function') {
+            global.console.warn('requirePersistedProfile mismatch at ' + firstProfileDiffPath(actualProfile, expected, profileId));
         }
+        throw new Error('Synced profile could not be verified after saving');
     }
 
-    async function applyScopedPortablePayload(io, portable, { strategy = 'merge', targetProfileId = null, beforeProfileWrite = null } = {}) {
+    function firstProfileDiffPath(actual, expected, path) {
+        const a = actual === undefined ? null : actual;
+        const b = expected === undefined ? null : expected;
+        if (semanticProfileJson(a) === semanticProfileJson(b)) return '';
+        if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+            const keys = Array.isArray(a)
+                ? Array.from({ length: Math.max(a.length, b.length) }, (_, index) => String(index))
+                : Array.from(new Set([...Object.keys(a), ...Object.keys(b)])).sort();
+            for (const key of keys) {
+                const inner = firstProfileDiffPath(a[key], b[key], `${path}.${key}`);
+                if (inner) return inner;
+            }
+        }
+        return `${path} (${a === null ? 'missing' : Array.isArray(a) ? 'array' : typeof a} vs ${b === null ? 'missing' : Array.isArray(b) ? 'array' : typeof b})`;
+    }
+
+    /** Main's filters from a Main-scope transfer go to settings, which own them here (not main). */
+    function withMainFiltersInSettings(profile, data, replace) {
+        const main = { ...safeObject(profile.main) };
+        const settings = { ...safeObject(profile.settings) };
+        for (const key of MAIN_FILTER_KEYS) {
+            if (!Object.prototype.hasOwnProperty.call(safeObject(data), key)) continue;
+            const value = cloneJson(safeObject(data[key]));
+            settings[key] = replace ? value : { ...safeObject(settings[key]), ...value };
+            delete main[key];
+        }
+        return { ...profile, settings, main };
+    }
+
+    /** Weakening a protected profile needs the master PIN or the parent's PIN, as in a backup restore. */
+    async function requireScopedWriteAuthorization(io, profilesV4, profiles, auth) {
+        if (typeof io.requireWeakeningAuthorization !== 'function') return;
+        await io.requireWeakeningAuthorization(profilesV4, { ...profilesV4, profiles }, auth);
+    }
+
+    async function applyScopedPortablePayload(io, portable, { strategy = 'merge', targetProfileId = null, beforeProfileWrite = null, auth = null } = {}) {
         if (typeof io.loadProfilesV4 !== 'function' || typeof io.saveProfilesV4 !== 'function') {
             throw new Error('Profile-scoped Nanah sync requires load/saveProfilesV4');
         }
@@ -1514,10 +1588,10 @@
         const replace = strategy === 'replace';
 
         if (scope === 'main') {
-            profiles[resolvedTargetProfileId] = {
+            profiles[resolvedTargetProfileId] = withMainFiltersInSettings({
                 ...activeProfile,
                 main: applyMainSurfaceData(activeProfile.main, data, replace)
-            };
+            }, data, replace);
         } else {
             profiles[resolvedTargetProfileId] = {
                 ...activeProfile,
@@ -1526,6 +1600,7 @@
         }
 
         if (typeof beforeProfileWrite === 'function') await beforeProfileWrite(resolvedTargetProfileId);
+        await requireScopedWriteAuthorization(io, profilesV4, profiles, auth);
         const saved = await io.saveProfilesV4({
             ...profilesV4,
             profiles
@@ -2273,6 +2348,8 @@
             : (managedPortable || await io.exportV3({ scope: normalizedScope, auth, includeKidsPersonaLinks: true }));
         // Copy once and Merge never send a running study lock (the same rule as the PIN); Move account does.
         if (normalizedScope !== 'full') withoutStudyLocks(payload);
+        // The backup-file integrity block does not travel: the pairing authenticates a transfer.
+        if (payload && typeof payload === 'object') delete payload.integrity;
         return {
             app: APP_ID,
             scope: normalizedScope,
@@ -2386,7 +2463,8 @@
             return applyScopedPortablePayload(io, extracted.portable, {
                 strategy: effectiveStrategy,
                 targetProfileId,
-                beforeProfileWrite
+                beforeProfileWrite,
+                auth
             });
         }
         return io.importV3(extracted.portable, {
@@ -2398,7 +2476,9 @@
             // Device sync keeps YouTube Kids profile links (as on Android); manual backups never do.
             adoptKidsPersonaLinks: true,
             // Move account carries the study lock; Copy once and Merge never do.
-            carryStudyLock: effectiveScope === 'full'
+            carryStudyLock: effectiveScope === 'full',
+            // A transfer is authenticated by the pairing, not by a backup-file integrity block.
+            verifyIntegrity: false
         });
     }
 

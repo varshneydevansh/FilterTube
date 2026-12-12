@@ -872,7 +872,7 @@
         /** Phase 5 edits: packs, packEdits, focus, plan, breakMode, weekView. Never the lock or progress. */
         async function update(patch = {}) {
             if (await deps.getSelfControlSession?.()) return { ok: false, error: 'locked' };
-            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly', 'appControls'];
+            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly', 'appControls', 'timetable'];
             const { profileId, profile, runtime } = await readAll();
             const current = Model.profileStudy(profile);
             const apply = study => {
@@ -945,14 +945,15 @@
             const owner = value => text(object(value).setByParentId);
             if ((owner(current.plan) && owner(current.plan) !== context.parentId)
                 || (owner(current.lock) && owner(current.lock) !== context.parentId)
+                || (owner(current.timetable) && owner(current.timetable) !== context.parentId && Object.prototype.hasOwnProperty.call(object(patch), 'timetable'))
                 || (owner(current.appControls) && owner(current.appControls) !== context.parentId && Object.prototype.hasOwnProperty.call(object(patch), 'appControls'))) {
                 return { ok: false, error: 'set_by_other_parent' };
             }
-            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly', 'appControls'];
+            const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly', 'appControls', 'timetable'];
             const value = object(patch);
             if (owner(current.appControls) === context.parentId && Object.prototype.hasOwnProperty.call(value, 'appControls')) {
                 const candidate = isObject(value.appControls) ? { ...value.appControls, setByParentId: context.parentId } : value.appControls;
-                if (typeof Model.appControlsTighter === 'function' && !Model.appControlsTighter(current.appControls, candidate)) {
+                if (typeof Model.appControlsTighter === 'function' && !Model.appControlsTighter(current.appControls, candidate, now())) {
                     return { ok: false, error: 'set_by_parent' };
                 }
             }
@@ -960,6 +961,10 @@
                 const next = { ...study };
                 for (const key of allowed) if (Object.prototype.hasOwnProperty.call(value, key)) next[key] = clone(value[key]);
                 if (next.plan) next.plan = { ...next.plan, setByParentId: context.parentId };
+                if (Object.prototype.hasOwnProperty.call(value, 'timetable')) {
+                    if (isObject(next.timetable)) next.timetable = { ...next.timetable, setByParentId: context.parentId };
+                    else delete next.timetable;
+                }
                 if (Object.prototype.hasOwnProperty.call(value, 'appControls')) {
                     if (isObject(next.appControls)) next.appControls = { ...next.appControls, setByParentId: context.parentId };
                     else delete next.appControls;

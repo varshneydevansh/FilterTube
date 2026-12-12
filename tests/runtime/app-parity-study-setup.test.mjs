@@ -56,8 +56,10 @@ test('a pack no id rule knows falls back to its name', () => {
 test('India\'s exams are grouped by field in order, with neighbours and global exams folded', () => {
     const model = StudyExamList.of(catalog, 'IN', '', 3);
     const fields = model.own.map(section => section.field);
-    assert.deepEqual(fields, [...fields].sort((a, b) => StudyExamFields.FIELDS.indexOf(a) - StudyExamFields.FIELDS.indexOf(b)));
-    assert.equal(fields[0], 'engineering');
+    // India leads with civil services (Android LEADING_FIELD), then the rest in field order.
+    assert.equal(fields[0], 'civil');
+    const rest = fields.slice(1);
+    assert.deepEqual(rest, [...rest].sort((a, b) => StudyExamFields.FIELDS.indexOf(a) - StudyExamFields.FIELDS.indexOf(b)));
     assert.ok(model.own.find(section => section.field === 'engineering').packs.some(item => item.id === 'in_gate'));
     const own = new Set(model.own.flatMap(section => ids(section.packs)));
     const also = new Set(ids(model.alsoPacks));

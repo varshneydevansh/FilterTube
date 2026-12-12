@@ -20,6 +20,8 @@
 
     const GLOBAL_PREFIX = 'global_';
     const KIND_CLASS = 'class';
+    const KIND_INTERVIEW = 'interview';
+    const KIND_DEGREE = 'degree';
     const EXAM_KINDS = Object.freeze(['study', 'exam']);
     /** Android StudySetupActivity.MIN_CHANNELS: a pack shows in setup with at least this many channels. */
     const MIN_CHANNELS = 3;
@@ -53,6 +55,14 @@
     }
     function topicKey(value) { return text(value).replace(/\s+/g, ' ').toLowerCase(); }
     function isGlobal(pack) { return text(pack?.id).startsWith(GLOBAL_PREFIX) || array(pack?.countries).length === 0; }
+    function isRegional(pack) { return text(pack?.level).toLowerCase() === 'regional'; }
+    function localizedMap(map, language) {
+        const names = object(map);
+        const lang = text(language).toLowerCase().split(/[-_]/)[0];
+        return (lang && names[lang]) || names.en || Object.values(names)[0] || null;
+    }
+    function areaName(pack, language) { return localizedMap(pack?.area, language); }
+    function specializationName(pack, language) { return localizedMap(pack?.specialization, language); }
     function packName(pack, language) {
         const names = object(pack?.names);
         const lang = text(language).toLowerCase().split(/[-_]/)[0];
@@ -153,21 +163,27 @@
      */
     const RULES = Object.freeze([
         ['skills', ['coding', 'programming', 'interview']],
-        ['defence', ['nda', 'cds', 'afcat', 'agniveer', 'ssb']],
-        ['engineering', ['gate', 'jee', 'ioe', 'bitsat', 'ecat', 'engineering']],
-        ['medical', ['neet', 'mbbs', 'mdcat', 'mcat', 'usmle', 'ucat', 'plab', 'nclex', 'mecee', 'gamsat', 'medical']],
+        ['defence', ['nda', 'cds', 'afcat', 'agniveer', 'ssb', 'capf']],
+        ['engineering', ['gate', 'jee', 'ioe', 'bitsat', 'ecat', 'engineering', 'fe', 'passport', 'ese']],
+        ['medical', ['neet', 'mbbs', 'mdcat', 'mcat', 'usmle', 'ucat', 'plab', 'nclex', 'mecee', 'gamsat', 'medical',
+            'tus', 'medicina', 'enarm', 'residencia', 'mccqe', 'tms', 'pass', 'las']],
         ['civil', ['upsc', 'psc', 'lok', 'sewa', 'css', 'bcs', 'wbcs', 'tnpsc', 'kpsc', 'mpsc', 'appsc',
-            'tspsc', 'cpns', 'kpss', 'civil', 'concursos', 'oposiciones']],
-        ['jobs', ['banking', 'ssc', 'rrb', 'police', 'ibps', 'sbi']],
-        ['law', ['clat', 'cat', 'lsat', 'bar', 'gmat', 'judiciary', 'ailet', 'law', 'oab']],
-        ['finance', ['ca', 'icai', 'cs', 'icsi', 'cma', 'icmai', 'cfa', 'frm', 'acca', 'cima', 'cpa']],
-        ['teaching', ['ctet', 'tet', 'ugc', 'net', 'kvs', 'praxis']],
-        ['languages', ['ielts', 'toefl', 'gre', 'pte', 'det', 'jlpt', 'hsk', 'topik', 'eiken', 'duolingo']],
+            'tspsc', 'cpns', 'kpss', 'civil', 'concursos', 'oposiciones', 'concorsi', 'kedinasan', 'ppsc', 'fpsc',
+            'uppsc', 'bpsc', 'rpsc', 'ras', 'mppsc', 'hpsc', 'hcs', 'ukpsc', 'cgpsc', 'jpsc', 'opsc', 'gpsc', 'hppsc', 'apsc', 'jkpsc', 'epfo']],
+        ['jobs', ['banking', 'ssc', 'rrb', 'police', 'ibps', 'sbi', 'bank', 'bumn', 'rbi', 'nabard', 'sebi']],
+        ['law', ['clat', 'cat', 'lsat', 'bar', 'gmat', 'judiciary', 'ailet', 'law', 'oab', 'jura', 'sqe', 'lnat', 'takken']],
+        ['finance', ['ca', 'icai', 'cs', 'icsi', 'cma', 'icmai', 'cfa', 'frm', 'acca', 'cima', 'cpa', 'boki', 'ican', 'kasneb', 'finra', 'icap']],
+        ['teaching', ['ctet', 'tet', 'ugc', 'net', 'kvs', 'praxis', 'docente', 'crpe', 'teacher', 'tsc']],
+        ['languages', ['ielts', 'toefl', 'gre', 'pte', 'det', 'jlpt', 'hsk', 'topik', 'eiken', 'duolingo', 'yds', 'step', 'toeic']],
         ['school', ['sat', 'act', 'ap', 'common', 'suneung', 'abitur', 'baccalaureat', 'bac', 'pau',
             'enem', 'admision', 'admission', 'saber11', 'paes', 'utbk', 'snbt', 'upcat', 'thpt', 'tcas', 'spm', 'yks', 'konkur',
             'thanaweya', 'qudurat', 'tahsili', 'ege', 'nmt', 'matura', 'maturita', 'vestibular', 'ingreso', 'cpge', 'provincial',
             'hsc', 'vce', 'atar', 'ncea', 'national', 'gcse', 'level', 'ib', 'cbse', 'waec', 'wassce', 'jamb', 'utme', 'kcse',
-            'nsc', 'matric', 'uneb', 'gce', 'al', 'eju', 'gaokao', 'lgs', 'brevet', 'comipems', 'koukou', 'juken']]
+            'nsc', 'matric', 'uneb', 'gce', 'al', 'eju', 'gaokao', 'lgs', 'brevet', 'comipems', 'koukou', 'juken',
+            'prep', 'certificate', 'osmoklasisty', 'oge', 'dgnl', 'vao10', 'tka', 'bece', 'neco', 'kjsea', 'ged', 'ales', 'dgs', 'exit',
+            'cuet', 'plus', 'scholarship', 'zimsec', 'ecz', 'nesa', 'msce', 'necta', 'bachillerato', 'centraal', 'leaving', 'junior',
+            'exames', 'panhellenic', 'bacalaureat', 'evaluare', 'erettsegi', 'bem', 'tawjihi', 'preparatory', 'dse', 'gsat', 'unt', 'dtm',
+            'cet', 'kcet', 'wbjee', 'eamcet', 'keam', 'ojee', 'dcece', 'polytechnic', 'regents', 'staar', 'tsi', 'qce', 'epreuves']]
     ]);
 
     /** Name words for packs no id rule knows (a pack added later): the same fields, by the English name. */
@@ -199,6 +215,42 @@
         }
     });
 
+    // ---- Exam categories & filters (Android StudyExamCategory / StudyExamLevel / StudyExamFilter) ----
+
+    const EXAM_CATEGORIES = Object.freeze(['school', 'entrance', 'civil', 'professional', 'language']);
+    const EXAM_LEVELS = Object.freeze({ ALL: 'all', NATIONAL: 'national', REGIONAL: 'regional' });
+    const LEADING_FIELD = Object.freeze({ IN: 'civil' });
+
+    const StudyExamCategory = Object.freeze({
+        KEYS: EXAM_CATEGORIES,
+        parse(key) {
+            const k = text(key).toLowerCase();
+            return EXAM_CATEGORIES.includes(k) ? k : null;
+        },
+        /** The pack's own category, else one from its field (Android StudyExamCategory.of). */
+        of(pack) {
+            const own = StudyExamCategory.parse(pack?.category);
+            if (own) return own;
+            const field = StudyExamFields.of(pack);
+            if (field === 'school') return 'school';
+            if (field === 'engineering' || field === 'medical' || field === 'law') return 'entrance';
+            if (field === 'civil' || field === 'jobs' || field === 'defence') return 'civil';
+            if (field === 'languages') return 'language';
+            return 'professional';
+        }
+    });
+
+    function examFilterKeeps(filter, pack) {
+        const f = object(filter);
+        const level = text(f.level).toLowerCase() || EXAM_LEVELS.ALL;
+        const area = text(f.area) || null;
+        const category = StudyExamCategory.parse(f.category);
+        if (level === EXAM_LEVELS.NATIONAL && isRegional(pack)) return false;
+        if (level === EXAM_LEVELS.REGIONAL && !isRegional(pack)) return false;
+        if (level === EXAM_LEVELS.REGIONAL && area && areaName(pack, 'en') !== area) return false;
+        return !category || StudyExamCategory.of(pack) === category;
+    }
+
     // ---- Exam list (Android StudyExamList) -------------------------------------------------------
 
     function countryCode(country) {
@@ -206,14 +258,31 @@
         return code.length === 2 ? code : null;
     }
 
-    function groupByField(packs) {
+    /** Leading field order: UPSC CSE first, then packs taught first in `language`, then catalog order. */
+    function leadOrder(packs, language) {
+        const lang = text(language).toLowerCase().split(/[-_]/)[0] || null;
+        const rank = pack => {
+            const words = StudyExamFields.words(pack?.id);
+            if (words.includes('upsc') && words.includes('cse')) return 0;
+            const firstLang = text(array(pack?.languages)[0]).toLowerCase();
+            if (lang && firstLang === lang && pack?.id !== 'in_state_psc') return 1;
+            return 2;
+        };
+        return packs.map((pack, index) => ({ pack, index, r: rank(pack) }))
+            .sort((a, b) => (a.r - b.r) || (a.index - b.index))
+            .map(item => item.pack);
+    }
+
+    function groupByField(packs, lead = null, language = null) {
         const groups = new Map();
         for (const pack of packs) {
             const field = StudyExamFields.of(pack);
             if (!groups.has(field)) groups.set(field, []);
             groups.get(field).push(pack);
         }
-        return FIELDS.filter(field => groups.has(field)).map(field => ({ field, packs: groups.get(field) }));
+        const ordered = FIELDS.filter(field => groups.has(field))
+            .sort((a, b) => ((a === lead ? 0 : 1) - (b === lead ? 0 : 1)) || (FIELDS.indexOf(a) - FIELDS.indexOf(b)));
+        return ordered.map(field => ({ field, packs: field === lead ? leadOrder(groups.get(field), language) : groups.get(field) }));
     }
 
     /** Search: the name in any language, the short name, keywords and subjects. */
@@ -227,22 +296,48 @@
 
     const StudyExamList = Object.freeze({
         EXAM_KINDS,
+        /** The country's exams before any filter: what the level, area and category chips offer. */
+        exams(catalog, country, minChannels = 0) {
+            const code = countryCode(country);
+            return array(catalog?.packs).filter(pack => EXAM_KINDS.includes(pack.kind)
+                && array(pack.channels).length >= minChannels && StudyExamFields.of(pack) !== 'skills'
+                && (code === null ? isGlobal(pack) : array(pack.countries).includes(code)));
+        },
+        /** The states and provinces with exams in `country` (English names), in catalog order. */
+        areas(catalog, country, minChannels = 0) {
+            return [...new Set(StudyExamList.exams(catalog, country, minChannels).filter(isRegional).map(pack => areaName(pack, 'en')).filter(Boolean))];
+        },
+        /** The categories `country`'s exams fall in, in chip order. */
+        categories(catalog, country, minChannels = 0) {
+            const present = new Set(StudyExamList.exams(catalog, country, minChannels).map(StudyExamCategory.of));
+            return EXAM_CATEGORIES.filter(cat => present.has(cat));
+        },
+        /** The state or province to open on: first whose exams teach in `language` first, else the first listed. */
+        defaultArea(catalog, country, language, minChannels = 0) {
+            const lang = text(language).toLowerCase().split(/[-_]/)[0] || null;
+            const regional = StudyExamList.exams(catalog, country, minChannels).filter(pack => isRegional(pack) && areaName(pack, 'en'));
+            const hit = (lang && regional.find(pack => text(array(pack.languages)[0]).toLowerCase() === lang)) || regional[0] || null;
+            return hit ? areaName(hit, 'en') : null;
+        },
+        leadOrder,
         /**
          * The exam list for one country: `own` exams grouped by field; `also` the neighbours' and global
          * exams people there take (folded, quiet); `elsewhere` only while searching, every other exam that
          * matches. With no country, `own` holds the global exams.
          */
-        of(catalog, country, query = '', minChannels = 0) {
+        of(catalog, country, query = '', minChannels = 0, language = null, filter = null) {
             const code = countryCode(country);
             const exams = array(catalog?.packs).filter(pack => EXAM_KINDS.includes(pack.kind)
-                && array(pack.channels).length >= minChannels && StudyExamFields.of(pack) !== 'skills');
+                && array(pack.channels).length >= minChannels && StudyExamFields.of(pack) !== 'skills'
+                && examFilterKeeps(filter, pack));
             const own = code === null ? exams.filter(isGlobal) : exams.filter(pack => array(pack.countries).includes(code));
             const ownIds = new Set(own.map(pack => pack.id));
             const also = code === null ? [] : exams.filter(pack => !ownIds.has(pack.id) && (array(pack.nearby).includes(code) || isGlobal(pack)));
             const words = text(query).toLowerCase();
+            const lead = code ? (LEADING_FIELD[code] || null) : null;
             const model = (ownList, alsoList, elsewhere) => {
-                const alsoGroups = groupByField(alsoList);
-                const ownGroups = groupByField(ownList);
+                const alsoGroups = groupByField(alsoList, lead, language);
+                const ownGroups = groupByField(ownList, lead, language);
                 return {
                     own: ownGroups, also: alsoGroups, elsewhere,
                     alsoPacks: alsoGroups.flatMap(group => group.packs),
@@ -363,6 +458,80 @@
         of(catalog, minChannels = 0) {
             return [...StudySchool.globals(catalog, minChannels), ...array(catalog?.packs).filter(pack => EXAM_KINDS.includes(pack.kind)
                 && isGlobal(pack) && array(pack.channels).length >= minChannels && StudyExamFields.of(pack) === 'skills')];
+        }
+    });
+
+    // ---- Job interviews & careers (Android StudyInterviews / StudyCareers) -----------------------
+
+    const INTERVIEW_GROUPS = Object.freeze(['software', 'management', 'law', 'public', 'health', 'other']);
+    const StudyInterviews = Object.freeze({
+        GROUPS: INTERVIEW_GROUPS,
+        of(catalog, minChannels = 0) {
+            return array(catalog?.packs).filter(pack => pack.kind === KIND_INTERVIEW && array(pack.channels).length >= minChannels);
+        },
+        grouped(catalog, minChannels = 0) {
+            const groups = new Map();
+            for (const pack of StudyInterviews.of(catalog, minChannels)) {
+                const g = INTERVIEW_GROUPS.includes(pack.group) ? pack.group : 'other';
+                if (!groups.has(g)) groups.set(g, []);
+                groups.get(g).push(pack);
+            }
+            return INTERVIEW_GROUPS.filter(g => groups.has(g)).map(group => ({ group, packs: groups.get(group) }));
+        },
+        examples(catalog, minChannels = 0, count = 3) {
+            return [...new Set(StudyInterviews.of(catalog, minChannels).map(pack => text(pack.shortName)).filter(Boolean))].slice(0, count);
+        }
+    });
+
+    const CAREER_FIELDS = Object.freeze(['software', 'engineering', 'science', 'health', 'management', 'law', 'design', 'public', 'other', 'lessons']);
+    const StudyCareers = Object.freeze({
+        FIELDS: CAREER_FIELDS,
+        fieldOf(pack) {
+            if (!pack) return null;
+            if (pack.kind === KIND_CLASS && isGlobal(pack)) return 'lessons';
+            if (pack.kind === KIND_INTERVIEW || pack.kind === KIND_DEGREE) {
+                const g = text(pack.group);
+                if (g === 'commerce') return 'management';
+                if (g === 'arts') return 'design';
+                if (g === 'education') return 'other';
+                return CAREER_FIELDS.includes(g) ? g : 'other';
+            }
+            if (EXAM_KINDS.includes(pack.kind) && isGlobal(pack) && StudyExamFields.of(pack) === 'skills') return 'software';
+            return null;
+        },
+        packs(catalog, minChannels = 0) {
+            return array(catalog?.packs).filter(pack => array(pack.channels).length >= minChannels && StudyCareers.fieldOf(pack) !== null);
+        },
+        fields(catalog, minChannels = 0) {
+            const groups = new Map();
+            for (const pack of StudyCareers.packs(catalog, minChannels)) {
+                const field = StudyCareers.fieldOf(pack);
+                if (!groups.has(field)) groups.set(field, []);
+                groups.get(field).push(pack);
+            }
+            return CAREER_FIELDS.filter(f => groups.has(f)).map(field => ({ field, packs: groups.get(field) }));
+        },
+        sections(packs) {
+            const list = array(packs);
+            const interviews = list.filter(pack => pack.kind === KIND_INTERVIEW);
+            const degreeGroups = new Map();
+            for (const pack of list.filter(item => item.kind === KIND_DEGREE)) {
+                const key = specializationName(pack, 'en') || '';
+                if (!degreeGroups.has(key)) degreeGroups.set(key, []);
+                degreeGroups.get(key).push(pack);
+            }
+            const rest = list.filter(pack => pack.kind !== KIND_INTERVIEW && pack.kind !== KIND_DEGREE);
+            const out = [];
+            if (interviews.length) out.push({ key: 'interviews', packs: interviews });
+            for (const [key, group] of degreeGroups.entries()) out.push({ key, packs: group });
+            if (rest.length) out.push({ key: '', packs: rest });
+            return out;
+        },
+        search(catalog, query, minChannels = 0) {
+            const words = text(query).toLowerCase();
+            if (!words) return [];
+            return StudyCareers.packs(catalog, minChannels).filter(pack => matches(pack, words)
+                || Object.values(object(pack?.specialization)).some(name => String(name).toLowerCase().includes(words)));
         }
     });
 
@@ -609,7 +778,8 @@
         const chosen = array(selected).map(id => array(catalog?.packs).find(pack => pack.id === id)).find(Boolean);
         if (!chosen) return { step: 'kind', mode: MODES.EXAM, country: countryCode(deviceCountry) };
         let mode = MODES.EXAM;
-        if (chosen.kind === 'kids_age' || chosen.kind === 'kids_classic') mode = MODES.SKILL;
+        if (chosen.kind === 'kids_age' || chosen.kind === 'kids_classic') mode = MODES.SCHOOL;
+        else if (chosen.kind === KIND_INTERVIEW || chosen.kind === KIND_DEGREE) mode = MODES.SKILL;
         else if (isGlobal(chosen) && (chosen.kind === KIND_CLASS || StudyExamFields.of(chosen) === 'skills')) mode = MODES.SKILL;
         else if (chosen.kind === KIND_CLASS) mode = MODES.SCHOOL;
         const device = countryCode(deviceCountry);
@@ -628,9 +798,9 @@
     }
 
     return Object.freeze({
-        MIN_CHANNELS, ROWS_FOLDED, TOPICS_FOLDED, MAX_TOPICS, MODES, STEPS,
-        StudySetupPath, StudyExamFields, StudyExamList, StudySchool, StudySkills, StudyReviewGroups, StudyChannelInput,
-        channelsFor, topicsFor, normalizeKey, refKey, topicKey, isGlobal, packName, variant, variantName,
+        MIN_CHANNELS, ROWS_FOLDED, TOPICS_FOLDED, MAX_TOPICS, MODES, STEPS, EXAM_CATEGORIES, EXAM_LEVELS,
+        StudySetupPath, StudyExamFields, StudyExamCategory, examFilterKeeps, StudyExamList, StudySchool, StudySkills, StudyInterviews, StudyCareers, StudyReviewGroups, StudyChannelInput,
+        channelsFor, topicsFor, normalizeKey, refKey, topicKey, isGlobal, isRegional, areaName, specializationName, packName, variant, variantName,
         savedEdits, planLabel, reopenAt, countries
     });
 }));

@@ -587,11 +587,27 @@
         return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
     }
 
+    /** StudyChildReport.accessibilityOffPeriods: up to 24 [{ startedAt, endedAt? }] intervals. */
+    function normalizeAccessibilityOffPeriods(list) {
+        if (!Array.isArray(list)) return [];
+        const out = [];
+        for (const item of list) {
+            if (!item || typeof item !== 'object') continue;
+            const startedAt = finite(item.startedAt);
+            if (!startedAt || startedAt <= 0) continue;
+            const rawEnded = finite(item.endedAt);
+            const endedAt = rawEnded && rawEnded >= startedAt ? rawEnded : null;
+            out.push(endedAt != null ? { startedAt, endedAt } : { startedAt });
+            if (out.length >= 24) break;
+        }
+        return out;
+    }
+
     /**
      * StudyChildReport.toJson: totals only (minutes per day this week, never titles), the child's time
      * requests and when a parent's lock ends. The extension keeps no per-channel time, so `channels` is empty.
      */
-    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], lockEndsAt = null, appControlsAccessibilityOffAt = null }) {
+    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], lockEndsAt = null, appControlsAccessibilityOffAt = null, accessibilityOffPeriods = [] }) {
         const days = {};
         for (const [day, minutes] of Object.entries(dayMinutes && typeof dayMinutes === 'object' ? dayMinutes : {})) {
             const value = Math.max(0, Math.min(24 * 60, Math.trunc(Number(minutes) || 0)));
@@ -600,9 +616,12 @@
         const out = { type: REPORT_TYPE, childProfileId, generatedAt, weekStart: weekStart(generatedAt), dayMinutes: days, channels: [],
             requests: normalizeTimeRequests(requests, generatedAt).filter(request => request.childProfileId === childProfileId).map(timeRequestToJson) };
         if (Number.isFinite(lockEndsAt)) out.lockEndsAt = lockEndsAt;
-        if (Number.isFinite(appControlsAccessibilityOffAt) && appControlsAccessibilityOffAt > 0) {
-            out.appControlsAccessibilityOffAt = appControlsAccessibilityOffAt;
-        }
+        const cleanPeriods = normalizeAccessibilityOffPeriods(accessibilityOffPeriods);
+        const effectiveOffAt = (Number.isFinite(appControlsAccessibilityOffAt) && appControlsAccessibilityOffAt > 0)
+            ? appControlsAccessibilityOffAt
+            : (cleanPeriods.length ? cleanPeriods[cleanPeriods.length - 1].startedAt : null);
+        if (effectiveOffAt != null) out.appControlsAccessibilityOffAt = effectiveOffAt;
+        if (cleanPeriods.length) out.accessibilityOffPeriods = cleanPeriods;
         return out;
     }
 
@@ -618,9 +637,13 @@
         const requests = (Array.isArray(json.requests) ? json.requests : []).map(timeRequestFrom).filter(Boolean)
             .filter(request => request.childProfileId === child).slice(0, TIME_MAX_KEPT);
         const accessibilityOffAt = finite(json.appControlsAccessibilityOffAt);
+        const accessibilityOffPeriods = normalizeAccessibilityOffPeriods(json.accessibilityOffPeriods);
+        const effectiveOffAt = accessibilityOffAt && accessibilityOffAt > 0
+            ? accessibilityOffAt
+            : (accessibilityOffPeriods.length ? accessibilityOffPeriods[accessibilityOffPeriods.length - 1].startedAt : null);
         return { type: REPORT_TYPE, childProfileId: child, generatedAt: finite(json.generatedAt) || 0, weekStart: json.weekStart,
             dayMinutes, requests: requests.map(timeRequestToJson), lockEndsAt: finite(json.lockEndsAt),
-            appControlsAccessibilityOffAt: accessibilityOffAt && accessibilityOffAt > 0 ? accessibilityOffAt : null };
+            appControlsAccessibilityOffAt: effectiveOffAt, accessibilityOffPeriods };
     }
 
     return Object.freeze({
