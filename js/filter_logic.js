@@ -3915,6 +3915,11 @@
                 || !!item?.navigationEndpoint?.reelWatchEndpoint;
             const views = this._extractViewCount(item, rules, rendererType);
             const badges = Array.isArray(item?.ownerBadges) ? item.ownerBadges : [];
+            // Exact dates come from the shared watch-metadata cache (player microformat).
+            const videoId = candidate?.videoId || '';
+            const meta = videoId && this.settings.videoMetaMap ? this.settings.videoMetaMap[videoId] : null;
+            const exactPublished = meta ? engine.parseDate(String(meta.publishDate || meta.uploadDate || '')) : null;
+            const metaLikes = meta && meta.likeCount !== undefined ? engine.parseCount(meta.likeCount) : null;
             return {
                 title: candidate?.title || '',
                 description: candidate?.description || null,
@@ -3922,8 +3927,9 @@
                 durationSeconds: this._extractDuration(item, rules, rendererType),
                 viewCount: views && typeof views.count === 'number' ? views.count
                     : (views && typeof views.lowerBound === 'number' ? views.lowerBound : null),
-                publishedAtMs: this._extractPublishedTime(item, rules, rendererType),
-                likeCount: null,
+                publishedAtMs: exactPublished ?? this._extractPublishedTime(item, rules, rendererType),
+                publishedExact: exactPublished !== null,
+                likeCount: metaLikes,
                 isShort,
                 verified: badges.length ? badges.some(b => /VERIFIED/.test(b?.metadataBadgeRenderer?.style || '')) : null,
                 subscriberCount: null,

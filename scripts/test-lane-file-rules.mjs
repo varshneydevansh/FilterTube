@@ -22,6 +22,7 @@ export const FILE_LANE_RULES = Object.freeze([
   { id: 'test-lane-file-rules', patterns: [/^scripts\/test-lane-file-rules\.mjs$/], lanes: ['release', 'performance', 'smoke'] },
   { id: 'installed-firefox-android-evidence', patterns: [/^docs\/audit\/FIREFOX_ANDROID_.*\.json$/], lanes: ['release', 'smoke'] },
   { id: 'minimum-view-count-runtime', patterns: [/^js\/shared\/view_count(?:_isolated)?\.js$/], lanes: ['blocking', 'whitelist', 'json', 'dom', 'settings', 'performance'] },
+  { id: 'search-filters-runtime', patterns: [/^js\/shared\/search_filters(?:_isolated)?\.js$/, /^tests\/fixtures\/search_filters_cases\.json$/], lanes: ['json', 'dom', 'settings', 'smoke'] },
   { id: 'search-suggestions-filter', patterns: [/^js\/shared\/(?:search_suggestions_filter|paced_fetch|channel_search)\.js$/, /^js\/content\/(?:search_suggestions_dom|channel_search_shelf)\.js$/, /^tests\/runtime\/(?:search-suggestions-filter|paced-fetch|channel-search|manifest-world-split)\.test\.mjs$/], lanes: ['release', 'blocking', 'whitelist', 'json', 'smoke'] },
   { id: 'allowlist-feed', patterns: [/^js\/shared\/(?:allowlist_feed|feed_guard)\.js$/, /^js\/content\/allowlist_feed_view\.js$/, /^tests\/runtime\/allowlist-feed\.test\.mjs$/], lanes: ['release', 'blocking', 'whitelist', 'json', 'dom', 'smoke'] },
   { id: 'external-playback-admission-runtime', patterns: [/^js\/content\/(?:external_youtube_guard|external_youtube_network|admission_overlay)\.js$/], lanes: ['release', 'blocking', 'whitelist', 'json', 'dom', 'performance', 'settings'] },

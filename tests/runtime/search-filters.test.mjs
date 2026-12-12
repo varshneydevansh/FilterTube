@@ -33,8 +33,21 @@ test('search filters parsers', () => {
     }
     for (const [text, seconds] of cases.parseCases.clock) assert.equal(Filters.parseClock(text), seconds, text);
     for (const [text, count] of cases.parseCases.count) assert.equal(Filters.parseCount(text), count, text);
+    for (const [text, ms] of cases.parseCases.date) assert.equal(Filters.parseDate(text), ms, text);
 });
+
+for (const c of cases.pendingCases) {
+    test(`search filters pending: ${c.name}`, () => {
+        assert.deepEqual(names.filter(name => Filters.isPending(cases.records[name], c.settings)), c.pending);
+    });
+}
 
 test('search filters keep unknown keys for newer builds', () => {
     assert.equal(Filters.normalize({ channelCountry: 'IN' }).channelCountry, 'IN');
+});
+
+test('isolated-world copy matches the engine', () => {
+    const main = fs.readFileSync(new URL('../../js/shared/search_filters.js', import.meta.url), 'utf8');
+    const isolated = fs.readFileSync(new URL('../../js/shared/search_filters_isolated.js', import.meta.url), 'utf8');
+    assert.equal(isolated, main);
 });

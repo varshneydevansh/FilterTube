@@ -5,7 +5,11 @@
  *
  * A result is a plain record:
  *   { title, description, channelName, durationSeconds, viewCount,
- *     publishedAtMs, likeCount, isShort, verified, subscriberCount }
+ *     publishedAtMs, publishedExact, likeCount, isShort, verified, subscriberCount }
+ * publishedExact is true when the date came from the player response
+ * (publishDate/uploadDate) and false when it was read from "3 days ago".
+ * When a date-based rule is on and the date isn't exact yet, the record is
+ * pending: date and views-per-day rules wait instead of hiding it early.
  * Unknown numbers are null. A rule never hides a result because a value is
  * missing; "only short videos" is the one rule that needs a positive signal.
  */
@@ -72,6 +76,27 @@
         return s.shortsMode !== 'all' || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
     }
 
+    /** Date, views-per-day or a date/views-per-day sort is on. */
+    function needsExactDate(raw) {
+        const s = normalize(raw);
+        if (!s.enabled) return false;
+        return (s.datePreset !== 'any' && (s.datePreset !== 'custom' || s.publishedAfterMs !== null || s.publishedBeforeMs !== null))
+            || s.viewsPerDayMin !== null || s.viewsPerDayMax !== null
+            || s.sortBy === 'date' || s.sortBy === 'viewsPerDay';
+    }
+
+    function needsLikes(raw) {
+        const s = normalize(raw);
+        return s.enabled && (s.likesMin !== null || s.likesMax !== null || s.sortBy === 'likes');
+    }
+
+    /** The record still waits for fetched data before date or like rules can judge it. */
+    function isPending(record, raw) {
+        if (!record) return false;
+        return (needsExactDate(raw) && record.publishedExact !== true)
+            || (needsLikes(raw) && num(record.likeCount) === null);
+    }
+
     function viewsPerDay(record, nowMs) {
         const views = num(record?.viewCount);
         const published = num(record?.publishedAtMs);
@@ -98,7 +123,8 @@
         if (s.shortsMode === 'hide' && isShort) return 'shorts';
         if (s.shortsMode === 'only' && !isShort) return 'shorts';
 
-        const published = num(record.publishedAtMs);
+        // An approximate date ("3 days ago") never hides a result on its own.
+        const published = record.publishedExact === false ? null : num(record.publishedAtMs);
         if (published !== null) {
             if (s.datePreset === 'custom') {
                 if (s.publishedAfterMs !== null && published < s.publishedAfterMs) return 'date';
@@ -109,7 +135,7 @@
         }
         if (outside(num(record.durationSeconds), s.durationMinSeconds, s.durationMaxSeconds)) return 'duration';
         if (outside(num(record.viewCount), s.viewsMin, s.viewsMax)) return 'views';
-        if (outside(viewsPerDay(record, now), s.viewsPerDayMin, s.viewsPerDayMax)) return 'viewsPerDay';
+        if (published !== null && outside(viewsPerDay(record, now), s.viewsPerDayMin, s.viewsPerDayMax)) return 'viewsPerDay';
         if (outside(num(record.likeCount), s.likesMin, s.likesMax)) return 'likes';
 
         const title = text(record.title);
@@ -181,6 +207,13 @@
         return now - Number(match[1]) * unit[1];
     }
 
+    /** Player microformat date ("2024-01-03" or ISO with offset) -> epoch ms. */
+    function parseDate(value) {
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value.trim())) return null;
+        const ms = Date.parse(value.trim().length === 10 ? value.trim() + 'T00:00:00Z' : value.trim());
+        return Number.isFinite(ms) ? ms : null;
+    }
+
     /** "1:02:03" or "12:34" -> seconds. */
     function parseClock(value) {
         if (typeof value !== 'string' || !/^\s*\d+(?::\d{1,2}){1,2}\s*$/.test(value)) return null;
@@ -204,7 +237,8 @@
     const api = {
         SHORTS_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS,
         normalize, isActive, matches, rejectReason, order, viewsPerDay,
-        parseAge, parseClock, parseCount
+        needsExactDate, needsLikes, isPending,
+        parseAge, parseClock, parseCount, parseDate
     };
     root.FilterTubeSearchFilters = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
