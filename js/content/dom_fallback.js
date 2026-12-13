@@ -5664,6 +5664,9 @@ async function applyDOMFallback(settings, options = {}) {
     enforceCurrentWatchOwnerBlock(effectiveSettings);
     syncRouteScopedContentControls(effectiveSettings);
     applyFilterTubeHomeFeedPolish();
+    try {
+        ensureSearchFiltersUi(effectiveSettings, (document.location?.pathname || '') === '/results');
+    } catch (e) { }
 
     const hasActiveFallbackWork = hasActiveDOMFallbackWork(effectiveSettings);
     perfRun.activeWork = hasActiveFallbackWork || onlyWhitelistPending;
@@ -8985,16 +8988,77 @@ function injectSearchFiltersUiStyles() {
     (document.head || document.documentElement).appendChild(style);
 }
 
+function sfText(key, fallback, values) {
+    let out = fallback;
+    try {
+        const loc = window.FilterTubeUiLocalization?.text?.(key, values);
+        if (typeof loc === 'string' && loc.trim()) {
+            out = loc;
+        } else {
+            const adm = window.FilterTubeAdmissionOverlay?.text?.(key, fallback);
+            if (typeof adm === 'string' && adm.trim() && adm !== fallback) {
+                out = adm;
+            } else {
+                const api = (typeof browser !== 'undefined' && browser.i18n) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+                const msg = api?.i18n?.getMessage?.(key.replace(/[^a-zA-Z0-9_]/g, '_'));
+                if (typeof msg === 'string' && msg.trim()) out = msg;
+            }
+        }
+    } catch (e) { }
+    if (values && typeof values === 'object') {
+        return String(out).replace(/\{(\w+)\}/g, (_, k) => (values[k] !== undefined && values[k] !== null ? String(values[k]) : ''));
+    }
+    return String(out);
+}
+
+let ftSearchFiltersRetryTimer = null;
+let ftSearchFiltersRetryCount = 0;
+let ftSearchFiltersNavHooked = false;
+
+function hookSearchFiltersNavigation() {
+    if (ftSearchFiltersNavHooked) return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    ftSearchFiltersNavHooked = true;
+    const onNav = () => {
+        ftSearchFiltersRetryCount = 0;
+        ensureSearchFiltersUi(window.currentSettings || {}, (document.location?.pathname || '') === '/results');
+    };
+    window.addEventListener('yt-navigate-finish', onNav);
+    window.addEventListener('popstate', onNav);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', onNav, { once: true });
+    } else if ((document.location?.pathname || '') === '/results') {
+        setTimeout(onNav, 120);
+    }
+}
+
 function ensureSearchFiltersUi(settings, onResultsPage) {
+    hookSearchFiltersNavigation();
     const existing = document.getElementById(FT_SEARCH_FILTERS_WRAP_ID);
     if (!onResultsPage) {
+        if (ftSearchFiltersRetryTimer) {
+            clearTimeout(ftSearchFiltersRetryTimer);
+            ftSearchFiltersRetryTimer = null;
+        }
+        ftSearchFiltersRetryCount = 0;
         if (existing) existing.remove();
         return;
     }
     const engine = window.FilterTubeSearchFilters;
     if (!engine) return;
-    const anchor = document.querySelector('#center.ytd-masthead, ytd-searchbox, #search-form');
-    if (!anchor || !anchor.parentElement) return;
+    const centerAnchor = document.querySelector('ytd-masthead #center, #masthead #center, #center.ytd-masthead');
+    const fallbackAnchor = centerAnchor ? null : document.querySelector('yt-searchbox, ytd-searchbox, #search-form, ytd-search-header-renderer #filter-button');
+    if (!centerAnchor && (!fallbackAnchor || !fallbackAnchor.parentElement)) {
+        if (ftSearchFiltersRetryCount < 10 && !ftSearchFiltersRetryTimer) {
+            ftSearchFiltersRetryCount += 1;
+            ftSearchFiltersRetryTimer = setTimeout(() => {
+                ftSearchFiltersRetryTimer = null;
+                ensureSearchFiltersUi(window.currentSettings || settings, (document.location?.pathname || '') === '/results');
+            }, 350);
+        }
+        return;
+    }
+    ftSearchFiltersRetryCount = 0;
     injectSearchFiltersUiStyles();
 
     const current = engine.normalize(settings?.searchFilters || {});
@@ -9019,11 +9083,11 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         const head = document.createElement('div');
         head.className = 'ft-sf-head';
         const headTitle = document.createElement('span');
-        headTitle.textContent = 'Search filters';
+        headTitle.textContent = sfText('searchFilters.title', 'Search filters');
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
         closeBtn.className = 'ft-sf-btn';
-        closeBtn.textContent = 'Close';
+        closeBtn.textContent = sfText('searchFilters.close', 'Close');
         closeBtn.addEventListener('click', () => {
             panel.hidden = true;
             trigger.setAttribute('aria-expanded', 'false');
@@ -9066,73 +9130,73 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
 
         const sortRow = document.createElement('div');
         sortRow.className = 'ft-sf-grid2';
-        const sortBy = makeSelect('ft-sf-sort', 'Sort by', [
-            ['relevance', 'Relevance'],
-            ['date', 'Upload date'],
-            ['views', 'Views'],
-            ['viewsPerDay', 'Views per day'],
-            ['likes', 'Likes'],
-            ['subscribers', 'Subscribers'],
-            ['duration', 'Duration']
+        const sortBy = makeSelect('ft-sf-sort', sfText('searchFilters.sortBy', 'Sort by'), [
+            ['relevance', sfText('searchFilters.sortRelevance', 'Relevance')],
+            ['date', sfText('searchFilters.sortDate', 'Upload date')],
+            ['views', sfText('searchFilters.sortViews', 'Views')],
+            ['viewsPerDay', sfText('searchFilters.sortViewsPerDay', 'Views per day')],
+            ['likes', sfText('searchFilters.sortLikes', 'Likes')],
+            ['subscribers', sfText('searchFilters.sortSubscribers', 'Subscribers')],
+            ['duration', sfText('searchFilters.sortDuration', 'Duration')]
         ]);
-        const sortDir = makeSelect('ft-sf-dir', 'Order', [
-            ['desc', 'High to low'],
-            ['asc', 'Low to high']
+        const sortDir = makeSelect('ft-sf-dir', sfText('searchFilters.order', 'Order'), [
+            ['desc', sfText('searchFilters.orderDesc', 'High to low')],
+            ['asc', sfText('searchFilters.orderAsc', 'Low to high')]
         ]);
         sortRow.append(sortBy.box, sortDir.box);
 
-        const datePreset = makeSelect('ft-sf-date-preset', 'Upload date', [
-            ['any', 'Any time'],
-            ['hour', 'Last hour'],
-            ['today', 'Today'],
-            ['week', 'This week'],
-            ['month', 'This month'],
-            ['year', 'This year'],
-            ['custom', 'Custom dates']
+        const datePreset = makeSelect('ft-sf-date-preset', sfText('searchFilters.uploadDate', 'Upload date'), [
+            ['any', sfText('searchFilters.dateAny', 'Any time')],
+            ['hour', sfText('searchFilters.dateHour', 'Last hour')],
+            ['today', sfText('searchFilters.dateToday', 'Today')],
+            ['week', sfText('searchFilters.dateWeek', 'This week')],
+            ['month', sfText('searchFilters.dateMonth', 'This month')],
+            ['year', sfText('searchFilters.dateYear', 'This year')],
+            ['custom', sfText('searchFilters.dateCustom', 'Custom dates')]
         ]);
 
         const customDateRow = document.createElement('div');
         customDateRow.className = 'ft-sf-grid2';
         customDateRow.id = 'ft-sf-custom-dates';
-        const dateFrom = makeInput('ft-sf-date-from', 'From date', 'date');
-        const dateTo = makeInput('ft-sf-date-to', 'To date', 'date');
+        const dateFrom = makeInput('ft-sf-date-from', sfText('searchFilters.fromDate', 'From date'), 'date');
+        const dateTo = makeInput('ft-sf-date-to', sfText('searchFilters.toDate', 'To date'), 'date');
         customDateRow.append(dateFrom.box, dateTo.box);
 
         datePreset.sel.addEventListener('change', () => {
             customDateRow.hidden = datePreset.sel.value !== 'custom';
         });
 
-        const shortsMode = makeSelect('ft-sf-shorts', 'Short videos', [
-            ['all', 'Show all'],
-            ['hide', 'Hide short videos'],
-            ['only', 'Only short videos']
+        const shortsMode = makeSelect('ft-sf-shorts', sfText('searchFilters.shortVideos', 'Short videos'), [
+            ['all', sfText('searchFilters.shortVideosAll', 'Show all')],
+            ['hide', sfText('searchFilters.shortVideosHide', 'Hide short videos')],
+            ['only', sfText('searchFilters.shortVideosOnly', 'Only short videos')]
         ]);
 
         const durRow = document.createElement('div');
         durRow.className = 'ft-sf-grid2';
-        const durMin = makeInput('ft-sf-dur-min', 'Min length (min)', 'number', '0');
-        const durMax = makeInput('ft-sf-dur-max', 'Max length (min)', 'number', '60');
+        const durMin = makeInput('ft-sf-dur-min', sfText('searchFilters.minLengthMin', 'Min length (min)'), 'number', '0');
+        const durMax = makeInput('ft-sf-dur-max', sfText('searchFilters.maxLengthMin', 'Max length (min)'), 'number', '60');
         durRow.append(durMin.box, durMax.box);
 
         const viewsRow = document.createElement('div');
         viewsRow.className = 'ft-sf-grid2';
-        const viewsMin = makeInput('ft-sf-views-min', 'Min views', 'number', '1000');
-        const viewsMax = makeInput('ft-sf-views-max', 'Max views', 'number', '');
+        const viewsMin = makeInput('ft-sf-views-min', sfText('searchFilters.minViews', 'Min views'), 'number', '1000');
+        const viewsMax = makeInput('ft-sf-views-max', sfText('searchFilters.maxViews', 'Max views'), 'number', '');
         viewsRow.append(viewsMin.box, viewsMax.box);
 
-        const titleInclude = makeInput('ft-sf-title-inc', 'Title must include', 'text', 'comma-separated words');
-        const titleExclude = makeInput('ft-sf-title-exc', 'Title must exclude', 'text', 'comma-separated words');
+        const titleInclude = makeInput('ft-sf-title-inc', sfText('searchFilters.titleInclude', 'Title must include'), 'text', sfText('searchFilters.wordsPlaceholder', 'comma-separated words'));
+        const titleExclude = makeInput('ft-sf-title-exc', sfText('searchFilters.titleExclude', 'Title must exclude'), 'text', sfText('searchFilters.wordsPlaceholder', 'comma-separated words'));
 
         const actions = document.createElement('div');
         actions.className = 'ft-sf-actions';
         const resetBtn = document.createElement('button');
         resetBtn.type = 'button';
         resetBtn.className = 'ft-sf-btn';
-        resetBtn.textContent = 'Reset';
+        resetBtn.textContent = sfText('searchFilters.reset', 'Reset');
         const applyBtn = document.createElement('button');
         applyBtn.type = 'submit';
         applyBtn.className = 'ft-sf-btn ft-sf-btn--primary';
-        applyBtn.textContent = 'Apply';
+        applyBtn.textContent = sfText('searchFilters.apply', 'Apply');
         actions.append(resetBtn, applyBtn);
 
         const sendUpdate = (nextFilters) => {
@@ -9185,13 +9249,19 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
 
         panel.append(head, sortRow, datePreset.box, customDateRow, shortsMode.box, durRow, viewsRow, titleInclude.box, titleExclude.box, actions);
         wrap.append(trigger, panel);
-        anchor.insertAdjacentElement('afterend', wrap);
+        if (centerAnchor) {
+            centerAnchor.appendChild(wrap);
+        } else {
+            fallbackAnchor.insertAdjacentElement('afterend', wrap);
+        }
     }
 
     const trigger = wrap.querySelector('.ft-sf-trigger');
     if (trigger) {
         trigger.classList.toggle('is-active', active);
-        trigger.textContent = active ? 'Search filters · On' : 'Search filters';
+        trigger.textContent = active
+            ? sfText('searchFilters.triggerActive', 'Search filters · On')
+            : sfText('searchFilters.trigger', 'Search filters');
     }
     const panel = wrap.querySelector('#ft-sf-panel');
     if (panel && panel.hidden) {
@@ -9212,3 +9282,5 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         setVal('ft-sf-title-exc', (current.titleExclude || []).join(', '));
     }
 }
+
+hookSearchFiltersNavigation();

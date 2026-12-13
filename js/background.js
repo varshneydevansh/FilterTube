@@ -5473,6 +5473,19 @@ async function performWatchIdentityFetch(videoId) {
 }
 
 // Ask a parent (Android AskParentService): js/ask_parent_background.js keeps the device-local state.
+async function readAppControlsForProfile(profileId) {
+    try {
+        const stored = await storageGet([FT_PROFILES_V4_KEY]);
+        const profilesV4 = stored?.[FT_PROFILES_V4_KEY];
+        const profile = safeObject(safeObject(profilesV4?.profiles)[profileId]);
+        const study = safeObject(profile.study);
+        const extra = safeObject(study.extraJson);
+        const raw = study.appControls || extra.focusShield || null;
+        if (raw && typeof raw === 'object') return raw;
+    } catch (e) { }
+    return null;
+}
+
 const askParentService = globalThis.FilterTubeAskParentBackground?.createAskParentService
     ? globalThis.FilterTubeAskParentBackground.createAskParentService({
         browserAPI,
@@ -5482,6 +5495,15 @@ const askParentService = globalThis.FilterTubeAskParentBackground?.createAskPare
         // Ask for time: a parent's minutes go to the study runtime; a child's report carries its week.
         addGrant: grant => studyBackground?.addGrant ? studyBackground.addGrant(grant) : { ok: false },
         studyReport: profileId => studyBackground?.reportFor ? studyBackground.reportFor(profileId) : null,
+        isStrictModeActive: async profileId => {
+            const ac = await readAppControlsForProfile(profileId);
+            return ac?.strictMode?.enabled === true || ac?.strictModeEnabled === true;
+        },
+        isQuickLockActive: async profileId => {
+            const ac = await readAppControlsForProfile(profileId);
+            const until = Number(ac?.quickLockUntilMs || ac?.quickLockEndsAt || 0);
+            return Number.isFinite(until) && until > Date.now();
+        },
         // A pass changes what plays: recompile and tell the open tabs, like a study transition.
         onChange: () => { scheduleAskParentBadge(); return broadcastStudyTransition(); }
     })
@@ -5573,15 +5595,24 @@ async function writeAskParentChannelRule({ parentId, childId, channelId, channel
 const ASK_PARENT_PAGE_ACTIONS = new Set([
     'FilterTube_AskParentInbox', 'FilterTube_AskParentAnswer', 'FilterTube_AskParentSetAsking',
     'FilterTube_AskParentTimeState', 'FilterTube_AskParentTimeAsk', 'FilterTube_AskParentTimeCancel', 'FilterTube_AskParentTimeAnswer',
+    'FilterTube_AskParentAppControlsAnswer',
     'FilterTube_AskParentNanahOutbox', 'FilterTube_AskParentNanahSent', 'FilterTube_AskParentNanahReceive'
+]);
+
+const ASK_PARENT_APP_CONTROLS_CONTENT_ACTIONS = new Set([
+    'FilterTube_AskParentAppControlsState',
+    'FilterTube_AskParentAppControlsAsk',
+    'FilterTube_AskParentAppControlsCancel',
+    'FilterTube_AskParentAppControlsRecordUsage'
 ]);
 
 function handleAskParentMessage(request, sender, sendResponse) {
     const action = request?.action;
     const extensionPage = isTrustedUiSender(sender);
     const youtubeContent = isYouTubeContentSender(sender);
+    const webContent = Boolean(sender?.tab && ASK_PARENT_APP_CONTROLS_CONTENT_ACTIONS.has(action));
     if (!askParentService) { sendResponse?.({ ok: false, error: 'unavailable' }); return false; }
-    if (!extensionPage && (!youtubeContent || ASK_PARENT_PAGE_ACTIONS.has(action))) {
+    if (!extensionPage && !webContent && (!youtubeContent || ASK_PARENT_PAGE_ACTIONS.has(action))) {
         sendResponse?.({ ok: false, error: 'untrusted_sender' });
         return false;
     }
@@ -5598,6 +5629,11 @@ function handleAskParentMessage(request, sender, sendResponse) {
             case 'FilterTube_AskParentTimeAsk': return askParentService.askTime(request);
             case 'FilterTube_AskParentTimeCancel': return askParentService.cancelTime(request.requestId);
             case 'FilterTube_AskParentTimeAnswer': return askParentService.answerTime(request);
+            case 'FilterTube_AskParentAppControlsAnswer': return askParentService.answerAppControls(request);
+            case 'FilterTube_AskParentAppControlsState': return askParentService.appControlsStateFor(request);
+            case 'FilterTube_AskParentAppControlsAsk': return askParentService.askAppControls(request);
+            case 'FilterTube_AskParentAppControlsCancel': return askParentService.cancelAppControls(request.requestId);
+            case 'FilterTube_AskParentAppControlsRecordUsage': return askParentService.recordAppControlsUsage(request);
             case 'FilterTube_AskParentNanahOutbox': return askParentService.outbox(request.remote);
             case 'FilterTube_AskParentNanahSent': return askParentService.markSent(request.sentByLink).then(() => ({ ok: true }));
             case 'FilterTube_AskParentNanahReceive': return askParentService.receive(normalizeString(request.remoteDeviceId), request.message);

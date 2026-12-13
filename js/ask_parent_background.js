@@ -52,6 +52,11 @@
             // Ask for time (Android StudyFamilyStore): this device's requests, the parent's copy of each
             // linked child's last report, and the remote requests a parent said "Not now" to.
             timeRequests: array(raw.timeRequests),
+            // G3 & G4 device-only state (never exported in backups): child's App controls extra-time
+            // requests, active verified grants (ending at local midnight), and 7-day website/short-video usage.
+            appControlsRequests: array(raw.appControlsRequests),
+            appControlsGrants: array(raw.appControlsGrants),
+            appControlsUsage: object(raw.appControlsUsage),
             reports: object(raw.reports),
             dismissed: object(raw.dismissed)
         };
@@ -241,10 +246,191 @@
             const reports = [];
             for (const childId of children) {
                 const study = object(await Promise.resolve(deps.studyReport?.(childId)).catch(() => null));
-                reports.push(Ask.reportJson({ childProfileId: childId, generatedAt: at, dayMinutes: object(study.dayMinutes),
-                    requests: store.timeRequests, lockEndsAt: Number.isFinite(study.lockEndsAt) ? study.lockEndsAt : null }));
+                const usageDays = Ask.normalizeAppControlsUsageDays(array(store.appControlsUsage[childId]));
+                reports.push(Ask.reportJson({
+                    childProfileId: childId,
+                    generatedAt: at,
+                    dayMinutes: object(study.dayMinutes),
+                    requests: store.timeRequests,
+                    appControlsRequests: store.appControlsRequests,
+                    appControlsUsage: usageDays,
+                    lockEndsAt: Number.isFinite(study.lockEndsAt) ? study.lockEndsAt : null
+                }));
             }
             return reports;
+        }
+
+        function localDayKey(ms) {
+            const d = new Date(ms);
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+        function nextLocalMidnight(ms) {
+            const d = new Date(ms);
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+        }
+
+        function activeAppControlsGrantFor(store, childId, target, at) {
+            const normTarget = Ask.normalizeAppControlsTarget(target);
+            if (!childId || !normTarget) return null;
+            const matches = array(store.appControlsGrants)
+                .filter(g => g && g.childProfileId === childId && g.target === normTarget && Number(g.expiresAt) > at);
+            if (!matches.length) return null;
+            return matches.sort((a, b) => (Number(b.issuedAt) || 0) - (Number(a.issuedAt) || 0))[0];
+        }
+
+        /** Child device: state for a blocked website/surface (canAsk, parentName, openRequest, activeGrant). */
+        async function appControlsStateFor({ target } = {}) {
+            const { store, links, profiles } = await read();
+            const at = now();
+            const active = activeOf(profiles);
+            const normTarget = Ask.normalizeAppControlsTarget(target);
+            if (!active || !normTarget) {
+                return { ok: true, target: normTarget, canAsk: false, parentName: '', openRequest: null, activeGrant: null };
+            }
+            const linkedParent = links.find(link => usable(link) && link.localRole === 'replica'
+                && text(object(link.policy).targetProfileId) === active.id);
+            const strictModeActive = Boolean(await Promise.resolve(deps.isStrictModeActive?.(active.id)).catch(() => false));
+            const quickLockActive = Boolean(await Promise.resolve(deps.isQuickLockActive?.(active.id)).catch(() => false));
+            const openRequest = Ask.pendingAppControlsRequests(store.appControlsRequests, at)
+                .find(item => item.childProfileId === active.id && item.target === normTarget) || null;
+            const grant = (!strictModeActive && !quickLockActive)
+                ? activeAppControlsGrantFor(store, active.id, normTarget, at)
+                : null;
+            return {
+                ok: true,
+                target: normTarget,
+                canAsk: Boolean(linkedParent) && !strictModeActive && !quickLockActive,
+                parentName: text(linkedParent?.deviceLabel) || 'Parent',
+                openRequest: openRequest ? Ask.appControlsRequestToJson(openRequest) : null,
+                activeGrant: grant,
+                strictModeActive,
+                quickLockActive
+            };
+        }
+
+        /** Child device: create an open extra-time ask for a website/surface (one open per target). */
+        async function askAppControls({ target, targetLabel, minutes, reason } = {}) {
+            const { links, profiles } = await read();
+            const active = activeOf(profiles);
+            if (!active) return { ok: false, type: 'no_profile' };
+            const linkedParent = links.find(link => usable(link) && link.localRole === 'replica'
+                && text(object(link.policy).targetProfileId) === active.id);
+            if (!linkedParent) return { ok: false, type: 'no_parent' };
+            const strictModeActive = Boolean(await Promise.resolve(deps.isStrictModeActive?.(active.id)).catch(() => false));
+            const quickLockActive = Boolean(await Promise.resolve(deps.isQuickLockActive?.(active.id)).catch(() => false));
+            if (strictModeActive) return { ok: false, type: 'strict_mode' };
+            if (quickLockActive) return { ok: false, type: 'quick_lock' };
+            return mutate(store => {
+                const at = now();
+                const res = Ask.createAppControlsRequest(store.appControlsRequests, {
+                    childProfileId: active.id,
+                    target,
+                    targetLabel,
+                    minutes,
+                    reason
+                }, at);
+                if (res.type === 'invalid') return { ok: false, type: 'invalid' };
+                store.appControlsRequests = res.list.map(Ask.appControlsRequestToJson);
+                return {
+                    ok: true,
+                    type: res.type,
+                    request: Ask.appControlsRequestToJson(res.request),
+                    parentName: text(linkedParent.deviceLabel) || 'Parent'
+                };
+            });
+        }
+
+        /** Child device: cancel an open App controls extra-time ask. */
+        async function cancelAppControls(requestId) {
+            return mutate(store => {
+                const res = Ask.cancelAppControlsRequest(store.appControlsRequests, requestId, now());
+                if (res.type !== 'cancelled') return { ok: false, type: res.type };
+                store.appControlsRequests = res.list.map(Ask.appControlsRequestToJson);
+                return { ok: true, type: 'cancelled', request: Ask.appControlsRequestToJson(res.request) };
+            });
+        }
+
+        /**
+         * Child device: verify and apply a signed filtertube.appcontrols.grant.v1 message from a linked
+         * parent (signature, nonce, expiry, target, linked parent, no Strict mode or Quick Lock; ends at
+         * local midnight).
+         */
+        async function applyAppControlsGrantSigned(remoteDeviceId, message) {
+            const body = Ask.parseAppControlsGrant(text(message?.payload));
+            if (!body) return { ok: false, reason: 'malformed' };
+            const { links } = await read();
+            const link = links.find(item => usable(item) && item.localRole === 'replica' && item.remoteDeviceId === remoteDeviceId
+                && text(object(item.policy).targetProfileId) === body.childProfileId);
+            if (!link) return { ok: false, reason: 'no_link' };
+            const jwk = object(link.sourcePublicKeyJwk && Object.keys(object(link.sourcePublicKeyJwk)).length ? link.sourcePublicKeyJwk : object(link.policy).sourcePublicKeyJwk);
+            if (!Object.keys(jwk).length) return { ok: false, reason: 'no_key' };
+            const signer = { parentProfileId: text(link.sourceProfileId) || text(object(link.policy).sourceProfileId), publicKeyJwk: jwk };
+            const strictModeActive = Boolean(await Promise.resolve(deps.isStrictModeActive?.(body.childProfileId)).catch(() => false));
+            const quickLockActive = Boolean(await Promise.resolve(deps.isQuickLockActive?.(body.childProfileId)).catch(() => false));
+            return mutate(async store => {
+                const at = now();
+                const childId = body.childProfileId;
+                const nonces = array(store.nonces[childId]);
+                const check = await Ask.checkAppControlsGrant(childId, message, signer, new Set(nonces), at, deps.verify || verifyEd25519, {
+                    strictModeActive,
+                    quickLockActive
+                });
+                if (!check.ok) return { ok: false, reason: check.reason };
+                store.nonces[childId] = Array.from(new Set([...nonces, body.nonce])).slice(-200);
+                if (body.requestId) {
+                    const decided = Ask.decideAppControlsRequest(store.appControlsRequests, body.requestId, true, at, signer.parentProfileId);
+                    if (decided.type === 'decided') store.appControlsRequests = decided.list.map(Ask.appControlsRequestToJson);
+                }
+                const grant = {
+                    id: `ac-grant-${body.nonce}`,
+                    childProfileId: childId,
+                    parentId: signer.parentProfileId,
+                    target: body.target,
+                    minutes: body.minutes,
+                    issuedAt: body.issuedAt,
+                    expiresAt: Math.min(body.expiresAt, nextLocalMidnight(at)),
+                    requestId: body.requestId || null
+                };
+                const activeGrants = array(store.appControlsGrants).filter(g => g && Number(g.expiresAt) > at);
+                store.appControlsGrants = [...activeGrants, grant].slice(-40);
+                return { ok: true, type: 'app_controls_granted', grant };
+            });
+        }
+
+        /**
+         * G4 child device: record website or short-video usage (device-only, capped to 7 days / 12 targets,
+         * never exported in backups) so the child report carries browser use to the parent.
+         */
+        async function recordAppControlsUsage({ target, seconds = 0, minutes = 0, videos = 0, opens = 0, blocks = 0 } = {}) {
+            const normTarget = Ask.normalizeAppControlsTarget(target);
+            if (!normTarget) return { ok: false, reason: 'invalid_target' };
+            const { profiles } = await read();
+            const active = activeOf(profiles);
+            if (!active) return { ok: false, reason: 'no_profile' };
+            const addMinutes = Math.max(0, Math.trunc(Number(minutes) || 0)) + Math.max(0, Math.round((Number(seconds) || 0) / 60));
+            const addVideos = Math.max(0, Math.trunc(Number(videos) || 0));
+            const addOpens = Math.max(0, Math.trunc(Number(opens) || 0));
+            const addBlocks = Math.max(0, Math.trunc(Number(blocks) || 0));
+            if (!addMinutes && !addVideos && !addOpens && !addBlocks) return { ok: true, skipped: true };
+            return mutate(store => {
+                const today = localDayKey(now());
+                const existingDays = Ask.normalizeAppControlsUsageDays(array(store.appControlsUsage[active.id]));
+                const byDate = new Map(existingDays.map(d => [d.date, { date: d.date, platforms: { ...d.platforms }, totalMinutes: d.totalMinutes }]));
+                const entry = byDate.get(today) || { date: today, platforms: {}, totalMinutes: 0 };
+                const prev = object(entry.platforms[normTarget]);
+                entry.platforms[normTarget] = {
+                    videos: (Number(prev.videos) || 0) + addVideos,
+                    minutes: (Number(prev.minutes) || 0) + addMinutes,
+                    opens: (Number(prev.opens) || 0) + addOpens,
+                    blocks: (Number(prev.blocks) || 0) + addBlocks
+                };
+                entry.totalMinutes = Object.values(entry.platforms).reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+                byDate.set(today, entry);
+                store.appControlsUsage[active.id] = Ask.normalizeAppControlsUsageDays(Array.from(byDate.values()));
+                return { ok: true, date: today, target: normTarget };
+            });
         }
 
         /** Child device: a signed grant from the parent on [remoteDeviceId] (StudyFamilyService.applySigned). */
@@ -367,7 +553,8 @@
                     lastReportAt: Number.isFinite(Number(report?.generatedAt)) && Number(report.generatedAt) > 0 ? Number(report.generatedAt) : null,
                     remoteCapabilities,
                     appControlsAccessibilityOffAt: effectiveOffAt,
-                    accessibilityOffPeriods: offPeriods
+                    accessibilityOffPeriods: offPeriods,
+                    appControlsUsage: Ask.normalizeAppControlsUsageDays(report?.appControlsUsage)
                 };
             });
             // Ask for time: requests from children here, and each linked child's last report minus what
@@ -385,7 +572,24 @@
                         childName: text(object(link.policy).targetProfileName) || text(link.deviceLabel), deviceLabel: text(link.deviceLabel)
                     }));
             });
-            return { ok: true, isParent: true, parentId: active.id, here, remote, timeHere, timeRemote, children, remoteChildren };
+            const appControlsRemote = childLinks(links).flatMap(link => {
+                const answered = new Set([
+                    ...array(store.dismissed[link.linkId]),
+                    ...array(store.outbox[link.linkId]).map(payload => Ask.parseAppControlsGrant(payload)?.requestId).filter(Boolean)
+                ]);
+                const remoteCaps = array(link.remoteCapabilities || object(link.remote).capabilities || object(link.metadata).remoteCapabilities)
+                    .map(text).filter(Boolean);
+                return Ask.pendingAppControlsRequests(array(object(store.reports[link.linkId]).appControlsRequests), at)
+                    .filter(item => !answered.has(item.id)).map(item => ({
+                        ...Ask.appControlsRequestToJson(item),
+                        kind: 'app_controls',
+                        linkId: link.linkId,
+                        childName: text(object(link.policy).targetProfileName) || text(link.deviceLabel),
+                        deviceLabel: text(link.deviceLabel),
+                        remoteCapabilities: remoteCaps
+                    }));
+            });
+            return { ok: true, isParent: true, parentId: active.id, here, remote, timeHere, timeRemote, appControlsRemote, children, remoteChildren };
         }
 
         /**
@@ -478,6 +682,47 @@
             return decided;
         }
 
+        /**
+         * G3: A parent approves or declines a child's request for extra minutes on a specific app or
+         * short-video surface. Approving queues a signed filtertube.appcontrols.grant.v1 message.
+         */
+        async function answerAppControls({ requestId, linkId, grant, minutes } = {}) {
+            const { store: snapshot, links, profiles } = await read();
+            const active = activeOf(profiles);
+            const fresh = active ? await deps.parentUnlockFresh?.(active.id) !== false : false;
+            const id = text(requestId);
+            const link = childLinks(links).find(item => item.linkId === text(linkId));
+            if (!link || !Ask.canDecideRemote(active, true, fresh)) {
+                return { ok: false, type: fresh ? 'not_allowed' : 'parent_unlock_required', parentId: active?.id };
+            }
+            const at = now();
+            const request = Ask.pendingAppControlsRequests(array(object(snapshot.reports[link.linkId]).appControlsRequests), at)
+                .find(item => item.id === id);
+            if (!request) return { ok: false, type: 'not_pending' };
+            const parsedMinutes = Math.trunc(Number(minutes) || 0);
+            const chosenMinutes = Ask.APP_CONTROLS_GRANT_MINUTES.includes(parsedMinutes) ? parsedMinutes : request.minutes;
+            return mutate(store => {
+                if (grant === true) {
+                    const d = new Date(at);
+                    const expiresAt = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+                    const payload = Ask.appControlsGrantPayload(
+                        text(object(link.policy).targetProfileId),
+                        text(link.sourceProfileId) || active.id,
+                        request.target,
+                        chosenMinutes,
+                        at,
+                        expiresAt,
+                        Ask.randomId('n'),
+                        request.id
+                    );
+                    store.outbox[link.linkId] = [...array(store.outbox[link.linkId]), payload].slice(-20);
+                } else {
+                    store.dismissed[link.linkId] = Array.from(new Set([...array(store.dismissed[link.linkId]), request.id])).slice(-40);
+                }
+                return { ok: true, type: 'decided', minutes: chosenMinutes, target: request.target, sendsLater: grant === true };
+            });
+        }
+
         /** "Let Aarav ask": here for a child on this device, or a signed switch for a linked device. */
         async function setAsking({ childId, linkId, on } = {}) {
             const { links, profiles } = await read();
@@ -550,6 +795,8 @@
                     if (!report) continue;
                     const known = new Set(Ask.pendingTimeRequests(array(object(store.reports[link.linkId]).requests), at).map(item => item.id));
                     fresh += Ask.pendingTimeRequests(report.requests, at).filter(item => !known.has(item.id)).length;
+                    const knownAc = new Set(Ask.pendingAppControlsRequests(array(object(store.reports[link.linkId]).appControlsRequests), at).map(item => item.id));
+                    fresh += Ask.pendingAppControlsRequests(report.appControlsRequests, at).filter(item => !knownAc.has(item.id)).length;
                     store.reports[link.linkId] = report;
                 }
                 return fresh;
@@ -564,7 +811,7 @@
         }
 
         async function sent(linkId, payloads) {
-            const mine = array(payloads).filter(payload => Ask.isAskPayload(payload) || Ask.isGrantPayload(payload));
+            const mine = array(payloads).filter(payload => Ask.isAskPayload(payload) || Ask.isGrantPayload(payload) || Ask.isAppControlsGrantPayload(payload));
             if (!mine.length) return;
             await mutate(store => {
                 store.outbox[linkId] = array(store.outbox[linkId]).filter(payload => !mine.includes(payload));
@@ -619,16 +866,21 @@
                 const payload = text(object(signedMessage).payload);
                 if (Ask.isAskPayload(payload)) results.push(await applySigned(remoteDeviceId, signedMessage));
                 else if (Ask.isGrantPayload(payload)) results.push(await applyGrantSigned(remoteDeviceId, signedMessage));
+                else if (Ask.isAppControlsGrantPayload(payload)) results.push(await applyAppControlsGrantSigned(remoteDeviceId, signedMessage));
             }
-            return { ok: true, fresh: fresh + freshTime, answered: results.filter(result => result.ok && result.type === 'answered').length,
-                granted: results.filter(result => result.ok && result.type === 'granted').length };
+            return {
+                ok: true,
+                fresh: fresh + freshTime,
+                answered: results.filter(result => result.ok && result.type === 'answered').length,
+                granted: results.filter(result => result.ok && (result.type === 'granted' || result.type === 'app_controls_granted')).length
+            };
         }
 
-        /** What a parent profile here has to answer: asks and time requests (the toolbar badge's count). */
+        /** What a parent profile here has to answer: asks, time requests, and App controls extra-time asks. */
         async function openRequestCount() {
             const data = await inbox();
             if (!data.isParent) return 0;
-            return array(data.here).length + array(data.remote).length + array(data.timeHere).length + array(data.timeRemote).length;
+            return array(data.here).length + array(data.remote).length + array(data.timeHere).length + array(data.timeRemote).length + array(data.appControlsRemote).length;
         }
 
         // ---- Filtering ---------------------------------------------------------------------------
@@ -643,7 +895,9 @@
         return Object.freeze({
             STORE_KEY, stateFor, ask, cancel, markSeen, asksFor, applySigned, inbox, answer, setAsking,
             receiveAsks, toSign, sent, outbox, markSent, receive, passVideoIds,
-            timeState, askTime, cancelTime, answerTime, reportsFor, receiveReports, applyGrantSigned, openRequestCount
+            timeState, askTime, cancelTime, answerTime, answerAppControls,
+            appControlsStateFor, askAppControls, cancelAppControls, applyAppControlsGrantSigned, recordAppControlsUsage,
+            reportsFor, receiveReports, applyGrantSigned, openRequestCount
         });
     }
 

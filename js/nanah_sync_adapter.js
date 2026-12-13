@@ -32,7 +32,8 @@
         'sync.receive',
         'control.propose',
         STUDY_CAPABILITY,
-        APP_CONTROLS_CAPABILITY
+        APP_CONTROLS_CAPABILITY,
+        APP_CONTROLS_GRANT_CAPABILITY
     ];
 
     /** Feature handshake: check whether a remote peer descriptor or capability array advertises a capability. */
@@ -2529,6 +2530,240 @@
         return descriptor;
     }
 
+    const APP_CONTROLS_GRANT_TYPE = APP_CONTROLS_GRANT_CAPABILITY;
+    const APP_CONTROLS_GRANT_MINUTES = [5, 15, 30, 60];
+    const APP_CONTROLS_GRANT_TARGET = /^[a-z0-9._-]{2,128}$/;
+
+    function normalizeAppControlsGrantTarget(target) {
+        const value = normalizeString(target).toLowerCase();
+        return APP_CONTROLS_GRANT_TARGET.test(value) ? value : '';
+    }
+
+    function buildAppControlsGrantPayload({
+        childProfileId,
+        parentId,
+        target,
+        minutes,
+        issuedAt,
+        expiresAt,
+        nonce,
+        requestId = null
+    } = {}) {
+        const child = normalizeString(childProfileId);
+        const parent = normalizeString(parentId);
+        const normTarget = normalizeAppControlsGrantTarget(target);
+        const mins = normalizeNonNegativeInteger(minutes);
+        const issued = normalizeNonNegativeInteger(issuedAt);
+        const expires = normalizeNonNegativeInteger(expiresAt);
+        const cleanNonce = normalizeString(nonce);
+        if (!child || !parent || !normTarget || !APP_CONTROLS_GRANT_MINUTES.includes(mins)
+            || !issued || !expires || expires <= issued || !cleanNonce) {
+            throw new Error('Invalid App controls grant payload');
+        }
+        const body = {
+            type: APP_CONTROLS_GRANT_TYPE,
+            childProfileId: child,
+            parentId: parent,
+            target: normTarget,
+            minutes: mins,
+            issuedAt: issued,
+            expiresAt: expires,
+            nonce: cleanNonce
+        };
+        const cleanRequestId = normalizeString(requestId);
+        if (cleanRequestId) body.requestId = cleanRequestId;
+        return stableManagedNanahJson(body);
+    }
+
+    function parseAppControlsGrantPayload(payload) {
+        let obj;
+        try {
+            obj = typeof payload === 'string' ? safeObject(JSON.parse(payload)) : safeObject(payload);
+        } catch (_) {
+            return null;
+        }
+        if (normalizeString(obj.type) !== APP_CONTROLS_GRANT_TYPE) return null;
+        const childProfileId = normalizeString(obj.childProfileId);
+        const parentId = normalizeString(obj.parentId);
+        const target = normalizeAppControlsGrantTarget(obj.target);
+        const minutes = normalizeNonNegativeInteger(obj.minutes);
+        const issuedAt = normalizeNonNegativeInteger(obj.issuedAt);
+        const expiresAt = normalizeNonNegativeInteger(obj.expiresAt);
+        const nonce = normalizeString(obj.nonce);
+        if (!childProfileId || !parentId || !target || !APP_CONTROLS_GRANT_MINUTES.includes(minutes)
+            || !issuedAt || !expiresAt || expiresAt <= issuedAt || !nonce) {
+            return null;
+        }
+        const requestId = normalizeString(obj.requestId) || null;
+        return {
+            type: APP_CONTROLS_GRANT_TYPE,
+            childProfileId,
+            parentId,
+            target,
+            minutes,
+            issuedAt,
+            expiresAt,
+            nonce,
+            requestId
+        };
+    }
+
+    async function signAppControlsGrant(fields, privateKeyJwk) {
+        const keyJwk = safeObject(privateKeyJwk);
+        const subtle = global.crypto?.subtle;
+        if (!subtle || typeof subtle.importKey !== 'function' || typeof subtle.sign !== 'function') {
+            throw new Error('App controls grant signing requires WebCrypto signing support');
+        }
+        if (!Object.keys(keyJwk).length) throw new Error('App controls grant signing requires a private key');
+        if (typeof global.TextEncoder !== 'function') throw new Error('App controls grant signing requires TextEncoder');
+        const payload = typeof fields === 'string' ? fields : buildAppControlsGrantPayload(fields);
+        if (!parseAppControlsGrantPayload(payload)) throw new Error('Invalid App controls grant payload');
+        const key = await subtle.importKey('jwk', keyJwk, { name: 'Ed25519' }, false, ['sign']);
+        const signature = await subtle.sign({ name: 'Ed25519' }, key, new global.TextEncoder().encode(payload));
+        return {
+            payload,
+            signature: encodeManagedNanahBase64Url(signature)
+        };
+    }
+
+    async function verifyAppControlsGrant(message, options = {}) {
+        const root = safeObject(message);
+        const opts = safeObject(options);
+        if (opts.strictModeActive === true) return { accepted: false, reason: 'strict_mode' };
+        const rawPayload = typeof root.payload === 'string' ? root.payload : '';
+        const body = parseAppControlsGrantPayload(rawPayload);
+        if (!body) return { accepted: false, reason: 'malformed' };
+        const trustedLink = safeObject(opts.trustedLink);
+        const expectedParentId = normalizeString(opts.parentId || trustedLink.sourceProfileId || safeObject(trustedLink.policy).sourceProfileId);
+        const expectedChildId = normalizeString(opts.childProfileId || trustedLink.targetProfileId || safeObject(trustedLink.policy).targetProfileId);
+        if (!expectedParentId || body.parentId !== expectedParentId) return { accepted: false, reason: 'wrong_parent' };
+        if (expectedChildId && body.childProfileId !== expectedChildId) return { accepted: false, reason: 'wrong_child' };
+        const expectedTarget = normalizeAppControlsGrantTarget(opts.expectedTarget);
+        if (opts.expectedTarget && body.target !== expectedTarget) return { accepted: false, reason: 'wrong_target' };
+        const nowMs = normalizeNonNegativeInteger(opts.nowMs) || Date.now();
+        if (body.expiresAt <= nowMs) return { accepted: false, reason: 'expired' };
+        if (body.issuedAt > nowMs + 10 * 60 * 1000) return { accepted: false, reason: 'future' };
+        const seen = opts.seenNonces instanceof Set
+            ? opts.seenNonces
+            : new Set(safeArray(opts.seenNonces).map(normalizeString));
+        if (seen.has(body.nonce)) return { accepted: false, reason: 'replayed' };
+        const publicKeyJwk = safeObject(opts.publicKeyJwk || getManagedNanahSourcePublicKeyJwk(trustedLink));
+        if (!Object.keys(publicKeyJwk).length) return { accepted: false, reason: 'missing_public_key_material' };
+        const subtle = global.crypto?.subtle;
+        if (!subtle || typeof subtle.importKey !== 'function' || typeof subtle.verify !== 'function') {
+            return { accepted: false, reason: 'webcrypto_unavailable' };
+        }
+        const signature = decodeManagedNanahBase64Url(root.signature);
+        if (!signature) return { accepted: false, reason: 'bad_signature' };
+        if (typeof global.TextEncoder !== 'function') return { accepted: false, reason: 'text_encoder_unavailable' };
+        try {
+            const key = await subtle.importKey('jwk', publicKeyJwk, { name: 'Ed25519' }, false, ['verify']);
+            const verified = await subtle.verify(
+                { name: 'Ed25519' },
+                key,
+                signature,
+                new global.TextEncoder().encode(rawPayload)
+            );
+            if (!verified) return { accepted: false, reason: 'bad_signature' };
+            return { accepted: true, grant: body, verifier: 'webcrypto' };
+        } catch (_) {
+            return { accepted: false, reason: 'bad_signature' };
+        }
+    }
+
+    const STUDY_REPORT_TYPE = 'filtertube.study.report.v1';
+    const STUDY_DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+    const APP_CONTROLS_USAGE_MAX_DAYS = 7;
+    const APP_CONTROLS_USAGE_MAX_TARGETS = 12;
+
+    function normalizeAppControlsUsageDays(days) {
+        const byDate = new Map();
+        for (const item of safeArray(days)) {
+            const obj = safeObject(item);
+            const date = normalizeString(obj.date);
+            if (!STUDY_DAY_KEY.test(date)) continue;
+            const rawPlatforms = safeObject(obj.platforms);
+            const entries = [];
+            for (const [rawKey, rawStats] of Object.entries(rawPlatforms)) {
+                const key = normalizeAppControlsGrantTarget(rawKey);
+                if (!key) continue;
+                const s = safeObject(rawStats);
+                entries.push([key, {
+                    videos: normalizeNonNegativeInteger(s.videos) || 0,
+                    minutes: normalizeNonNegativeInteger(s.minutes) || 0,
+                    opens: normalizeNonNegativeInteger(s.opens) || 0,
+                    blocks: normalizeNonNegativeInteger(s.blocks) || 0
+                }]);
+            }
+            entries.sort((a, b) =>
+                (b[1].minutes - a[1].minutes)
+                || (b[1].videos - a[1].videos)
+                || (b[1].blocks - a[1].blocks)
+                || (b[1].opens - a[1].opens)
+                || a[0].localeCompare(b[0])
+            );
+            const truncated = entries.length > APP_CONTROLS_USAGE_MAX_TARGETS;
+            const cappedEntries = entries.slice(0, APP_CONTROLS_USAGE_MAX_TARGETS);
+            const platforms = {};
+            let computedTotal = 0;
+            for (const [key, stats] of cappedEntries) {
+                platforms[key] = stats;
+                computedTotal += stats.minutes;
+            }
+            const parsedTotal = normalizeNonNegativeInteger(obj.totalMinutes);
+            const totalMinutes = truncated ? computedTotal : (parsedTotal !== null ? parsedTotal : computedTotal);
+            byDate.set(date, { date, platforms, totalMinutes });
+        }
+        return Array.from(byDate.values())
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-APP_CONTROLS_USAGE_MAX_DAYS);
+    }
+
+    function reportJson(report) {
+        const root = safeObject(report);
+        const out = {
+            ...root,
+            type: STUDY_REPORT_TYPE,
+            childProfileId: normalizeString(root.childProfileId),
+            generatedAt: normalizeNonNegativeInteger(root.generatedAt) || 0,
+            weekStart: normalizeString(root.weekStart),
+            dayMinutes: safeObject(root.dayMinutes),
+            channels: safeArray(root.channels),
+            requests: safeArray(root.requests)
+        };
+        const usage = normalizeAppControlsUsageDays(root.appControlsUsage);
+        if (usage.length > 0) {
+            out.appControlsUsage = usage;
+        } else {
+            delete out.appControlsUsage;
+        }
+        return out;
+    }
+
+    function reportFrom(raw) {
+        let obj;
+        try {
+            obj = typeof raw === 'string' ? safeObject(JSON.parse(raw)) : safeObject(raw);
+        } catch (_) {
+            return null;
+        }
+        if (normalizeString(obj.type) !== STUDY_REPORT_TYPE) return null;
+        const childProfileId = normalizeString(obj.childProfileId);
+        const weekStart = normalizeString(obj.weekStart);
+        if (!childProfileId || !STUDY_DAY_KEY.test(weekStart)) return null;
+        return {
+            ...obj,
+            type: STUDY_REPORT_TYPE,
+            childProfileId,
+            generatedAt: normalizeNonNegativeInteger(obj.generatedAt) || 0,
+            weekStart,
+            dayMinutes: safeObject(obj.dayMinutes),
+            channels: safeArray(obj.channels),
+            requests: safeArray(obj.requests),
+            appControlsUsage: normalizeAppControlsUsageDays(obj.appControlsUsage)
+        };
+    }
+
     global.FilterTubeNanahAdapter = {
         appId: APP_ID,
         payloadVersion: PAYLOAD_VERSION,
@@ -2560,6 +2795,16 @@
         managedStudyScopes: MANAGED_STUDY_SCOPES.slice(),
         studyCapability: STUDY_CAPABILITY,
         appControlsCapability: APP_CONTROLS_CAPABILITY,
-        appControlsGrantCapability: APP_CONTROLS_GRANT_CAPABILITY
+        appControlsGrantCapability: APP_CONTROLS_GRANT_CAPABILITY,
+        appControlsGrantType: APP_CONTROLS_GRANT_TYPE,
+        appControlsGrantMinutes: APP_CONTROLS_GRANT_MINUTES.slice(),
+        normalizeAppControlsGrantTarget,
+        buildAppControlsGrantPayload,
+        parseAppControlsGrantPayload,
+        signAppControlsGrant,
+        verifyAppControlsGrant,
+        normalizeAppControlsUsageDays,
+        reportJson,
+        reportFrom
     };
 })(typeof window !== 'undefined' ? window : this);

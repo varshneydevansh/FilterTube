@@ -17668,15 +17668,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function getNanahCapabilitiesForRole(role) {
-        // filtertube.appcontrols.v1: this device understands App controls rules (websites & short-video feeds).
+        // filtertube.appcontrols.v1: App controls rules; filtertube.appcontrols.grant.v1: G3 extra-time grants.
         if (role === 'source') {
-            return ['sync.send', 'control.propose', 'device.link', 'filtertube.appcontrols.v1'];
+            return ['sync.send', 'control.propose', 'device.link', 'filtertube.appcontrols.v1', 'filtertube.appcontrols.grant.v1'];
         }
         // filtertube.study.v1: this device applies the Study mode scopes (study, focus_lock, schedule).
         if (role === 'replica') {
-            return ['sync.receive', 'control.apply', 'device.link', 'filtertube.study.v1', 'filtertube.appcontrols.v1'];
+            return ['sync.receive', 'control.apply', 'device.link', 'filtertube.study.v1', 'filtertube.appcontrols.v1', 'filtertube.appcontrols.grant.v1'];
         }
-        return ['sync.send', 'sync.receive', 'control.propose', 'control.apply', 'device.link', 'filtertube.study.v1', 'filtertube.appcontrols.v1'];
+        return ['sync.send', 'sync.receive', 'control.propose', 'control.apply', 'device.link', 'filtertube.study.v1', 'filtertube.appcontrols.v1', 'filtertube.appcontrols.grant.v1'];
     }
 
     function buildNanahPairUri(code) {
@@ -28495,8 +28495,124 @@ document.addEventListener('DOMContentLoaded', async () => {
         return open;
     }
 
+    /**
+     * G3: App controls extra-time request card in the parent inbox (Android StudyFamilyActivity).
+     * Lets the parent pick 5/15/30/60 min and Approve (queues signed filtertube.appcontrols.grant.v1) or Decline.
+     */
+    function renderAskParentAppControlsRequest(item, list) {
+        const card = document.createElement('article');
+        card.className = 'ft-ask-request is-time is-app-controls';
+        const targetName = normalizeString(item.targetLabel) || normalizeString(item.target);
+        const heading = document.createElement('div');
+        heading.className = 'ft-ask-request__title';
+        heading.textContent = tabViewUiText('askParent.appControlsTitle', '{name} asks for {minutes} min on {target}', {
+            name: item.childName,
+            minutes: item.minutes,
+            target: targetName
+        });
+        card.appendChild(heading);
+        const meta = document.createElement('div');
+        meta.className = 'ft-ask-request__meta';
+        meta.textContent = tabViewUiText('study.family.requestTime', 'Asked at {asked} · Open until {ends}', {
+            asked: askParentTime(item.createdAt),
+            ends: askParentTime(item.expiresAt)
+        });
+        card.appendChild(meta);
+        if (item.reason) {
+            const note = document.createElement('p');
+            note.className = 'ft-ask-request__note';
+            note.textContent = tabViewUiText('askParent.cardNote', '“{note}”', { note: item.reason });
+            card.appendChild(note);
+        }
+        const adapter = window.FilterTubeNanahAdapter;
+        const grantCap = adapter?.appControlsGrantCapability || 'filtertube.appcontrols.grant.v1';
+        const remoteCaps = safeArray(item.remoteCapabilities);
+        const peerMissingGrantCap = remoteCaps.length > 0 && adapter?.peerSupportsCapability
+            && !adapter.peerSupportsCapability(remoteCaps, grantCap);
+        if (peerMissingGrantCap) {
+            const warn = document.createElement('p');
+            warn.className = 'ft-ask-request__meta';
+            warn.textContent = tabViewUiText('askParent.appControlsGrantUpdateRequired', 'Update {name}’s device to approve extra-time requests.', { name: item.childName });
+            card.appendChild(warn);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'ft-ask-request__actions';
+        const minutesSelect = document.createElement('select');
+        minutesSelect.className = 'select-input ft-ask-request__minutes';
+        minutesSelect.setAttribute('aria-label', tabViewUiText('askParent.appControlsMinutesLabel', 'Minutes to allow'));
+        const minuteOptions = safeArray(adapter?.appControlsGrantMinutes).length ? adapter.appControlsGrantMinutes : [5, 15, 30, 60];
+        minuteOptions.forEach(mins => {
+            const opt = document.createElement('option');
+            opt.value = String(mins);
+            opt.textContent = tabViewUiText('askParent.appControlsMinutesOption', '{minutes} min', { minutes: mins });
+            if (Number(mins) === Number(item.minutes)) opt.selected = true;
+            minutesSelect.appendChild(opt);
+        });
+        const approveBtn = document.createElement('button');
+        approveBtn.type = 'button';
+        approveBtn.className = 'btn-primary';
+        const updateApproveLabel = () => {
+            approveBtn.textContent = tabViewUiText('askParent.appControlsApprove', 'Approve {minutes} min', { minutes: minutesSelect.value });
+        };
+        updateApproveLabel();
+        minutesSelect.addEventListener('change', updateApproveLabel);
+        if (peerMissingGrantCap) {
+            approveBtn.disabled = true;
+            minutesSelect.disabled = true;
+        }
+        const declineBtn = document.createElement('button');
+        declineBtn.type = 'button';
+        declineBtn.className = 'btn-secondary';
+        declineBtn.textContent = tabViewUiText('askParent.appControlsDecline', 'Decline');
+        const decide = async grant => {
+            actions.querySelectorAll('button, select').forEach(node => { node.disabled = true; });
+            const chosenMinutes = Number(minutesSelect.value) || item.minutes;
+            const result = await askParentWithFreshPin({
+                action: 'FilterTube_AskParentAppControlsAnswer',
+                requestId: item.id,
+                linkId: item.linkId || '',
+                grant,
+                minutes: chosenMinutes
+            });
+            if (!result?.ok) {
+                actions.querySelectorAll('button, select').forEach(node => { node.disabled = false; });
+                if (peerMissingGrantCap) { approveBtn.disabled = true; minutesSelect.disabled = true; }
+                if (result?.type === 'not_allowed') UIComponents.showToast(tabViewUiText('askParent.needsParent', 'Switch to a parent profile to answer requests.'), 'error');
+                return;
+            }
+            card.replaceChildren();
+            card.classList.add('is-answered');
+            const done = document.createElement('div');
+            done.className = 'ft-ask-request__done';
+            if (grant && window.FilterTubeDoodles?.check) {
+                const check = window.FilterTubeDoodles.check({ size: 22 });
+                if (check) done.appendChild(check);
+            }
+            const said = document.createElement('span');
+            said.textContent = grant
+                ? tabViewUiText('askParent.appControlsApproved', 'Approved {minutes} min for {target}', { minutes: result.minutes || chosenMinutes, target: targetName })
+                : tabViewUiText('askParent.appControlsDeclined', 'Declined');
+            done.appendChild(said);
+            card.appendChild(done);
+            if (result.sendsLater) {
+                const later = document.createElement('p');
+                later.className = 'ft-ask-request__meta';
+                later.textContent = tabViewUiText('study.family.sendsLater', 'It reaches {name}\'s device when they connect.', { name: item.childName });
+                card.appendChild(later);
+            }
+        };
+        approveBtn.addEventListener('click', () => decide(true));
+        declineBtn.addEventListener('click', () => decide(false));
+        actions.append(minutesSelect, approveBtn, declineBtn);
+        const space = askParentSpaceButton(item);
+        if (space) actions.appendChild(space);
+        card.appendChild(actions);
+        list.appendChild(card);
+    }
+
     function renderAskParentRequest(item, list) {
         if (item.kind === 'time') { renderAskParentTimeRequest(item, list); return; }
+        if (item.kind === 'app_controls') { renderAskParentAppControlsRequest(item, list); return; }
         const card = document.createElement('article');
         card.className = 'ft-ask-request';
         const heading = document.createElement('div');
@@ -28641,7 +28757,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const data = await sendRuntimeMessage({ action: 'FilterTube_AskParentInbox' });
         const children = [...safeArray(data?.children), ...safeArray(data?.remoteChildren)];
         if (!data?.isParent || !children.length) { host.hidden = true; host.replaceChildren(); renderAskParentHubRow(0); return; }
-        const requests = [...safeArray(data.here), ...safeArray(data.remote), ...safeArray(data.timeHere), ...safeArray(data.timeRemote)]
+        const requests = [...safeArray(data.here), ...safeArray(data.remote), ...safeArray(data.timeHere), ...safeArray(data.timeRemote), ...safeArray(data.appControlsRemote)]
             .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         renderAskParentHubRow(requests.length);
         host.hidden = false;
@@ -28757,6 +28873,113 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             meta.textContent = parts.join(' · ');
             card.append(head, meta);
+
+            // G4: Compact App controls usage row that expands to 7-day minutes chart, today's top 3, and blocks today.
+            const acUsage = safeArray(child.appControlsUsage);
+            const hasAcData = acUsage.some(day =>
+                (Number(day?.totalMinutes) || 0) > 0
+                || Object.values(safeObject(day?.platforms)).some(s =>
+                    (Number(s?.minutes) || 0) > 0 || (Number(s?.videos) || 0) > 0 || (Number(s?.blocks) || 0) > 0 || (Number(s?.opens) || 0) > 0)
+            );
+            if (!hasAcData) {
+                const emptyUsage = document.createElement('p');
+                emptyUsage.className = 'help-item-body ft-ac-usage__empty';
+                emptyUsage.textContent = tabViewUiText('appControls.parentUsage.empty', 'No App controls data yet');
+                card.appendChild(emptyUsage);
+            } else {
+                const todayEntry = acUsage[acUsage.length - 1] || { date: '', platforms: {}, totalMinutes: 0 };
+                const todayAcMinutes = Math.max(0, Math.trunc(Number(todayEntry.totalMinutes) || 0));
+                const todayPlatforms = safeObject(todayEntry.platforms);
+                const todayAcBlocks = Object.values(todayPlatforms).reduce((sum, s) => sum + Math.max(0, Math.trunc(Number(s?.blocks) || 0)), 0);
+
+                const details = document.createElement('details');
+                details.className = 'ft-ac-usage';
+                const summary = document.createElement('summary');
+                summary.className = 'ft-ac-usage__summary';
+                const sumText = document.createElement('span');
+                sumText.textContent = tabViewUiText('appControls.parentUsage.rowSummary', 'App controls today: {minutes} min · {blocks} blocks', {
+                    minutes: todayAcMinutes,
+                    blocks: todayAcBlocks
+                });
+                const sumHint = document.createElement('span');
+                sumHint.className = 'ft-ac-usage__hint';
+                sumHint.textContent = tabViewUiText('appControls.parentUsage.expandHint', 'Details');
+                summary.append(sumText, sumHint);
+                details.appendChild(summary);
+
+                const body = document.createElement('div');
+                body.className = 'ft-ac-usage__body';
+
+                const chartLabel = document.createElement('div');
+                chartLabel.className = 'ft-ac-usage__label';
+                chartLabel.textContent = tabViewUiText('appControls.parentUsage.chartLabel', 'Last 7 days (minutes)');
+                body.appendChild(chartLabel);
+
+                const chart = document.createElement('div');
+                chart.className = 'ft-ac-usage__chart';
+                const maxMins = Math.max(1, ...acUsage.map(d => Math.max(0, Math.trunc(Number(d?.totalMinutes) || 0))));
+                acUsage.forEach(day => {
+                    const mins = Math.max(0, Math.trunc(Number(day?.totalMinutes) || 0));
+                    const col = document.createElement('div');
+                    col.className = 'ft-ac-usage__bar-col';
+                    const val = document.createElement('span');
+                    val.className = 'ft-ac-usage__bar-val';
+                    val.textContent = String(mins);
+                    const track = document.createElement('div');
+                    track.className = 'ft-ac-usage__bar-track';
+                    const fill = document.createElement('div');
+                    fill.className = 'ft-ac-usage__bar-fill';
+                    fill.style.height = `${Math.max(4, Math.round((mins / maxMins) * 100))}%`;
+                    track.appendChild(fill);
+                    const dayLbl = document.createElement('span');
+                    dayLbl.className = 'ft-ac-usage__bar-day';
+                    dayLbl.textContent = normalizeString(day?.date).slice(5) || '';
+                    col.append(val, track, dayLbl);
+                    chart.appendChild(col);
+                });
+                body.appendChild(chart);
+
+                const topLabel = document.createElement('div');
+                topLabel.className = 'ft-ac-usage__label';
+                topLabel.textContent = tabViewUiText('appControls.parentUsage.todayTop', 'Today’s top 3');
+                body.appendChild(topLabel);
+
+                const topThree = Object.entries(todayPlatforms)
+                    .sort((a, b) =>
+                        ((Number(b[1]?.minutes) || 0) - (Number(a[1]?.minutes) || 0))
+                        || ((Number(b[1]?.videos) || 0) - (Number(a[1]?.videos) || 0))
+                        || ((Number(b[1]?.blocks) || 0) - (Number(a[1]?.blocks) || 0))
+                        || a[0].localeCompare(b[0])
+                    )
+                    .slice(0, 3);
+                if (!topThree.length) {
+                    const none = document.createElement('p');
+                    none.className = 'help-item-body';
+                    none.textContent = tabViewUiText('appControls.parentUsage.todayNone', 'No activity recorded today.');
+                    body.appendChild(none);
+                } else {
+                    const ul = document.createElement('ul');
+                    ul.className = 'ft-ac-usage__top-list';
+                    topThree.forEach(([targetKey, stats]) => {
+                        const li = document.createElement('li');
+                        const m = Math.max(0, Math.trunc(Number(stats?.minutes) || 0));
+                        const b = Math.max(0, Math.trunc(Number(stats?.blocks) || 0));
+                        li.textContent = b > 0
+                            ? tabViewUiText('appControls.parentUsage.topItemWithBlocks', '{target}: {minutes} min · {blocks} blocks', { target: targetKey, minutes: m, blocks: b })
+                            : tabViewUiText('appControls.parentUsage.topItem', '{target}: {minutes} min', { target: targetKey, minutes: m });
+                        ul.appendChild(li);
+                    });
+                    body.appendChild(ul);
+                }
+
+                const blocksLine = document.createElement('p');
+                blocksLine.className = 'help-item-body ft-ac-usage__blocks';
+                blocksLine.textContent = tabViewUiText('appControls.parentUsage.blocksToday', 'Blocks today: {blocks}', { blocks: todayAcBlocks });
+                body.appendChild(blocksLine);
+
+                details.appendChild(body);
+                card.appendChild(details);
+            }
             return card;
         });
         host.replaceChildren(...stopped, ...accessibilityOff, ...childSummaries, title, list, switches);

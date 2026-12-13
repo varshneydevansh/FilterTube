@@ -603,11 +603,255 @@
         return out;
     }
 
+    const APP_CONTROLS_GRANT_TYPE = 'filtertube.appcontrols.grant.v1';
+    const APP_CONTROLS_GRANT_MINUTES = [5, 15, 30, 60];
+    const APP_CONTROLS_TARGET_RE = /^[a-z0-9._-]{2,128}$/;
+    const APP_CONTROLS_TTL_MS = 30 * 60 * 1000;
+    const APP_CONTROLS_USAGE_MAX_DAYS = 7;
+    const APP_CONTROLS_USAGE_MAX_TARGETS = 12;
+
+    function normalizeAppControlsTarget(target) {
+        const value = text(target).trim().toLowerCase();
+        return APP_CONTROLS_TARGET_RE.test(value) ? value : '';
+    }
+
+    function normalizeAppControlsUsageDays(days) {
+        const byDate = new Map();
+        for (const item of Array.isArray(days) ? days : []) {
+            if (!item || typeof item !== 'object') continue;
+            const date = text(item.date).trim();
+            if (!DAY_KEY.test(date)) continue;
+            const rawPlatforms = item.platforms && typeof item.platforms === 'object' && !Array.isArray(item.platforms) ? item.platforms : {};
+            const entries = [];
+            for (const [rawKey, rawStats] of Object.entries(rawPlatforms)) {
+                const key = normalizeAppControlsTarget(rawKey);
+                if (!key) continue;
+                const s = rawStats && typeof rawStats === 'object' ? rawStats : {};
+                entries.push([key, {
+                    videos: Math.max(0, Math.trunc(Number(s.videos) || 0)),
+                    minutes: Math.max(0, Math.trunc(Number(s.minutes) || 0)),
+                    opens: Math.max(0, Math.trunc(Number(s.opens) || 0)),
+                    blocks: Math.max(0, Math.trunc(Number(s.blocks) || 0))
+                }]);
+            }
+            entries.sort((a, b) =>
+                (b[1].minutes - a[1].minutes)
+                || (b[1].videos - a[1].videos)
+                || (b[1].blocks - a[1].blocks)
+                || (b[1].opens - a[1].opens)
+                || a[0].localeCompare(b[0])
+            );
+            const truncated = entries.length > APP_CONTROLS_USAGE_MAX_TARGETS;
+            const capped = entries.slice(0, APP_CONTROLS_USAGE_MAX_TARGETS);
+            const platforms = {};
+            let computedTotal = 0;
+            for (const [key, stats] of capped) {
+                platforms[key] = stats;
+                computedTotal += stats.minutes;
+            }
+            const parsedTotal = finite(item.totalMinutes);
+            const totalMinutes = truncated
+                ? computedTotal
+                : (parsedTotal !== null && parsedTotal >= 0 ? Math.trunc(parsedTotal) : computedTotal);
+            byDate.set(date, { date, platforms, totalMinutes });
+        }
+        return Array.from(byDate.values())
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-APP_CONTROLS_USAGE_MAX_DAYS);
+    }
+
+    function appControlsRequestFrom(json) {
+        if (!json || typeof json !== 'object') return null;
+        const id = text(json.id);
+        const childProfileId = text(json.childProfileId).trim();
+        const target = normalizeAppControlsTarget(json.target);
+        const minutes = Math.trunc(Number(json.minutes) || 0);
+        const createdAt = finite(json.createdAt);
+        const expiresAt = finite(json.expiresAt);
+        const status = text(json.status) || TIME_PENDING;
+        if (!validId(id) || !childProfileId || childProfileId.length > 128 || !target) return null;
+        if (!APP_CONTROLS_GRANT_MINUTES.includes(minutes) || createdAt === null || expiresAt === null || expiresAt <= createdAt) return null;
+        if (![TIME_PENDING, TIME_GRANTED, TIME_DECLINED, TIME_EXPIRED, TIME_CANCELLED].includes(status)) return null;
+        return {
+            id,
+            childProfileId,
+            target,
+            targetLabel: cleanLine(json.targetLabel, 80) || target,
+            minutes,
+            reason: cleanLine(json.reason, TIME_REASON_MAX),
+            createdAt,
+            expiresAt,
+            status,
+            decidedAt: finite(json.decidedAt),
+            decidedBy: text(json.decidedBy).trim() || null
+        };
+    }
+
+    function appControlsRequestToJson(request) {
+        const out = {
+            id: request.id,
+            childProfileId: request.childProfileId,
+            target: request.target,
+            targetLabel: request.targetLabel || request.target,
+            minutes: request.minutes,
+            reason: request.reason || '',
+            createdAt: request.createdAt,
+            expiresAt: request.expiresAt,
+            status: request.status
+        };
+        if (request.decidedAt !== null && request.decidedAt !== undefined) out.decidedAt = request.decidedAt;
+        if (request.decidedBy) out.decidedBy = request.decidedBy;
+        return out;
+    }
+
+    function normalizeAppControlsRequests(list, now) {
+        const seen = new Map();
+        for (const item of Array.isArray(list) ? list : []) {
+            const parsed = appControlsRequestFrom(item);
+            if (!parsed) continue;
+            const status = parsed.status === TIME_PENDING && now >= parsed.expiresAt ? TIME_EXPIRED : parsed.status;
+            if (now - parsed.createdAt > KEEP_MS) continue;
+            seen.set(parsed.id, { ...parsed, status });
+        }
+        return Array.from(seen.values()).sort((a, b) => a.createdAt - b.createdAt).slice(-TIME_MAX_KEPT);
+    }
+
+    function pendingAppControlsRequests(list, now) {
+        return normalizeAppControlsRequests(list, now).filter(item => item.status === TIME_PENDING && now < item.expiresAt);
+    }
+
+    function createAppControlsRequest(list, { childProfileId, target, targetLabel, minutes, reason }, now) {
+        const child = text(childProfileId).trim();
+        const normTarget = normalizeAppControlsTarget(target);
+        const mins = Math.trunc(Number(minutes) || 0);
+        if (!child || !normTarget || !APP_CONTROLS_GRANT_MINUTES.includes(mins)) {
+            return { type: 'invalid', list: normalizeAppControlsRequests(list, now) };
+        }
+        const normalized = normalizeAppControlsRequests(list, now);
+        const existing = normalized.find(item => item.childProfileId === child && item.target === normTarget && item.status === TIME_PENDING && now < item.expiresAt);
+        if (existing) {
+            return { type: 'already_open', request: existing, list: normalized };
+        }
+        const request = {
+            id: randomId('ac'),
+            childProfileId: child,
+            target: normTarget,
+            targetLabel: cleanLine(targetLabel, 80) || normTarget,
+            minutes: mins,
+            reason: cleanLine(reason, TIME_REASON_MAX),
+            createdAt: now,
+            expiresAt: now + APP_CONTROLS_TTL_MS,
+            status: TIME_PENDING,
+            decidedAt: null,
+            decidedBy: null
+        };
+        return { type: 'created', request, list: [...normalized, request].slice(-TIME_MAX_KEPT) };
+    }
+
+    function cancelAppControlsRequest(list, requestId, now) {
+        const id = text(requestId);
+        const normalized = normalizeAppControlsRequests(list, now);
+        let changed = null;
+        const next = normalized.map(item => {
+            if (item.id !== id || item.status !== TIME_PENDING) return item;
+            changed = { ...item, status: TIME_CANCELLED, decidedAt: now };
+            return changed;
+        });
+        return changed ? { type: 'cancelled', request: changed, list: next } : { type: 'not_pending', list: normalized };
+    }
+
+    function decideAppControlsRequest(list, requestId, grant, now, parentId) {
+        const id = text(requestId);
+        const normalized = normalizeAppControlsRequests(list, now);
+        let changed = null;
+        const next = normalized.map(item => {
+            if (item.id !== id || item.status !== TIME_PENDING) return item;
+            changed = { ...item, status: grant ? TIME_GRANTED : TIME_DECLINED, decidedAt: now, decidedBy: text(parentId).trim() || null };
+            return changed;
+        });
+        return changed ? { type: 'decided', request: changed, list: next } : { type: 'not_pending', list: normalized };
+    }
+
+    function appControlsGrantPayload(childProfileId, parentId, target, minutes, issuedAt, expiresAt, nonce, requestId = null) {
+        const normTarget = normalizeAppControlsTarget(target);
+        const mins = Math.trunc(Number(minutes) || 0);
+        const body = {
+            type: APP_CONTROLS_GRANT_TYPE,
+            childProfileId: text(childProfileId).trim(),
+            parentId: text(parentId).trim(),
+            target: normTarget,
+            minutes: APP_CONTROLS_GRANT_MINUTES.includes(mins) ? mins : 15,
+            issuedAt,
+            expiresAt,
+            nonce
+        };
+        const cleanReq = text(requestId).trim();
+        if (cleanReq) body.requestId = cleanReq;
+        return canonical(body);
+    }
+
+    function isAppControlsGrantPayload(payload) {
+        return text(payload).includes(`"${APP_CONTROLS_GRANT_TYPE}"`);
+    }
+
+    function parseAppControlsGrant(payload) {
+        if (text(payload).length > SIGNED_PAYLOAD_MAX) return null;
+        let json;
+        try { json = JSON.parse(payload); } catch (e) { return null; }
+        if (!json || json.type !== APP_CONTROLS_GRANT_TYPE) return null;
+        const childProfileId = text(json.childProfileId).trim();
+        const parentId = text(json.parentId).trim();
+        const target = normalizeAppControlsTarget(json.target);
+        const minutes = Math.trunc(Number(json.minutes) || 0);
+        const issuedAt = finite(json.issuedAt);
+        const expiresAt = finite(json.expiresAt);
+        const nonce = text(json.nonce);
+        if (!childProfileId || !parentId || !target || !APP_CONTROLS_GRANT_MINUTES.includes(minutes)
+            || issuedAt === null || expiresAt === null || expiresAt <= issuedAt || !validId(nonce)) return null;
+        return {
+            type: APP_CONTROLS_GRANT_TYPE,
+            childProfileId,
+            parentId,
+            target,
+            minutes,
+            issuedAt,
+            expiresAt,
+            nonce,
+            requestId: json.requestId == null ? null : (text(json.requestId).trim() || null)
+        };
+    }
+
+    async function checkAppControlsGrant(childProfileId, message, signer, seenNonces, now, verify, opts = {}) {
+        if (opts?.strictModeActive === true) return { ok: false, reason: 'strict_mode' };
+        if (opts?.quickLockActive === true) return { ok: false, reason: 'quick_lock' };
+        const rawPayload = text(message?.payload);
+        const body = parseAppControlsGrant(rawPayload);
+        if (!body) return { ok: false, reason: 'malformed' };
+        if (body.childProfileId !== childProfileId) return { ok: false, reason: 'wrong_child' };
+        if (!signer?.parentProfileId || body.parentId !== signer.parentProfileId) return { ok: false, reason: 'wrong_parent' };
+        if (opts?.expectedTarget) {
+            const expectedTarget = normalizeAppControlsTarget(opts.expectedTarget);
+            if (!expectedTarget || body.target !== expectedTarget) return { ok: false, reason: 'wrong_target' };
+        }
+        if (body.expiresAt <= now) return { ok: false, reason: 'expired' };
+        if (body.issuedAt > now + 10 * 60 * 1000) return { ok: false, reason: 'future' };
+        if (seenNonces instanceof Set ? seenNonces.has(body.nonce) : Array.isArray(seenNonces) && seenNonces.includes(body.nonce)) {
+            return { ok: false, reason: 'replayed' };
+        }
+        const signature = /^[A-Za-z0-9_-]{86}$/.test(text(message?.signature)) ? base64UrlToBytes(message.signature) : null;
+        let verified = false;
+        if (signature && signature.length === 64 && typeof verify === 'function') {
+            try { verified = await verify(signer.publicKeyJwk, new TextEncoder().encode(rawPayload), signature); } catch (e) { verified = false; }
+        }
+        if (!verified) return { ok: false, reason: 'bad_signature' };
+        return { ok: true, body };
+    }
+
     /**
      * StudyChildReport.toJson: totals only (minutes per day this week, never titles), the child's time
      * requests and when a parent's lock ends. The extension keeps no per-channel time, so `channels` is empty.
      */
-    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], lockEndsAt = null, appControlsAccessibilityOffAt = null, accessibilityOffPeriods = [] }) {
+    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], appControlsRequests = [], appControlsUsage = [], lockEndsAt = null, appControlsAccessibilityOffAt = null, accessibilityOffPeriods = [] }) {
         const days = {};
         for (const [day, minutes] of Object.entries(dayMinutes && typeof dayMinutes === 'object' ? dayMinutes : {})) {
             const value = Math.max(0, Math.min(24 * 60, Math.trunc(Number(minutes) || 0)));
@@ -615,6 +859,11 @@
         }
         const out = { type: REPORT_TYPE, childProfileId, generatedAt, weekStart: weekStart(generatedAt), dayMinutes: days, channels: [],
             requests: normalizeTimeRequests(requests, generatedAt).filter(request => request.childProfileId === childProfileId).map(timeRequestToJson) };
+        const acReqs = pendingAppControlsRequests(appControlsRequests, generatedAt)
+            .filter(request => request.childProfileId === childProfileId).map(appControlsRequestToJson);
+        if (acReqs.length) out.appControlsRequests = acReqs;
+        const normalizedUsage = normalizeAppControlsUsageDays(appControlsUsage);
+        if (normalizedUsage.length) out.appControlsUsage = normalizedUsage;
         if (Number.isFinite(lockEndsAt)) out.lockEndsAt = lockEndsAt;
         const cleanPeriods = normalizeAccessibilityOffPeriods(accessibilityOffPeriods);
         const effectiveOffAt = (Number.isFinite(appControlsAccessibilityOffAt) && appControlsAccessibilityOffAt > 0)
@@ -636,19 +885,32 @@
         }
         const requests = (Array.isArray(json.requests) ? json.requests : []).map(timeRequestFrom).filter(Boolean)
             .filter(request => request.childProfileId === child).slice(0, TIME_MAX_KEPT);
+        const appControlsRequests = (Array.isArray(json.appControlsRequests) ? json.appControlsRequests : [])
+            .map(appControlsRequestFrom).filter(Boolean)
+            .filter(request => request.childProfileId === child).slice(0, TIME_MAX_KEPT);
+        const appControlsUsage = normalizeAppControlsUsageDays(json.appControlsUsage);
         const accessibilityOffAt = finite(json.appControlsAccessibilityOffAt);
         const accessibilityOffPeriods = normalizeAccessibilityOffPeriods(json.accessibilityOffPeriods);
         const effectiveOffAt = accessibilityOffAt && accessibilityOffAt > 0
             ? accessibilityOffAt
             : (accessibilityOffPeriods.length ? accessibilityOffPeriods[accessibilityOffPeriods.length - 1].startedAt : null);
         return { type: REPORT_TYPE, childProfileId: child, generatedAt: finite(json.generatedAt) || 0, weekStart: json.weekStart,
-            dayMinutes, requests: requests.map(timeRequestToJson), lockEndsAt: finite(json.lockEndsAt),
+            dayMinutes, requests: requests.map(timeRequestToJson),
+            appControlsRequests: appControlsRequests.map(appControlsRequestToJson),
+            appControlsUsage,
+            lockEndsAt: finite(json.lockEndsAt),
             appControlsAccessibilityOffAt: effectiveOffAt, accessibilityOffPeriods };
     }
 
     return Object.freeze({
         TIME_MINUTES, TIME_REASON_MAX, TIME_TTL_MS, TIME_PENDING, TIME_GRANTED, TIME_DECLINED, TIME_EXPIRED, TIME_CANCELLED,
         GRANT_MAX_MINUTES, GRANT_TYPE, REPORT_TYPE,
+        APP_CONTROLS_GRANT_TYPE, APP_CONTROLS_GRANT_MINUTES, APP_CONTROLS_TTL_MS,
+        APP_CONTROLS_USAGE_MAX_DAYS, APP_CONTROLS_USAGE_MAX_TARGETS,
+        normalizeAppControlsTarget, normalizeAppControlsUsageDays,
+        appControlsRequestFrom, appControlsRequestToJson, normalizeAppControlsRequests, pendingAppControlsRequests,
+        createAppControlsRequest, cancelAppControlsRequest, decideAppControlsRequest,
+        appControlsGrantPayload, isAppControlsGrantPayload, parseAppControlsGrant, checkAppControlsGrant,
         timeRequestFrom, timeRequestToJson, normalizeTimeRequests, pendingTimeRequests, createTimeRequest, decideTimeRequest,
         cancelTimeRequest, latestTimeRequest, mergeTimeRequests, isTimePendingAt,
         grantFrom, grantEndsAt, activeGrant, addGrant, grantPayload, isGrantPayload, parseGrant, checkGrant, weekStart, reportJson, reportFrom,

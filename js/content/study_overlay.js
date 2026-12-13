@@ -95,12 +95,20 @@
         let companionOff = false;
         const clearRepeat = env.clearInterval || (id => win.clearInterval?.(id));
         const onKids = isKidsHost(win.location?.hostname);
-        const localizer = () => env.localizer || win.FilterTubeAdmissionOverlay || null;
+        const localizer = () => env.localizer || win.FilterTubeUiLocalization || win.FilterTubeAdmissionOverlay || null;
         function t(key, fallback, values) {
             let value = fallback;
             try {
+                const uiLoc = win.FilterTubeUiLocalization?.text?.(key, values);
+                if (typeof uiLoc === 'string' && uiLoc.trim()) return uiLoc;
                 const localized = localizer()?.text?.(key, fallback);
-                if (typeof localized === 'string' && localized.trim()) value = localized;
+                if (typeof localized === 'string' && localized.trim() && localized !== fallback) {
+                    value = localized;
+                } else {
+                    const api = (typeof browser !== 'undefined' && browser.i18n) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+                    const msg = api?.i18n?.getMessage?.(String(key).replace(/[^a-zA-Z0-9_]/g, '_'));
+                    if (typeof msg === 'string' && msg.trim()) value = msg;
+                }
             } catch (e) { }
             return interpolate(value, values);
         }
@@ -680,14 +688,163 @@
         }
 
         const APP_CONTROLS_OVERLAY_ID = 'filtertube-appcontrols-overlay';
+        const APP_CONTROLS_USAGE_TICK_MS = 60 * 1000;
         let appControlsDecision = null;
+        let appControlsLastBlockedTarget = '';
+        let appControlsUsageTimer = null;
+        let appControlsUsageTarget = '';
+        let appControlsAskBusy = false;
+
+        function normalizeAppControlsTarget(raw) {
+            const cleaned = String(raw || '')
+                .trim()
+                .toLowerCase()
+                .replace(/^https?:\/\//, '')
+                .replace(/^www\./, '')
+                .split('/')[0]
+                .replace(/[^a-z0-9._-]/g, '');
+            return /^[a-z0-9._-]{2,128}$/.test(cleaned) ? cleaned : '';
+        }
+
+        function appControlsTargetForDecision(decision) {
+            const raw = decision?.surfaceKey || decision?.matchedPattern || win.location?.hostname || '';
+            return normalizeAppControlsTarget(raw);
+        }
+
+        function startAppControlsUsageHeartbeat(target) {
+            const norm = normalizeAppControlsTarget(target);
+            if (!norm) return;
+            if (appControlsUsageTarget === norm && appControlsUsageTimer) return;
+            if (appControlsUsageTimer) {
+                clearRepeat(appControlsUsageTimer);
+                appControlsUsageTimer = null;
+            }
+            appControlsUsageTarget = norm;
+            send({ action: 'FilterTube_AskParentAppControlsRecordUsage', target: norm, opens: 1 });
+            appControlsUsageTimer = setRepeat(() => {
+                if (appControlsDecision || !visible()) return;
+                send({ action: 'FilterTube_AskParentAppControlsRecordUsage', target: appControlsUsageTarget, minutes: 1 });
+            }, APP_CONTROLS_USAGE_TICK_MS);
+        }
+
+        function stopAppControlsUsageHeartbeat() {
+            if (appControlsUsageTimer) {
+                clearRepeat(appControlsUsageTimer);
+                appControlsUsageTimer = null;
+            }
+            appControlsUsageTarget = '';
+        }
+
+        function renderAppControlsAskSection(card, target, label, askState) {
+            const existingBox = card.querySelector?.('[data-ft-ac-ask]');
+            if (existingBox) existingBox.remove();
+            if (!askState || !askState.canAsk) return;
+
+            const box = doc.createElement('div');
+            box.dataset.ftAcAsk = 'true';
+            box.style.cssText = 'margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.12);';
+
+            const renderWaiting = (request, parentName) => {
+                box.innerHTML = '';
+                const msg = doc.createElement('p');
+                msg.style.cssText = 'margin:0 0 12px;font-size:13px;color:#d6d8e0;';
+                msg.textContent = t('appControls.overlay.askedWaiting', 'Asked. Waiting for {parent}', { parent: parentName || t('appControls.overlay.parentFallback', 'parent') });
+                const cancelBtn = doc.createElement('button');
+                cancelBtn.type = 'button';
+                cancelBtn.style.cssText = 'padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:transparent;color:#f5f5f7;font-size:13px;cursor:pointer;';
+                cancelBtn.textContent = t('appControls.overlay.cancelAsk', 'Cancel');
+                cancelBtn.addEventListener('click', () => {
+                    if (appControlsAskBusy) return;
+                    appControlsAskBusy = true;
+                    cancelBtn.disabled = true;
+                    send({ action: 'FilterTube_AskParentAppControlsCancel', requestId: request.id }).then(() => {
+                        appControlsAskBusy = false;
+                        renderAppControlsAskSection(card, target, label, { ...askState, openRequest: null });
+                    });
+                });
+                box.append(msg, cancelBtn);
+            };
+
+            if (askState.openRequest) {
+                renderWaiting(askState.openRequest, askState.parentName);
+                card.appendChild(box);
+                return;
+            }
+
+            const askBtn = doc.createElement('button');
+            askBtn.type = 'button';
+            askBtn.style.cssText = 'padding:10px 18px;border-radius:999px;border:none;background:#4c8bf5;color:#fff;font-size:14px;font-weight:600;cursor:pointer;';
+            askBtn.textContent = t('appControls.overlay.askParent', 'Ask parent');
+
+            const form = doc.createElement('form');
+            form.hidden = true;
+            form.style.cssText = 'display:flex;flex-direction:column;gap:10px;text-align:left;';
+
+            const row = doc.createElement('div');
+            row.style.cssText = 'display:flex;gap:8px;align-items:center;';
+            const select = doc.createElement('select');
+            select.style.cssText = 'padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#2a2c37;color:#f5f5f7;font-size:13px;';
+            [5, 15, 30, 60].forEach(mins => {
+                const opt = doc.createElement('option');
+                opt.value = String(mins);
+                opt.textContent = t('askParent.appControlsMinutesOption', '{minutes} min', { minutes: mins });
+                if (mins === 15) opt.selected = true;
+                select.appendChild(opt);
+            });
+            const reasonInput = doc.createElement('input');
+            reasonInput.type = 'text';
+            reasonInput.maxLength = 120;
+            reasonInput.placeholder = t('appControls.overlay.reasonPlaceholder', 'Short reason (optional)');
+            reasonInput.style.cssText = 'flex:1;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:#2a2c37;color:#f5f5f7;font-size:13px;';
+            row.append(select, reasonInput);
+
+            const sendBtn = doc.createElement('button');
+            sendBtn.type = 'submit';
+            sendBtn.style.cssText = 'padding:9px 16px;border-radius:999px;border:none;background:#4c8bf5;color:#fff;font-size:13px;font-weight:600;cursor:pointer;';
+            sendBtn.textContent = t('appControls.overlay.sendAsk', 'Send request');
+
+            form.append(row, sendBtn);
+            askBtn.addEventListener('click', () => {
+                askBtn.hidden = true;
+                form.hidden = false;
+            });
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                if (appControlsAskBusy) return;
+                appControlsAskBusy = true;
+                sendBtn.disabled = true;
+                send({
+                    action: 'FilterTube_AskParentAppControlsAsk',
+                    target,
+                    targetLabel: label || target,
+                    minutes: Number(select.value) || 15,
+                    reason: reasonInput.value.trim()
+                }).then(res => {
+                    setTimeout(() => { appControlsAskBusy = false; }, 600);
+                    if (res?.ok && res.request) {
+                        renderWaiting(res.request, res.parentName || askState.parentName);
+                    } else {
+                        sendBtn.disabled = false;
+                    }
+                });
+            });
+            box.append(askBtn, form);
+            card.appendChild(box);
+        }
 
         function renderAppControlsOverlay(decision) {
             appControlsDecision = decision && decision.blocked === true ? decision : null;
             const existing = doc.getElementById?.(APP_CONTROLS_OVERLAY_ID);
             if (!appControlsDecision) {
+                appControlsLastBlockedTarget = '';
                 if (existing) existing.remove();
                 return;
+            }
+            const target = appControlsTargetForDecision(appControlsDecision);
+            const targetLabel = appControlsDecision.matchedPattern || win.location?.hostname || target;
+            if (target && appControlsLastBlockedTarget !== target) {
+                appControlsLastBlockedTarget = target;
+                send({ action: 'FilterTube_AskParentAppControlsRecordUsage', target, blocks: 1 });
             }
             try {
                 for (const video of doc.querySelectorAll?.('video') || []) {
@@ -700,13 +857,13 @@
             host.setAttribute('aria-modal', 'true');
             host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,18,22,0.94);color:#f5f5f7;font-family:system-ui,-apple-system,sans-serif;';
             const titleText = appControlsDecision.quickLockRemainingMinutes
-                ? `Quick Lock is on (${appControlsDecision.quickLockRemainingMinutes} min left)`
+                ? t('appControls.overlay.quickLockTitle', 'Quick Lock is on ({minutes} min left)', { minutes: appControlsDecision.quickLockRemainingMinutes })
                 : (appControlsDecision.scheduleName
-                    ? `Paused by schedule: ${appControlsDecision.scheduleName}`
-                    : 'This page is paused by App controls');
+                    ? t('appControls.overlay.scheduleTitle', 'Paused by schedule: {name}', { name: appControlsDecision.scheduleName })
+                    : t('appControls.overlay.pausedTitle', 'This page is paused by App controls'));
             const detailText = appControlsDecision.matchedPattern
-                ? `Rule: ${appControlsDecision.matchedPattern}`
-                : 'Change rules in FilterTube App controls.';
+                ? t('appControls.overlay.ruleDetail', 'Rule: {pattern}', { pattern: appControlsDecision.matchedPattern })
+                : t('appControls.overlay.defaultDetail', 'Change rules in FilterTube App controls.');
             host.innerHTML = '';
             const card = doc.createElement('div');
             card.style.cssText = 'max-width:420px;width:100%;padding:28px;border-radius:16px;background:#1f2028;border:1px solid rgba(255,255,255,0.12);text-align:center;box-shadow:0 16px 40px rgba(0,0,0,0.45);';
@@ -719,18 +876,34 @@
             card.append(heading, body);
             host.appendChild(card);
             if (!existing && doc.documentElement) doc.documentElement.appendChild(host);
+
+            if (target && !appControlsDecision.quickLockRemainingMinutes) {
+                send({ action: 'FilterTube_AskParentAppControlsState', target }).then(askState => {
+                    if (!appControlsDecision) return;
+                    if (askState?.activeGrant && !askState.strictModeActive && !askState.quickLockActive) {
+                        renderAppControlsOverlay(null);
+                        startAppControlsUsageHeartbeat(target);
+                        return;
+                    }
+                    renderAppControlsAskSection(card, target, targetLabel, askState);
+                });
+            }
         }
 
         function applyAppControlsOverlayFromSettings(settings) {
             try {
                 const evaluator = root.FilterTubeAppControlsWeb;
                 if (!evaluator || !settings?.appControls || !win.location?.href) {
+                    stopAppControlsUsageHeartbeat();
                     renderAppControlsOverlay(null);
                     return;
                 }
                 const context = settings.appControlsContext || evaluator.activeContextFromStudy(settings.study);
                 const decision = evaluator.evaluateWebsite(settings.appControls, win.location.href, { context, nowMs: now() });
                 renderAppControlsOverlay(decision);
+                if (!decision?.blocked) {
+                    startAppControlsUsageHeartbeat(win.location?.hostname || '');
+                }
             } catch (e) { }
         }
 
