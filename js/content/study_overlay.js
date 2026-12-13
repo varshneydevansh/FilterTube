@@ -155,7 +155,11 @@
 
         function pauseAll() {
             for (const video of videos()) {
-                try { if (!video.paused) video.pause(); } catch (e) { }
+                try {
+                    if (!video.paused) {
+                        video.pause();
+                    }
+                } catch (e) { }
             }
         }
 
@@ -207,7 +211,11 @@
                 removeElement(MINI_ID);
                 return false;
             }
-            try { if (!video.paused) video.pause(); } catch (e) { }
+            try {
+                if (!video.paused) {
+                    video.pause();
+                }
+            } catch (e) { }
             if (!doc.getElementById(MINI_ID)) {
                 const note = element('div', {
                     position: 'fixed', right: '16px', bottom: '16px', zIndex: '2147483646', padding: '12px 16px',
@@ -848,7 +856,9 @@
             }
             try {
                 for (const video of doc.querySelectorAll?.('video') || []) {
-                    if (video && !video.paused) video.pause();
+                    if (video && !video.paused) {
+                        video.pause();
+                    }
                 }
             } catch (e) { }
             const host = existing || doc.createElement('div');
@@ -858,9 +868,21 @@
             host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(18,18,22,0.94);color:#f5f5f7;font-family:system-ui,-apple-system,sans-serif;';
             const titleText = appControlsDecision.quickLockRemainingMinutes
                 ? t('appControls.overlay.quickLockTitle', 'Quick Lock is on ({minutes} min left)', { minutes: appControlsDecision.quickLockRemainingMinutes })
-                : (appControlsDecision.scheduleName
-                    ? t('appControls.overlay.scheduleTitle', 'Paused by schedule: {name}', { name: appControlsDecision.scheduleName })
-                    : t('appControls.overlay.pausedTitle', 'This page is paused by App controls'));
+                : (appControlsDecision.reason === 'daily_cap' && Number.isFinite(appControlsDecision.dailyReelCap)
+                    ? t('appControls.overlay.dailyLimitReached', 'Daily limit reached ({used}/{cap})', {
+                        used: appControlsDecision.todayScrollCount ?? appControlsDecision.dailyReelCap,
+                        cap: appControlsDecision.dailyReelCap
+                    })
+                    : (appControlsDecision.reason === 'app_group' && appControlsDecision.groupMode === 'dailyMinutes' && Number.isFinite(appControlsDecision.dailyLimitMinutes)
+                        ? t('appControls.overlay.groupLimitReached', 'Daily limit reached ({used}/{limit} min)', {
+                            used: appControlsDecision.usedMinutesToday ?? appControlsDecision.dailyLimitMinutes,
+                            limit: appControlsDecision.dailyLimitMinutes
+                        })
+                        : (appControlsDecision.scheduleName
+                            ? t('appControls.overlay.scheduleTitle', 'Paused by schedule: {name}', { name: appControlsDecision.scheduleName })
+                            : (appControlsDecision.reason === 'app_group' && appControlsDecision.groupName
+                                ? t('appControls.overlay.groupPausedTitle', 'Paused by group: {name}', { name: appControlsDecision.groupName })
+                                : t('appControls.overlay.pausedTitle', 'This page is paused by App controls')))));
             const detailText = appControlsDecision.matchedPattern
                 ? t('appControls.overlay.ruleDetail', 'Rule: {pattern}', { pattern: appControlsDecision.matchedPattern })
                 : t('appControls.overlay.defaultDetail', 'Change rules in FilterTube App controls.');
@@ -874,6 +896,59 @@
             body.style.cssText = 'margin:0;font-size:14px;line-height:1.5;color:#c7c9d3;';
             body.textContent = detailText;
             card.append(heading, body);
+
+            // "Why are you opening this?" on-device intention prompt (Android FocusOpenReasonStore).
+            // Kept strictly on-device in ftFocusOpenReasonsV1; never synced or written into backups.
+            if (!appControlsDecision.quickLockRemainingMinutes) {
+                const reasonBox = doc.createElement('div');
+                reasonBox.style.cssText = 'margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1);text-align:left;';
+                const promptLabel = doc.createElement('div');
+                promptLabel.style.cssText = 'font-size:13px;font-weight:600;margin-bottom:8px;color:#e5e7ef;text-align:center;';
+                promptLabel.textContent = t('appControls.openReason.prompt', 'Why are you opening this?');
+                const chipRow = doc.createElement('div');
+                chipRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;';
+                const statusNote = doc.createElement('div');
+                statusNote.style.cssText = 'margin-top:8px;font-size:12px;color:#9fd3c7;text-align:center;min-height:16px;';
+                const recordOpenReason = (rawReason) => {
+                    const cleaned = String(rawReason || '').replace(/\s+/g, ' ').trim().slice(0, 48).toLowerCase();
+                    if (!cleaned) return;
+                    const keyHost = String(target || win.location?.hostname || 'site').trim().toLowerCase().slice(0, 160);
+                    try {
+                        const storageLocal = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local;
+                        if (storageLocal?.get && storageLocal?.set) {
+                            Promise.resolve(storageLocal.get(['ftFocusOpenReasonsV1'])).then(res => {
+                                const all = (res && typeof res.ftFocusOpenReasonsV1 === 'object' && res.ftFocusOpenReasonsV1) ? { ...res.ftFocusOpenReasonsV1 } : {};
+                                const map = (all[keyHost] && typeof all[keyHost] === 'object') ? { ...all[keyHost] } : {};
+                                map[cleaned] = (Number(map[cleaned]) || 0) + 1;
+                                all[keyHost] = map;
+                                return storageLocal.set({ ftFocusOpenReasonsV1: all });
+                            }).catch(() => {});
+                        }
+                    } catch (e) { }
+                    statusNote.textContent = t('appControls.openReason.recorded', 'Noted — take a breath before continuing.');
+                };
+                const presets = [
+                    ['bored', t('appControls.openReason.bored', 'Just bored')],
+                    ['message', t('appControls.openReason.message', 'Checking a message')],
+                    ['work', t('appControls.openReason.work', 'For work or study')],
+                    ['break', t('appControls.openReason.break', 'Taking a short break')]
+                ];
+                for (const [code, label] of presets) {
+                    const btn = doc.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = label;
+                    btn.style.cssText = 'padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#f5f5f7;font-size:12px;cursor:pointer;';
+                    btn.addEventListener('click', () => {
+                        recordOpenReason(code);
+                        btn.style.borderColor = '#4db6ac';
+                        btn.style.background = 'rgba(77,182,172,0.22)';
+                    });
+                    chipRow.appendChild(btn);
+                }
+                reasonBox.append(promptLabel, chipRow, statusNote);
+                card.appendChild(reasonBox);
+            }
+
             host.appendChild(card);
             if (!existing && doc.documentElement) doc.documentElement.appendChild(host);
 

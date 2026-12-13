@@ -237,9 +237,78 @@
             });
         }
 
+        function buildAppGroupSummariesForChild(profiles, childId, usageDays, at) {
+            const profile = object(object(profiles).profiles?.[childId]);
+            const appControls = object(object(profile.study).appControls);
+            const focus = object(appControls.focusShield);
+            const rawGroups = array(focus.appGroups);
+            if (!rawGroups.length) return { summaries: [], usedById: {} };
+            const today = localDayKey(at);
+            const todayEntry = array(usageDays).find(d => d && d.date === today);
+            const todayPlatforms = object(todayEntry?.platforms);
+            const dt = new Date(at);
+            const minuteOfDay = dt.getHours() * 60 + dt.getMinutes();
+            const todayIso = dt.getDay() === 0 ? 7 : dt.getDay();
+            const yesterdayIso = todayIso === 1 ? 7 : todayIso - 1;
+            const summaries = [];
+            const usedById = {};
+            for (const raw of rawGroups.slice(0, 24)) {
+                if (!raw || typeof raw !== 'object' || raw.enabled === false) continue;
+                const id = text(raw.id).slice(0, 64);
+                const packages = Array.from(new Set(array(raw.packages).slice(0, 64).map(p => text(p).toLowerCase()).filter(Boolean)));
+                if (!id || !packages.length) continue;
+                const mode = text(raw.mode) || 'block';
+                const modeLower = mode.toLowerCase();
+                let used = 0;
+                for (const [targetKey, stat] of Object.entries(todayPlatforms)) {
+                    const normKey = text(targetKey).toLowerCase();
+                    if (packages.some(pkg => normKey === pkg || normKey.endsWith(`.${pkg}`) || normKey.startsWith(`${pkg}/`))) {
+                        used += Math.max(0, Math.trunc(Number(object(stat).minutes) || 0));
+                    }
+                }
+                usedById[id] = used;
+                let blocked = modeLower === 'block';
+                const limit = Number.isFinite(Number(raw.dailyLimitMinutes)) && Number(raw.dailyLimitMinutes) > 0
+                    ? Math.trunc(Number(raw.dailyLimitMinutes)) : null;
+                const startMin = Number.isFinite(Number(raw.scheduleStartMinute)) ? Math.trunc(Number(raw.scheduleStartMinute)) : null;
+                const endMin = Number.isFinite(Number(raw.scheduleEndMinute)) ? Math.trunc(Number(raw.scheduleEndMinute)) : null;
+                const days = array(raw.scheduleDaysOfWeek).map(Number).filter(d => Number.isInteger(d) && d >= 1 && d <= 7);
+                const daySet = new Set(days.length ? days : [1, 2, 3, 4, 5, 6, 7]);
+                if (modeLower === 'dailyminutes' || modeLower === 'daily_minutes') {
+                    blocked = limit !== null && used >= limit;
+                } else if (modeLower === 'schedule' && startMin !== null && endMin !== null) {
+                    blocked = startMin < endMin
+                        ? (daySet.has(todayIso) && minuteOfDay >= startMin && minuteOfDay < endMin)
+                        : ((daySet.has(todayIso) && minuteOfDay >= startMin) || (daySet.has(yesterdayIso) && minuteOfDay < endMin));
+                }
+                summaries.push({
+                    ...raw,
+                    id,
+                    name: text(raw.name) || id,
+                    packages,
+                    mode,
+                    dailyLimitMinutes: limit,
+                    scheduleStartMinute: startMin,
+                    scheduleEndMinute: endMin,
+                    scheduleDaysOfWeek: days,
+                    usedMinutesToday: used,
+                    blocked
+                });
+            }
+            return { summaries, usedById };
+        }
+
+        function computeChildStreak(profiles, childId, usageDays, at) {
+            const webApi = root.FilterTubeAppControlsWeb;
+            if (!webApi || typeof webApi.computeStreakSummary !== 'function') return { currentDays: 0, paused: false };
+            const profile = object(object(profiles).profiles?.[childId]);
+            const appControls = object(object(profile.study).appControls);
+            return webApi.computeStreakSummary(usageDays, appControls, localDayKey(at));
+        }
+
         /** Child device: one report per child the parent on [remoteDeviceId] manages here (StudyFamilyService.reportsFor). */
         async function reportsFor(remoteDeviceId) {
-            const { store, links } = await read();
+            const { store, links, profiles } = await read();
             const at = now();
             const children = [...new Set(links.filter(link => usable(link) && link.localRole === 'replica' && link.remoteDeviceId === remoteDeviceId)
                 .map(link => text(object(link.policy).targetProfileId)).filter(Boolean))];
@@ -247,6 +316,11 @@
             for (const childId of children) {
                 const study = object(await Promise.resolve(deps.studyReport?.(childId)).catch(() => null));
                 const usageDays = Ask.normalizeAppControlsUsageDays(array(store.appControlsUsage[childId]));
+                const { summaries: appGroups } = buildAppGroupSummariesForChild(profiles, childId, usageDays, at);
+                const streak = computeChildStreak(profiles, childId, usageDays, at);
+                const streaks = streak.currentDays > 0
+                    ? [{ id: 'daily_limits', currentDays: streak.currentDays, paused: streak.paused }]
+                    : [];
                 reports.push(Ask.reportJson({
                     childProfileId: childId,
                     generatedAt: at,
@@ -254,6 +328,8 @@
                     requests: store.timeRequests,
                     appControlsRequests: store.appControlsRequests,
                     appControlsUsage: usageDays,
+                    appGroups,
+                    streaks,
                     lockEndsAt: Number.isFinite(study.lockEndsAt) ? study.lockEndsAt : null
                 }));
             }
@@ -287,7 +363,7 @@
             const active = activeOf(profiles);
             const normTarget = Ask.normalizeAppControlsTarget(target);
             if (!active || !normTarget) {
-                return { ok: true, target: normTarget, canAsk: false, parentName: '', openRequest: null, activeGrant: null };
+                return { ok: true, target: normTarget, canAsk: false, parentName: '', openRequest: null, activeGrant: null, groupUsedMinutesById: {}, streak: { currentDays: 0, paused: false } };
             }
             const linkedParent = links.find(link => usable(link) && link.localRole === 'replica'
                 && text(object(link.policy).targetProfileId) === active.id);
@@ -298,6 +374,9 @@
             const grant = (!strictModeActive && !quickLockActive)
                 ? activeAppControlsGrantFor(store, active.id, normTarget, at)
                 : null;
+            const usageDays = Ask.normalizeAppControlsUsageDays(array(store.appControlsUsage[active.id]));
+            const { usedById: groupUsedMinutesById } = buildAppGroupSummariesForChild(profiles, active.id, usageDays, at);
+            const streak = computeChildStreak(profiles, active.id, usageDays, at);
             return {
                 ok: true,
                 target: normTarget,
@@ -306,7 +385,9 @@
                 openRequest: openRequest ? Ask.appControlsRequestToJson(openRequest) : null,
                 activeGrant: grant,
                 strictModeActive,
-                quickLockActive
+                quickLockActive,
+                groupUsedMinutesById,
+                streak
             };
         }
 

@@ -2498,6 +2498,71 @@
             }
         }
 
+        // Site/App groups (focusShield.appGroups: Block, Schedule, or shared Daily minutes).
+        const rawGroups = [
+            ...(focusOn && Array.isArray(focus.appGroups) ? focus.appGroups : []),
+            ...(Array.isArray(ac.appGroups) ? ac.appGroups : [])
+        ];
+        const groupUsageMap = settings?.appControlsGroupUsageToday && typeof settings.appControlsGroupUsageToday === 'object'
+            ? settings.appControlsGroupUsageToday : {};
+        for (const group of rawGroups) {
+            if (!group || typeof group !== 'object' || group.enabled === false) continue;
+            const pkgs = Array.isArray(group.packages) ? group.packages.map(p => String(p || '').trim().toLowerCase()).filter(Boolean) : [];
+            if (!pkgs.length || !appControlsScopeMatches(group.appliesIn, context)) continue;
+            if (!pkgs.some(pat => appControlsMatchesPattern(rawUrl, pat))) continue;
+            const mode = String(group.mode || 'block').trim().toLowerCase();
+            const groupName = String(group.name || group.id || '').trim() || pkgs[0];
+            if (mode === 'block') {
+                return {
+                    blocked: true,
+                    reason: 'app_group',
+                    url: rawUrl,
+                    matchedPattern: groupName,
+                    groupId: String(group.id || ''),
+                    groupName,
+                    groupMode: 'block',
+                    scheduleName: null,
+                    quickLockRemainingMinutes: null
+                };
+            }
+            if (mode === 'schedule' && appControlsScheduleActive({
+                enabled: true,
+                startMinute: group.scheduleStartMinute,
+                endMinute: group.scheduleEndMinute,
+                daysOfWeek: group.scheduleDaysOfWeek
+            }, nowMs)) {
+                return {
+                    blocked: true,
+                    reason: 'app_group',
+                    url: rawUrl,
+                    matchedPattern: groupName,
+                    groupId: String(group.id || ''),
+                    groupName,
+                    groupMode: 'schedule',
+                    scheduleName: groupName,
+                    quickLockRemainingMinutes: null
+                };
+            }
+            if ((mode === 'dailyminutes' || mode === 'daily_minutes') && Number.isFinite(Number(group.dailyLimitMinutes)) && Number(group.dailyLimitMinutes) > 0) {
+                const used = Math.max(0, Math.trunc(Number(groupUsageMap[group.id]) || 0));
+                if (used >= Number(group.dailyLimitMinutes)) {
+                    return {
+                        blocked: true,
+                        reason: 'app_group',
+                        url: rawUrl,
+                        matchedPattern: groupName,
+                        groupId: String(group.id || ''),
+                        groupName,
+                        groupMode: 'dailyMinutes',
+                        dailyLimitMinutes: Math.trunc(Number(group.dailyLimitMinutes)),
+                        usedMinutesToday: used,
+                        scheduleName: null,
+                        quickLockRemainingMinutes: null
+                    };
+                }
+            }
+        }
+
         const inferred = appControlsInferShortSurface(rawUrl);
         if (inferred) {
             const dayKey = new Date(nowMs).toISOString().slice(0, 10);
@@ -2505,12 +2570,18 @@
                 appControlsSessionUsage.day = dayKey;
                 appControlsSessionUsage.counts = {};
                 appControlsSessionUsage.seconds = {};
+                appControlsSessionUsage.seenIds = {};
                 appControlsSessionUsage.lastTickMs = nowMs;
             }
+            if (!appControlsSessionUsage.seenIds) appControlsSessionUsage.seenIds = {};
             const surfKey = `${inferred.platform}.${inferred.surface}`;
-            if (rawUrl !== lastAppControlsShortUrl) {
+            if (!appControlsSessionUsage.seenIds[surfKey]) appControlsSessionUsage.seenIds[surfKey] = new Set();
+            const parsedUrl = appControlsParseUrl(rawUrl);
+            const shortItemKey = parsedUrl ? `${parsedUrl.host}${parsedUrl.path}` : rawUrl;
+            if (!appControlsSessionUsage.seenIds[surfKey].has(shortItemKey)) {
+                appControlsSessionUsage.seenIds[surfKey].add(shortItemKey);
                 lastAppControlsShortUrl = rawUrl;
-                appControlsSessionUsage.counts[surfKey] = (appControlsSessionUsage.counts[surfKey] || 0) + 1;
+                appControlsSessionUsage.counts[surfKey] = appControlsSessionUsage.seenIds[surfKey].size;
             }
             const todayScrollCount = appControlsSessionUsage.counts[surfKey] || 0;
             const todayActiveSeconds = appControlsSessionUsage.seconds[surfKey] || 0;
@@ -2531,6 +2602,8 @@
                 if (!appControlsScopeMatches(rule.appliesIn, context)) continue;
                 bump(rule.action || 'HIDE');
             }
+            let matchedReelCap = null;
+            let reelCapReached = false;
             if (focusOn && Array.isArray(focus.surfaceRules)) {
                 for (const rule of focus.surfaceRules) {
                     if (!rule || typeof rule !== 'object') continue;
@@ -2539,8 +2612,12 @@
                     const reelCap = Number.isFinite(rule.dailyReelCap) ? rule.dailyReelCap : null;
                     const minCap = Number.isFinite(rule.dailyMinuteCap) ? rule.dailyMinuteCap : null;
                     // Limit of N allows N videos (todayScrollCount 1..N) and blocks video N+1 (and cap 0 blocks video 1).
-                    const exceeded = (reelCap !== null && (reelCap <= 0 || todayScrollCount > reelCap))
-                        || (minCap !== null && todayActiveSeconds >= minCap * 60);
+                    const countHit = reelCap !== null && (reelCap <= 0 || todayScrollCount > reelCap);
+                    const exceeded = countHit || (minCap !== null && todayActiveSeconds >= minCap * 60);
+                    if (countHit && (matchedReelCap === null || reelCap < matchedReelCap)) {
+                        matchedReelCap = reelCap;
+                        reelCapReached = true;
+                    }
                     const act = String(rule.action || 'BLOCK_OPEN').toUpperCase();
                     bump(exceeded ? (act === 'HIDE' ? 'HIDE' : 'BLOCK_OPEN') : act);
                 }
@@ -2548,12 +2625,15 @@
             if (strictest === 'BLOCK_OPEN' || strictest === 'HIDE') {
                 return {
                     blocked: true,
-                    reason: 'surface_rule',
+                    reason: reelCapReached ? 'daily_cap' : 'surface_rule',
                     url: rawUrl,
                     matchedPattern: surfKey.toLowerCase(),
                     platform: inferred.platform,
                     surface: inferred.surface,
                     surfaceAction: strictest,
+                    dailyReelCap: matchedReelCap,
+                    todayScrollCount: reelCapReached && matchedReelCap !== null ? Math.min(todayScrollCount, matchedReelCap) : todayScrollCount,
+                    limitReached: reelCapReached,
                     scheduleName: null,
                     quickLockRemainingMinutes: null
                 };
@@ -2569,7 +2649,11 @@
             const blocked = !!(decision && decision.blocked === true);
             if (blocked) {
                 try {
-                    document.querySelectorAll('video').forEach(v => { if (v && !v.paused) v.pause(); });
+                    document.querySelectorAll('video').forEach(v => {
+                        if (v && !v.paused) {
+                            v.pause();
+                        }
+                    });
                 } catch (e) { }
             }
             if (blocked || lastAppControlsBlocked) {

@@ -265,14 +265,237 @@
         return strictest;
     }
 
+    const PACKAGE_TO_WEB_PATTERNS = Object.freeze({
+        'com.google.android.youtube': ['youtube.com', 'youtu.be'],
+        'com.instagram.android': ['instagram.com'],
+        'com.zhiliaoapp.musically': ['tiktok.com'],
+        'com.ss.android.ugc.trill': ['tiktok.com'],
+        'com.facebook.katana': ['facebook.com', 'fb.watch'],
+        'com.snapchat.android': ['snapchat.com'],
+        'com.reddit.frontpage': ['reddit.com'],
+        'com.twitter.android': ['x.com', 'twitter.com']
+    });
+
+    const APP_GROUP_KNOWN_KEYS = new Set([
+        'id', 'name', 'packages', 'mode', 'dailyLimitMinutes',
+        'scheduleStartMinute', 'scheduleEndMinute', 'scheduleDaysOfWeek',
+        'appliesIn', 'enabled'
+    ]);
+
+    function normalizeAppGroupMode(raw) {
+        const s = text(raw).toLowerCase();
+        if (s === 'dailyminutes' || s === 'daily_minutes') return 'dailyMinutes';
+        if (s === 'schedule') return 'schedule';
+        return 'block';
+    }
+
+    /** Normalizes a FocusAppGroup object while preserving unknown keys for cross-device round-tripping. */
+    function normalizeAppGroup(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        const id = text(raw.id).slice(0, 64);
+        if (!id) return null;
+        const name = text(raw.name).replace(/\s+/g, ' ').slice(0, 60) || id;
+        const packages = Array.from(new Set(
+            array(raw.packages).slice(0, 64).map(p => text(p).toLowerCase()).filter(Boolean)
+        ));
+        const rawMode = normalizeAppGroupMode(raw.mode);
+        const limit = Number.isFinite(Number(raw.dailyLimitMinutes)) && Number(raw.dailyLimitMinutes) > 0
+            ? Math.trunc(Number(raw.dailyLimitMinutes)) : null;
+        const startMin = Number.isFinite(Number(raw.scheduleStartMinute)) && Number(raw.scheduleStartMinute) >= 0 && Number(raw.scheduleStartMinute) <= 1439
+            ? Math.trunc(Number(raw.scheduleStartMinute)) : null;
+        const endMin = Number.isFinite(Number(raw.scheduleEndMinute)) && Number(raw.scheduleEndMinute) >= 0 && Number(raw.scheduleEndMinute) <= 1439
+            ? Math.trunc(Number(raw.scheduleEndMinute)) : null;
+        const rawDays = array(raw.scheduleDaysOfWeek).map(Number).filter(d => Number.isInteger(d) && d >= 1 && d <= 7);
+        const scheduleDaysOfWeek = rawDays.length ? Array.from(new Set(rawDays)).sort((a, b) => a - b) : [1, 2, 3, 4, 5, 6, 7];
+        const rawScopes = array(raw.appliesIn).map(s => text(s).toUpperCase()).filter(Boolean);
+        const appliesIn = rawScopes.length ? Array.from(new Set(rawScopes)) : ['ALWAYS'];
+        const mode = (rawMode === 'dailyMinutes' && limit === null) || (rawMode === 'schedule' && (startMin === null || endMin === null))
+            ? 'block' : rawMode;
+        const out = {};
+        for (const [k, v] of Object.entries(raw)) {
+            if (!APP_GROUP_KNOWN_KEYS.has(k)) out[k] = v;
+        }
+        out.id = id;
+        out.name = name;
+        out.packages = packages;
+        out.mode = mode;
+        if (limit !== null) out.dailyLimitMinutes = limit;
+        if (startMin !== null) out.scheduleStartMinute = startMin;
+        if (endMin !== null) out.scheduleEndMinute = endMin;
+        if (mode === 'schedule' || scheduleDaysOfWeek.length < 7) out.scheduleDaysOfWeek = scheduleDaysOfWeek;
+        out.appliesIn = appliesIn;
+        out.enabled = raw.enabled !== false;
+        return out;
+    }
+
+    function matchesGroupMember(rawUrl, member) {
+        const m = text(member).toLowerCase();
+        if (!m) return false;
+        const mapped = PACKAGE_TO_WEB_PATTERNS[m];
+        if (mapped) return mapped.some(pat => matchesPattern(rawUrl, pat));
+        return matchesPattern(rawUrl, m);
+    }
+
+    function isAppGroupScheduleActiveAt(group, nowMs = Date.now()) {
+        const g = normalizeAppGroup(group);
+        if (!g || !g.enabled || g.mode !== 'schedule') return false;
+        return isScheduleActiveAt({
+            enabled: true,
+            startMinute: g.scheduleStartMinute,
+            endMinute: g.scheduleEndMinute,
+            daysOfWeek: g.scheduleDaysOfWeek || [1, 2, 3, 4, 5, 6, 7]
+        }, nowMs);
+    }
+
+    /** Evaluates focusShield.appGroups (Block, Schedule, or shared Daily minutes) against rawUrl. */
+    function evaluateAppGroups(appControls, rawUrl, {
+        context = 'FREE',
+        groupUsedMinutesById = null,
+        nowMs = Date.now()
+    } = {}) {
+        if (!isEnabled(appControls) || !parseHostAndPath(rawUrl)) return null;
+        const ac = object(appControls);
+        const focus = object(ac.focusShield);
+        const focusOn = focus.enabled !== false && Object.keys(focus).length > 0;
+        const rawGroups = [
+            ...(focusOn ? array(focus.appGroups) : []),
+            ...array(ac.appGroups)
+        ];
+        const matching = [];
+        for (const raw of rawGroups) {
+            const group = normalizeAppGroup(raw);
+            if (!group || !group.enabled || !group.packages.length) continue;
+            if (!scopeMatches(group.appliesIn, context)) continue;
+            if (group.packages.some(member => matchesGroupMember(rawUrl, member))) {
+                matching.push(group);
+            }
+        }
+        if (!matching.length) return null;
+
+        const blockGroup = matching.find(g => g.mode === 'block');
+        if (blockGroup) {
+            return {
+                blocked: true,
+                reason: 'app_group',
+                url: rawUrl,
+                matchedPattern: blockGroup.name,
+                groupId: blockGroup.id,
+                groupName: blockGroup.name,
+                groupMode: 'block',
+                scheduleName: null,
+                quickLockRemainingMinutes: null
+            };
+        }
+
+        const schedGroup = matching.find(g => g.mode === 'schedule' && isAppGroupScheduleActiveAt(g, nowMs));
+        if (schedGroup) {
+            return {
+                blocked: true,
+                reason: 'app_group',
+                url: rawUrl,
+                matchedPattern: schedGroup.name,
+                groupId: schedGroup.id,
+                groupName: schedGroup.name,
+                groupMode: 'schedule',
+                scheduleName: schedGroup.name,
+                quickLockRemainingMinutes: null
+            };
+        }
+
+        const usageMap = object(groupUsedMinutesById);
+        for (const group of matching) {
+            if (group.mode !== 'dailyMinutes' || !group.dailyLimitMinutes) continue;
+            const used = Math.max(0, Math.trunc(Number(usageMap[group.id]) || 0));
+            if (used >= group.dailyLimitMinutes) {
+                return {
+                    blocked: true,
+                    reason: 'app_group',
+                    url: rawUrl,
+                    matchedPattern: group.name,
+                    groupId: group.id,
+                    groupName: group.name,
+                    groupMode: 'dailyMinutes',
+                    dailyLimitMinutes: group.dailyLimitMinutes,
+                    usedMinutesToday: used,
+                    scheduleName: null,
+                    quickLockRemainingMinutes: null
+                };
+            }
+        }
+        return null;
+    }
+
     /**
-     * Evaluates a browser URL against websiteRules, Quick Lock, active short-form schedules, and
+     * Counts consecutive days kept under every active daily limit (Android FocusDailyHistoryStore.streakSummary).
+     * A missed (unrecorded) day pauses the streak without resetting it; exceeding a limit breaks the streak.
+     */
+    function computeStreakSummary(usageDays, appControls, todayKey = null) {
+        const list = array(usageDays).filter(d => d && typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date));
+        if (!list.length) return { currentDays: 0, paused: false };
+        const ac = object(appControls);
+        const focus = object(ac.focusShield);
+        const surfaceCaps = array(focus.surfaceRules).filter(r => r && (Number.isFinite(r.dailyReelCap) || Number.isFinite(r.dailyMinuteCap)));
+        const groupCaps = array(focus.appGroups).map(normalizeAppGroup).filter(g => g && g.enabled && g.mode === 'dailyMinutes' && g.dailyLimitMinutes > 0);
+        const hasActiveDailyLimit = surfaceCaps.length > 0 || groupCaps.length > 0;
+        const byDate = new Map(list.map(d => [d.date, d]));
+        const sortedDates = Array.from(byDate.keys()).sort();
+        const earliest = sortedDates[0];
+        const today = todayKey || new Date().toISOString().slice(0, 10);
+        const parseDate = s => {
+            const [y, m, d] = s.split('-').map(Number);
+            return new Date(Date.UTC(y, m - 1, d));
+        };
+        const fmtDate = dt => dt.toISOString().slice(0, 10);
+        let cursor = parseDate(today);
+        const earliestDt = parseDate(earliest);
+        let streak = 0;
+        let paused = false;
+        let sawMissedBeforeToday = false;
+        for (let guard = 0; guard < 365 && cursor >= earliestDt; guard++) {
+            const key = fmtDate(cursor);
+            const entry = byDate.get(key);
+            if (!entry) {
+                if (key < today) sawMissedBeforeToday = true;
+                cursor.setUTCDate(cursor.getUTCDate() - 1);
+                continue;
+            }
+            const hadLimit = entry.hadDailyLimit === true || hasActiveDailyLimit;
+            if (hadLimit) {
+                let kept = entry.keptUnderAllLimits !== false;
+                if (kept && hasActiveDailyLimit) {
+                    const plats = object(entry.platforms);
+                    for (const rule of surfaceCaps) {
+                        const surfKey = `${text(rule.platform).toLowerCase()}.${text(rule.surface).toLowerCase()}`;
+                        const stat = object(plats[surfKey]);
+                        if (Number.isFinite(rule.dailyReelCap) && Number(stat.videos || 0) > rule.dailyReelCap) kept = false;
+                        if (Number.isFinite(rule.dailyMinuteCap) && Number(stat.minutes || 0) > rule.dailyMinuteCap) kept = false;
+                    }
+                    for (const group of groupCaps) {
+                        const used = group.packages.reduce((sum, pkg) => sum + (Number(object(plats[pkg]).minutes) || 0), 0);
+                        if (used > group.dailyLimitMinutes) kept = false;
+                    }
+                }
+                if (kept) {
+                    streak++;
+                    if (sawMissedBeforeToday) paused = true;
+                } else {
+                    break;
+                }
+            }
+            cursor.setUTCDate(cursor.getUTCDate() - 1);
+        }
+        return { currentDays: streak, paused };
+    }
+
+    /**
+     * Evaluates a browser URL against websiteRules, appGroups, Quick Lock, active short-form schedules, and
      * short-video surface rules. Returns null when allowed, or a decision object when blocked.
      */
     function evaluateWebsite(appControls, rawUrl, {
         context = 'FREE',
         todayScrollCount = 0,
         todayActiveSeconds = 0,
+        groupUsedMinutesById = null,
         nowMs = Date.now(),
         extraLimitMinutes = 0
     } = {}) {
@@ -322,7 +545,11 @@
             }
         }
 
-        // 3. Short-form surface rules (block/hide or exceeded daily reel/minute cap).
+        // 3. Site/App groups (focusShield.appGroups: Block, Schedule, or shared Daily minutes).
+        const groupDecision = evaluateAppGroups(appControls, rawUrl, { context, groupUsedMinutesById, nowMs });
+        if (groupDecision) return groupDecision;
+
+        // 4. Short-form surface rules (block/hide or exceeded daily reel/minute cap).
         const inferred = inferShortFormSurface(rawUrl);
         if (inferred) {
             const action = evaluateSurface(appControls, {
@@ -335,14 +562,27 @@
                 extraLimitMinutes
             });
             if (action === 'BLOCK_OPEN' || action === 'HIDE') {
+                const matchingCapRule = focusOn
+                    ? array(focus.surfaceRules).find(r => r && text(r.platform).toUpperCase() === inferred.platform
+                        && text(r.surface).toUpperCase() === inferred.surface && scopeMatches(r.appliesIn, context)
+                        && (Number.isFinite(r.dailyReelCap) || Number.isFinite(r.dailyMinuteCap)))
+                    : null;
+                const dailyReelCap = Number.isFinite(matchingCapRule?.dailyReelCap) ? matchingCapRule.dailyReelCap : null;
+                const dailyMinuteCap = Number.isFinite(matchingCapRule?.dailyMinuteCap) ? matchingCapRule.dailyMinuteCap : null;
+                const reelCapReached = dailyReelCap !== null && (dailyReelCap <= 0 || todayScrollCount > dailyReelCap);
                 return {
                     blocked: true,
-                    reason: 'surface_rule',
+                    reason: reelCapReached ? 'daily_cap' : 'surface_rule',
                     url: rawUrl,
                     matchedPattern: `${inferred.platform.toLowerCase()}.${inferred.surface.toLowerCase()}`,
                     platform: inferred.platform,
                     surface: inferred.surface,
                     surfaceAction: action,
+                    dailyReelCap,
+                    todayScrollCount: reelCapReached ? Math.min(todayScrollCount, dailyReelCap) : todayScrollCount,
+                    dailyMinuteCap,
+                    todayActiveSeconds,
+                    limitReached: reelCapReached,
                     scheduleName: null,
                     quickLockRemainingMinutes: null
                 };
@@ -366,6 +606,7 @@
         SHORT_FORM_WEB_PATTERNS,
         ACTION_RANK,
         WIRE_SURFACE_MAP,
+        PACKAGE_TO_WEB_PATTERNS,
         normalizePattern,
         parseHostAndPath,
         matchesPattern,
@@ -376,6 +617,11 @@
         isScheduleActiveAt,
         isQuickLockActive,
         quickLockRemainingMinutes,
+        normalizeAppGroup,
+        matchesGroupMember,
+        isAppGroupScheduleActiveAt,
+        evaluateAppGroups,
+        computeStreakSummary,
         evaluateSurface,
         evaluateWebsite,
         shouldHideVideoShorts

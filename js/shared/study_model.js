@@ -720,6 +720,51 @@
                 if (!nextSite) return false;
                 if (hasAlwaysScope(site.appliesIn) && !hasAlwaysScope(nextSite.appliesIn)) return false;
             }
+            // App/Site groups: enabled groups cannot be removed, disabled, narrowed, or loosened (Android StudyFamily.kt:1070-1110).
+            const afterGroups = array(afterFocus.appGroups).filter(g => g && typeof g === 'object');
+            for (const group of array(beforeFocus.appGroups)) {
+                if (!group || typeof group !== 'object' || group.enabled === false) continue;
+                const beforePkgs = array(group.packages).map(p => text(p).toLowerCase()).filter(Boolean);
+                if (!beforePkgs.length) continue;
+                const nextGroup = afterGroups.find(g => text(g.id) === text(group.id));
+                if (!nextGroup || nextGroup.enabled === false) return false;
+                const nextPkgs = new Set(array(nextGroup.packages).map(p => text(p).toLowerCase()).filter(Boolean));
+                if (!beforePkgs.every(p => nextPkgs.has(p))) return false;
+                if (hasAlwaysScope(group.appliesIn) && !hasAlwaysScope(nextGroup.appliesIn)) return false;
+                const beforeMode = text(group.mode).toLowerCase() || 'block';
+                const nextMode = text(nextGroup.mode).toLowerCase() || 'block';
+                if (beforeMode === 'block') {
+                    if (nextMode !== 'block') return false;
+                } else if (beforeMode === 'dailyminutes' || beforeMode === 'daily_minutes') {
+                    const limit = Number(group.dailyLimitMinutes);
+                    if (!Number.isFinite(limit) || limit <= 0) continue;
+                    if (nextMode !== 'block') {
+                        if (nextMode !== 'dailyminutes' && nextMode !== 'daily_minutes') return false;
+                        const nextLimit = Number(nextGroup.dailyLimitMinutes);
+                        if (!Number.isFinite(nextLimit) || nextLimit <= 0 || nextLimit > limit) return false;
+                    }
+                } else if (beforeMode === 'schedule') {
+                    const bs = Number(group.scheduleStartMinute);
+                    const be = Number(group.scheduleEndMinute);
+                    if (!Number.isFinite(bs) || !Number.isFinite(be)) continue;
+                    if (nextMode !== 'block') {
+                        if (nextMode !== 'schedule') return false;
+                        const ns = Number(nextGroup.scheduleStartMinute);
+                        const ne = Number(nextGroup.scheduleEndMinute);
+                        if (!Number.isFinite(ns) || !Number.isFinite(ne)) return false;
+                        const beforeDays = array(group.scheduleDaysOfWeek).length ? array(group.scheduleDaysOfWeek) : [1, 2, 3, 4, 5, 6, 7];
+                        const nextDays = new Set(array(nextGroup.scheduleDaysOfWeek).length ? array(nextGroup.scheduleDaysOfWeek) : [1, 2, 3, 4, 5, 6, 7]);
+                        if (!beforeDays.every(d => nextDays.has(d))) return false;
+                        const beforeOvernight = be <= bs;
+                        const afterOvernight = ne <= ns;
+                        if (beforeOvernight !== afterOvernight) {
+                            if (!(ns === bs && ne === be)) return false;
+                        } else if (ns > bs || ne < be) {
+                            return false;
+                        }
+                    }
+                }
+            }
             // Quick Lock: an active Quick Lock cannot be shortened or cleared.
             const beforeQuick = Number(beforeFocus.quickLockUntilMs) || 0;
             const afterQuick = Number(afterFocus.quickLockUntilMs) || 0;

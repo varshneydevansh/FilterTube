@@ -21830,10 +21830,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const permissions = getBrowserPermissionsApi();
         if (!permissions || typeof permissions.request !== 'function') return true;
         try {
-            if (typeof permissions.contains === 'function') {
-                const alreadyGranted = await callBrowserPermissionMethod(permissions.contains.bind(permissions), { origins: [pattern] });
-                if (alreadyGranted) return true;
-            }
+            // Firefox requires permissions.request() directly in the click handler with no preceding await;
+            // if already granted, both Chrome and Firefox resolve true immediately without prompting.
             const granted = await callBrowserPermissionMethod(permissions.request.bind(permissions), { origins: [pattern] });
             if (!granted) {
                 UIComponents.showToast(tabViewUiText('dashboard.sync.toast.pickupEndpointPermissionDenied', '{label} was not enabled because endpoint permission was not granted', { label }), 'warning');

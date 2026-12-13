@@ -847,11 +847,54 @@
         return { ok: true, body };
     }
 
+    const APP_GROUP_SUMMARY_KNOWN = new Set([
+        'id', 'name', 'packages', 'mode', 'dailyLimitMinutes',
+        'scheduleStartMinute', 'scheduleEndMinute', 'scheduleDaysOfWeek',
+        'usedMinutesToday', 'blocked'
+    ]);
+
+    function normalizeAppGroupSummary(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        const id = text(raw.id).trim().slice(0, 64);
+        if (!id) return null;
+        const name = text(raw.name).replace(/\s+/g, ' ').trim().slice(60) || id;
+        const packages = Array.from(new Set(
+            (Array.isArray(raw.packages) ? raw.packages : []).slice(0, 64).map(p => text(p).trim().toLowerCase()).filter(Boolean)
+        ));
+        const mode = text(raw.mode).trim() || 'block';
+        const out = {};
+        for (const [k, v] of Object.entries(raw)) {
+            if (!APP_GROUP_SUMMARY_KNOWN.has(k)) out[k] = v;
+        }
+        out.id = id;
+        out.name = name;
+        out.packages = packages;
+        out.mode = mode;
+        const limit = finite(raw.dailyLimitMinutes);
+        if (limit && limit > 0) out.dailyLimitMinutes = Math.trunc(limit);
+        const startMin = finite(raw.scheduleStartMinute);
+        if (startMin !== null && startMin >= 0 && startMin <= 1439) out.scheduleStartMinute = Math.trunc(startMin);
+        const endMin = finite(raw.scheduleEndMinute);
+        if (endMin !== null && endMin >= 0 && endMin <= 1439) out.scheduleEndMinute = Math.trunc(endMin);
+        const days = Array.from(new Set(
+            (Array.isArray(raw.scheduleDaysOfWeek) ? raw.scheduleDaysOfWeek : [])
+                .map(Number).filter(d => Number.isInteger(d) && d >= 1 && d <= 7)
+        )).sort((a, b) => a - b);
+        if (days.length) out.scheduleDaysOfWeek = days;
+        out.usedMinutesToday = Math.max(0, Math.trunc(Number(raw.usedMinutesToday) || 0));
+        out.blocked = raw.blocked === true;
+        return out;
+    }
+
+    function normalizeAppGroupSummaries(list) {
+        return (Array.isArray(list) ? list : []).map(normalizeAppGroupSummary).filter(Boolean).slice(0, 24);
+    }
+
     /**
      * StudyChildReport.toJson: totals only (minutes per day this week, never titles), the child's time
      * requests and when a parent's lock ends. The extension keeps no per-channel time, so `channels` is empty.
      */
-    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], appControlsRequests = [], appControlsUsage = [], lockEndsAt = null, appControlsAccessibilityOffAt = null, accessibilityOffPeriods = [] }) {
+    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], appControlsRequests = [], appControlsUsage = [], appGroups = [], streaks = [], lockEndsAt = null, appControlsAccessibilityOffAt = null, accessibilityOffPeriods = [] }) {
         const days = {};
         for (const [day, minutes] of Object.entries(dayMinutes && typeof dayMinutes === 'object' ? dayMinutes : {})) {
             const value = Math.max(0, Math.min(24 * 60, Math.trunc(Number(minutes) || 0)));
@@ -864,6 +907,10 @@
         if (acReqs.length) out.appControlsRequests = acReqs;
         const normalizedUsage = normalizeAppControlsUsageDays(appControlsUsage);
         if (normalizedUsage.length) out.appControlsUsage = normalizedUsage;
+        const normalizedGroups = normalizeAppGroupSummaries(appGroups);
+        if (normalizedGroups.length) out.appGroups = normalizedGroups;
+        const normalizedStreaks = (Array.isArray(streaks) ? streaks : []).filter(s => s && typeof s === 'object').slice(0, 24);
+        if (normalizedStreaks.length) out.streaks = normalizedStreaks;
         if (Number.isFinite(lockEndsAt)) out.lockEndsAt = lockEndsAt;
         const cleanPeriods = normalizeAccessibilityOffPeriods(accessibilityOffPeriods);
         const effectiveOffAt = (Number.isFinite(appControlsAccessibilityOffAt) && appControlsAccessibilityOffAt > 0)

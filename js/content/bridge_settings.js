@@ -1100,7 +1100,9 @@ function pauseManagedTimeoutVideos() {
     try {
         document.querySelectorAll('video:not([data-filtertube-managed-overlay-background="true"])').forEach(video => {
             try {
-                if (!video.paused) video.pause();
+                if (!video.paused) {
+                    video.pause();
+                }
             } catch (e) {
             }
         });
