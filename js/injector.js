@@ -2538,7 +2538,8 @@
                     if (!appControlsScopeMatches(rule.appliesIn, context)) continue;
                     const reelCap = Number.isFinite(rule.dailyReelCap) ? rule.dailyReelCap : null;
                     const minCap = Number.isFinite(rule.dailyMinuteCap) ? rule.dailyMinuteCap : null;
-                    const exceeded = (reelCap !== null && todayScrollCount >= reelCap)
+                    // Limit of N allows N videos (todayScrollCount 1..N) and blocks video N+1 (and cap 0 blocks video 1).
+                    const exceeded = (reelCap !== null && (reelCap <= 0 || todayScrollCount > reelCap))
                         || (minCap !== null && todayActiveSeconds >= minCap * 60);
                     const act = String(rule.action || 'BLOCK_OPEN').toUpperCase();
                     bump(exceeded ? (act === 'HIDE' ? 'HIDE' : 'BLOCK_OPEN') : act);

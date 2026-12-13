@@ -242,14 +242,17 @@
 
         // 2. Android focusShield.surfaceRules (including dailyReelCap / dailyMinuteCap).
         if (focusOn) {
-            const effectiveExtra = quickActive ? 0 : Math.max(0, Number(extraLimitMinutes) || 0);
+            const strictActive = focus.strictMode?.enabled === true || focus.strictModeEnabled === true
+                || (focus.accountability?.mode === 'STRICT' && Number(focus.accountability?.strictUntilMs || 0) > nowMs);
+            const effectiveExtra = (quickActive || strictActive) ? 0 : Math.max(0, Number(extraLimitMinutes) || 0);
             for (const rule of array(focus.surfaceRules)) {
                 if (!rule || typeof rule !== 'object') continue;
                 if (text(rule.platform).toUpperCase() !== plat || text(rule.surface).toUpperCase() !== surf) continue;
                 if (!scopeMatches(rule.appliesIn, context)) continue;
                 const reelCap = Number.isFinite(rule.dailyReelCap) ? rule.dailyReelCap : null;
                 const minCap = Number.isFinite(rule.dailyMinuteCap) ? rule.dailyMinuteCap : null;
-                const countExceeded = reelCap !== null && todayScrollCount >= reelCap;
+                // Limit of N allows N videos (todayScrollCount 1..N) and blocks video N+1 (cap 0 blocks video 1).
+                const countExceeded = reelCap !== null && effectiveExtra <= 0 && (reelCap <= 0 || todayScrollCount > reelCap);
                 const minExceeded = minCap !== null && todayActiveSeconds >= (minCap + effectiveExtra) * 60;
                 const action = normalizeAction(rule.action || 'BLOCK_OPEN');
                 const effective = (countExceeded || minExceeded)

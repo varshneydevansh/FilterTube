@@ -894,12 +894,19 @@
         const effectiveOffAt = accessibilityOffAt && accessibilityOffAt > 0
             ? accessibilityOffAt
             : (accessibilityOffPeriods.length ? accessibilityOffPeriods[accessibilityOffPeriods.length - 1].startedAt : null);
-        return { type: REPORT_TYPE, childProfileId: child, generatedAt: finite(json.generatedAt) || 0, weekStart: json.weekStart,
+        const appGroups = Array.isArray(json.appGroups) ? json.appGroups
+            : (Array.isArray(json.appControlsGroups) ? json.appControlsGroups : []);
+        const streaks = Array.isArray(json.streaks) ? json.streaks
+            : (Array.isArray(json.appControlsStreaks) ? json.appControlsStreaks : []);
+        const out = { type: REPORT_TYPE, childProfileId: child, generatedAt: finite(json.generatedAt) || 0, weekStart: json.weekStart,
             dayMinutes, requests: requests.map(timeRequestToJson),
             appControlsRequests: appControlsRequests.map(appControlsRequestToJson),
             appControlsUsage,
             lockEndsAt: finite(json.lockEndsAt),
             appControlsAccessibilityOffAt: effectiveOffAt, accessibilityOffPeriods };
+        if (appGroups.length) out.appGroups = appGroups.slice(0, 24);
+        if (streaks.length) out.streaks = streaks.slice(0, 24);
+        return out;
     }
 
     return Object.freeze({

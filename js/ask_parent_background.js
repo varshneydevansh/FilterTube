@@ -554,7 +554,9 @@
                     remoteCapabilities,
                     appControlsAccessibilityOffAt: effectiveOffAt,
                     accessibilityOffPeriods: offPeriods,
-                    appControlsUsage: Ask.normalizeAppControlsUsageDays(report?.appControlsUsage)
+                    appControlsUsage: Ask.normalizeAppControlsUsageDays(report?.appControlsUsage),
+                    appGroups: array(report?.appGroups || report?.appControlsGroups).slice(0, 24),
+                    streaks: array(report?.streaks || report?.appControlsStreaks).slice(0, 24)
                 };
             });
             // Ask for time: requests from children here, and each linked child's last report minus what

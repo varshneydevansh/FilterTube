@@ -8808,13 +8808,26 @@ function applySearchFilterExactData(settings) {
     SEARCH_FILTER_EXACT_KEYS.forEach(key => { if (raw && key in raw) exactRules[key] = raw[key]; });
     const margin = (window.innerHeight || 800) * 1.5;
     const now = Date.now();
+    let pendingCount = 0;
+    let totalCards = 0;
+    let visibleCards = 0;
+    const fallbackMetaMap = window.__filtertubeVideoMetaMap || null;
     cards.forEach(card => {
         const link = card.querySelector('a#thumbnail[href], a#video-title[href]');
         const match = (link?.getAttribute('href') || '').match(/[?&]v=([a-zA-Z0-9_-]{11})/);
         const videoId = match ? match[1] : '';
         if (!videoId) return;
-        const meta = settings?.videoMetaMap?.[videoId] || null;
-        const exactPublished = meta ? engine.parseDate(String(meta.publishDate || meta.uploadDate || '')) : null;
+        totalCards += 1;
+        const meta = settings?.videoMetaMap?.[videoId] || fallbackMetaMap?.[videoId] || null;
+        let exactPublished = null;
+        if (meta) {
+            const numericMs = Number(meta.publishDateMs ?? meta.publishedAtMs);
+            if (Number.isFinite(numericMs) && numericMs > 0) {
+                exactPublished = numericMs;
+            } else {
+                exactPublished = engine.parseDate(String(meta.publishDate || meta.uploadDate || ''));
+            }
+        }
         const viewCount = meta && /^\d+$/.test(String(meta.viewCount || '')) ? Number(meta.viewCount) : null;
         const record = {
             publishedAtMs: exactPublished,
@@ -8823,6 +8836,7 @@ function applySearchFilterExactData(settings) {
             likeCount: meta && meta.likeCount !== undefined ? engine.parseCount(meta.likeCount) : null
         };
         if (engine.isPending(record, raw)) {
+            pendingCount += 1;
             card.setAttribute(SEARCH_FILTER_PENDING_ATTR, 'true');
             const rect = card.getBoundingClientRect();
             const near = rect.bottom > -margin && rect.top < (window.innerHeight || 800) + margin;
@@ -8837,11 +8851,52 @@ function applySearchFilterExactData(settings) {
         if (hide) {
             card.setAttribute(SEARCH_FILTER_HIDDEN_ATTR, 'true');
             toggleVisibility(card, true, 'search-filter');
-        } else if (card.hasAttribute(SEARCH_FILTER_HIDDEN_ATTR)) {
-            card.removeAttribute(SEARCH_FILTER_HIDDEN_ATTR);
-            toggleVisibility(card, false, 'search-filter');
+        } else {
+            if (card.hasAttribute(SEARCH_FILTER_HIDDEN_ATTR)) {
+                card.removeAttribute(SEARCH_FILTER_HIDDEN_ATTR);
+                toggleVisibility(card, false, 'search-filter');
+            }
+            if (card.style.display !== 'none' && !card.hidden) visibleCards += 1;
         }
     });
+    updateSearchFiltersStatusBanner({ active: engine.isActive(raw), pendingCount, totalCards, visibleCards });
+}
+
+const FT_SEARCH_FILTERS_BANNER_ID = 'ft-search-filters-status-banner';
+
+function updateSearchFiltersStatusBanner({ active, pendingCount, totalCards, visibleCards }) {
+    const existing = document.getElementById(FT_SEARCH_FILTERS_BANNER_ID);
+    if (!active || (pendingCount === 0 && (totalCards === 0 || visibleCards > 0))) {
+        if (existing) existing.remove();
+        return;
+    }
+    const host = document.querySelector('ytd-search #contents, ytd-section-list-renderer #contents');
+    if (!host) return;
+    const banner = existing || document.createElement('div');
+    banner.id = FT_SEARCH_FILTERS_BANNER_ID;
+    banner.className = 'ft-sf-banner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    const docDir = document.documentElement?.getAttribute('dir') || document.dir || 'ltr';
+    banner.setAttribute('dir', docDir);
+    banner.replaceChildren();
+    const msg = document.createElement('span');
+    if (pendingCount > 0) {
+        msg.textContent = sfText('searchFilters.stateLoading', 'Loading exact dates… ({count} left)', { count: pendingCount });
+        banner.appendChild(msg);
+    } else {
+        msg.textContent = sfText('searchFilters.stateNoResults', 'No search results match your filters.');
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'ft-sf-btn';
+        resetBtn.textContent = sfText('searchFilters.reset', 'Reset');
+        resetBtn.addEventListener('click', () => {
+            const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+            api?.runtime?.sendMessage?.({ action: 'FilterTube_UpdateSearchFilters', searchFilters: null });
+        });
+        banner.append(msg, resetBtn);
+    }
+    if (!existing) host.prepend(banner);
 }
 
 const FT_SEARCH_FILTERS_WRAP_ID = 'ft-search-filters-ui';
@@ -8881,9 +8936,10 @@ function injectSearchFiltersUiStyles() {
             position: relative;
             display: inline-flex;
             align-items: center;
-            margin-left: 8px;
+            margin-inline-start: 8px;
             z-index: 2050;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            text-align: start;
         }
         .ft-sf-trigger {
             display: inline-flex;
@@ -8912,7 +8968,7 @@ function injectSearchFiltersUiStyles() {
         .ft-sf-panel {
             position: absolute;
             top: 44px;
-            right: 0;
+            inset-inline-end: 0;
             width: 340px;
             max-width: calc(100vw - 24px);
             padding: 14px 16px;
@@ -8924,12 +8980,37 @@ function injectSearchFiltersUiStyles() {
             display: grid;
             gap: 10px;
             font-size: 13px;
+            text-align: start;
             z-index: 2100;
         }
         html[dark] .ft-sf-panel, ytd-app[dark] .ft-sf-panel {
             background: #1f1f23;
             color: #f4f4f5;
             border-color: rgba(255, 255, 255, 0.16);
+        }
+        .ft-sf-empty-hint {
+            margin: 0;
+            font-size: 12px;
+            opacity: 0.72;
+        }
+        .ft-sf-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 8px 0 12px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(128, 128, 128, 0.3);
+            background: rgba(255, 255, 255, 0.92);
+            color: #1c1917;
+            font-size: 13px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        html[dark] .ft-sf-banner, ytd-app[dark] .ft-sf-banner {
+            background: rgba(39, 39, 42, 0.92);
+            color: #f4f4f5;
+            border-color: rgba(255, 255, 255, 0.18);
         }
         .ft-sf-panel[hidden] { display: none; }
         .ft-sf-head {
@@ -9241,13 +9322,40 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             sendUpdate(engine.normalize(next));
         });
 
+        const closePanel = (returnFocus = false) => {
+            panel.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+            if (returnFocus) trigger.focus();
+        };
+
+        closeBtn.addEventListener('click', () => closePanel(true));
+
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closePanel(true);
+            }
+        });
+
+        document.addEventListener('click', event => {
+            if (!panel.hidden && !wrap.contains(event.target)) {
+                closePanel(false);
+            }
+        });
+
         trigger.addEventListener('click', () => {
             const willOpen = panel.hidden;
             panel.hidden = !willOpen;
             trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) sortBy.sel.focus();
         });
 
-        panel.append(head, sortRow, datePreset.box, customDateRow, shortsMode.box, durRow, viewsRow, titleInclude.box, titleExclude.box, actions);
+        const emptyHint = document.createElement('p');
+        emptyHint.id = 'ft-sf-empty-hint';
+        emptyHint.className = 'ft-sf-empty-hint';
+        emptyHint.textContent = sfText('searchFilters.stateEmpty', 'Set any filter below and select Apply.');
+
+        panel.append(head, emptyHint, sortRow, datePreset.box, customDateRow, shortsMode.box, durRow, viewsRow, titleInclude.box, titleExclude.box, actions);
         wrap.append(trigger, panel);
         if (centerAnchor) {
             centerAnchor.appendChild(wrap);
@@ -9255,6 +9363,11 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             fallbackAnchor.insertAdjacentElement('afterend', wrap);
         }
     }
+
+    const docDir = document.documentElement?.getAttribute('dir') || document.dir || 'ltr';
+    wrap.setAttribute('dir', docDir);
+    const emptyHintEl = wrap.querySelector('#ft-sf-empty-hint');
+    if (emptyHintEl) emptyHintEl.hidden = active;
 
     const trigger = wrap.querySelector('.ft-sf-trigger');
     if (trigger) {

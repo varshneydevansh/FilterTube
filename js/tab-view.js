@@ -26260,6 +26260,12 @@ document.addEventListener('DOMContentLoaded', async () => {
      * Android and iOS apps send, only to a device that advertised filtertube.study.v1. The background
      * builds it (and signs answers with this device's Family key); this page only sends it.
      */
+    const STUDY_FAMILY_THROTTLE_MS = 2000;
+    let studyFamilySending = false;
+    let studyFamilyPending = false;
+    let studyFamilyLastSentAt = 0;
+    let studyFamilyTimer = 0;
+
     async function sendNanahAskParentFamily() {
         const client = nanahClient;
         if (!client || !nanahSessionState.connected || !nanahSessionState.sasConfirmed) return;
@@ -26271,6 +26277,55 @@ document.addEventListener('DOMContentLoaded', async () => {
         await client.send(built.message);
         await sendRuntimeMessage({ action: 'FilterTube_AskParentNanahSent', sentByLink: safeObject(built.sentByLink) });
     }
+
+    /** Live delivery parity with Android filtertube_nanah_engine.html (33c18b180): throttle & coalesce study_family sends during an open session. */
+    function scheduleStudyFamilySend() {
+        if (!nanahClient || !nanahSessionState.connected || !nanahSessionState.sasConfirmed || !nanahSessionState.remoteDevice) return;
+        if (studyFamilySending) {
+            studyFamilyPending = true;
+            return;
+        }
+        const elapsed = studyFamilyLastSentAt ? (Date.now() - studyFamilyLastSentAt) : STUDY_FAMILY_THROTTLE_MS;
+        const waitMs = Math.max(0, STUDY_FAMILY_THROTTLE_MS - elapsed);
+        if (waitMs > 0) {
+            if (!studyFamilyTimer) {
+                studyFamilyTimer = setTimeout(() => {
+                    studyFamilyTimer = 0;
+                    scheduleStudyFamilySend();
+                }, waitMs);
+            }
+            return;
+        }
+        if (studyFamilyTimer) {
+            clearTimeout(studyFamilyTimer);
+            studyFamilyTimer = 0;
+        }
+        studyFamilySending = true;
+        studyFamilyPending = false;
+        studyFamilyLastSentAt = Date.now();
+        void sendNanahAskParentFamily().catch(() => {}).finally(() => {
+            studyFamilySending = false;
+            if (studyFamilyPending) {
+                studyFamilyPending = false;
+                scheduleStudyFamilySend();
+            }
+        });
+    }
+
+    function flushStudyFamily() {
+        scheduleStudyFamilySend();
+    }
+
+    try {
+        const storageApi = (typeof browser !== 'undefined' && browser.storage?.onChanged)
+            ? browser.storage
+            : ((typeof chrome !== 'undefined' && chrome.storage?.onChanged) ? chrome.storage : null);
+        storageApi?.onChanged?.addListener?.((changes, area) => {
+            if (area === 'local' && changes?.ftAskParentV1) {
+                scheduleStudyFamilySend();
+            }
+        });
+    } catch (e) { }
 
     async function sendNanahHelloEnvelope(force = false) {
         if (!nanahClient || !nanahSessionState.connected || (nanahSessionState.helloSent && !force)) return;
@@ -27439,8 +27494,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const trustedLink = getNanahCurrentTrustedLink();
             const approved = await ensureNanahTrustedReconnectApproved(trustedLink, { closeOnDecline: true });
             if (approved) {
-                // Ask a parent: this device's open asks and the answers waiting for that child.
-                void sendNanahAskParentFamily().catch(() => {});
+                // Ask a parent: live delivery of open asks, reports, and signed grants during an open session.
+                scheduleStudyFamilySend();
                 if (typeof sendNanahAutoSyncReadiness === 'function') await sendNanahAutoSyncReadiness();
                 const targetProfile = normalizeNanahTargetProfileContext(nanahSessionState.remoteTargetProfile);
                 await markNanahTrustedLinkUsed(safeObject(root.device).deviceId, {
@@ -27452,14 +27507,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
         if (root.t === 'study_family') {
-            // Ask a parent (Android AskParentService.receiveAsks / applySigned): the background checks
-            // the link, the signature and the ask; this page only carries the message.
+            // Ask a parent (Android AskParentService.receiveAsks / receiveReports / applySigned): the background checks
+            // the link, the signature and the ask/report; this page only carries the message.
             const remoteDeviceId = normalizeString(nanahSessionState.remoteDevice?.deviceId);
             if (remoteDeviceId) {
                 const result = await sendRuntimeMessage({ action: 'FilterTube_AskParentNanahReceive', remoteDeviceId, message: {
-                    asks: safeArray(root.asks).slice(0, 12), signed: safeArray(root.signed).slice(0, 20)
+                    reports: safeArray(root.reports).slice(0, 8),
+                    asks: safeArray(root.asks).slice(0, 12),
+                    signed: safeArray(root.signed).slice(0, 20)
                 } });
-                if (result?.fresh > 0) void renderAskParentInbox();
+                if (result?.fresh > 0 || result?.granted > 0 || result?.answered > 0) void renderAskParentInbox();
+                scheduleStudyFamilySend();
             }
             return;
         }
@@ -27534,8 +27592,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     // InternetSyncRelayConsent): the first use asks once, device-wide, with Continue / Not now.
     const INTERNET_SYNC_CONSENT_KEY = 'ftInternetSyncConsentV1';
     async function ensureInternetSyncConsent() {
+        const storageLocal = (typeof browser !== 'undefined' && browser.storage?.local)
+            ? browser.storage.local
+            : ((typeof chrome !== 'undefined' && chrome.storage?.local) ? chrome.storage.local : null);
         try {
-            const items = await new Promise(resolve => chrome.storage.local.get([INTERNET_SYNC_CONSENT_KEY], resolve));
+            const items = storageLocal
+                ? await new Promise(resolve => {
+                    const maybe = storageLocal.get([INTERNET_SYNC_CONSENT_KEY], resolve);
+                    if (maybe && typeof maybe.then === 'function') maybe.then(resolve, () => resolve({}));
+                })
+                : {};
             if (items?.[INTERNET_SYNC_CONSENT_KEY]?.accepted === true) return true;
         } catch (e) {
         }
@@ -27547,7 +27613,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         if (!accepted) return false;
         try {
-            await new Promise(resolve => chrome.storage.local.set({ [INTERNET_SYNC_CONSENT_KEY]: { accepted: true, at: Date.now() } }, resolve));
+            if (storageLocal) {
+                await new Promise(resolve => {
+                    const maybe = storageLocal.set({ [INTERNET_SYNC_CONSENT_KEY]: { accepted: true, at: Date.now() } }, resolve);
+                    if (maybe && typeof maybe.then === 'function') maybe.then(resolve, () => resolve());
+                });
+            }
         } catch (e) {
         }
         return true;
@@ -28986,6 +29057,59 @@ document.addEventListener('DOMContentLoaded', async () => {
                 details.appendChild(body);
                 card.appendChild(details);
             }
+
+            // Read-only App groups & streaks from the child report (placeholder until Android sends them).
+            const appGroups = safeArray(child.appGroups);
+            const streaks = safeArray(child.streaks);
+            const gsBox = document.createElement('div');
+            gsBox.className = 'ft-ac-groups-streaks';
+            if (appGroups.length || streaks.length) {
+                if (appGroups.length) {
+                    const gHead = document.createElement('div');
+                    gHead.className = 'ft-ac-usage__label';
+                    gHead.textContent = tabViewUiText('appControls.parentUsage.groupsTitle', 'App groups');
+                    gsBox.appendChild(gHead);
+                    const gList = document.createElement('ul');
+                    gList.className = 'ft-ac-usage__top-list';
+                    appGroups.forEach(group => {
+                        const gObj = safeObject(group);
+                        const name = normalizeString(gObj.name || gObj.label || gObj.id);
+                        if (!name) return;
+                        const li = document.createElement('li');
+                        const used = Math.max(0, Math.trunc(Number(gObj.minutes ?? gObj.usedMinutes) || 0));
+                        const limit = Number(gObj.dailyLimitMinutes ?? gObj.limitMinutes);
+                        li.textContent = Number.isFinite(limit) && limit > 0
+                            ? tabViewUiText('appControls.parentUsage.groupItemWithLimit', '{name}: {used} / {limit} min', { name, used, limit: Math.trunc(limit) })
+                            : tabViewUiText('appControls.parentUsage.groupItem', '{name}: {used} min', { name, used });
+                        gList.appendChild(li);
+                    });
+                    if (gList.children.length) gsBox.appendChild(gList);
+                }
+                if (streaks.length) {
+                    const sHead = document.createElement('div');
+                    sHead.className = 'ft-ac-usage__label';
+                    sHead.textContent = tabViewUiText('appControls.parentUsage.streaksTitle', 'Streaks');
+                    gsBox.appendChild(sHead);
+                    const sList = document.createElement('ul');
+                    sList.className = 'ft-ac-usage__top-list';
+                    streaks.forEach(streak => {
+                        const sObj = safeObject(streak);
+                        const label = normalizeString(sObj.label || sObj.name || sObj.target || sObj.id);
+                        if (!label) return;
+                        const days = Math.max(0, Math.trunc(Number(sObj.days ?? sObj.currentDays ?? sObj.count) || 0));
+                        const li = document.createElement('li');
+                        li.textContent = tabViewUiText('appControls.parentUsage.streakItem', '{label}: {days} days', { label, days });
+                        sList.appendChild(li);
+                    });
+                    if (sList.children.length) gsBox.appendChild(sList);
+                }
+            } else {
+                const placeholder = document.createElement('p');
+                placeholder.className = 'help-item-body ft-ac-groups-streaks__placeholder';
+                placeholder.textContent = tabViewUiText('appControls.parentUsage.groupsStreaksPlaceholder', 'App groups and streaks will appear here once reported by the child’s device.');
+                gsBox.appendChild(placeholder);
+            }
+            card.appendChild(gsBox);
             return card;
         });
         host.replaceChildren(...stopped, ...accessibilityOff, ...childSummaries, title, list, switches);
