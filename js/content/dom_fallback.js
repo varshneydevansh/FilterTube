@@ -3,6 +3,36 @@
 // DOM fallback filtering pipeline used by `js/content_bridge.js`.
 // Loaded as an Isolated World content script before `content_bridge.js`.
 installFilterTubeRoutineConsoleGate();
+function ftDomPauseDebugEnabled() {
+    try { return window.localStorage?.getItem('ftDebugPause') === '1'; } catch (e) { return false; }
+}
+(function installFtIsolatedPauseProtoHook() {
+    if (!ftDomPauseDebugEnabled()) return;
+    try {
+        if (window.__ftDebugPauseProtoHookedIsolated) return;
+        const proto = typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype;
+        if (!proto || typeof proto.pause !== 'function') return;
+        const origPause = proto.pause;
+        window.__ftDebugPauseProtoHookedIsolated = true;
+        proto.pause = function () {
+            if (ftDomPauseDebugEnabled()) {
+                try {
+                    console.warn('[FT_PAUSE]', 'isolated:HTMLMediaElement.prototype.pause', {
+                        tag: this?.tagName || '',
+                        id: this?.id || '',
+                        className: String(this?.className || '').slice(0, 100),
+                        currentTime: Number.isFinite(this?.currentTime) ? this.currentTime : null,
+                        duration: Number.isFinite(this?.duration) ? this.duration : null,
+                        readyState: this?.readyState ?? null,
+                        paused: this?.paused === true,
+                        path: window.location?.pathname || ''
+                    }, new Error('[FT_PAUSE]').stack);
+                } catch (e) {}
+            }
+            return origPause.apply(this, arguments);
+        };
+    } catch (e) {}
+})();
 const CHANNEL_ONLY_TAGS = new Set([]);
 
 const compiledKeywordRegexCache = new WeakMap();

@@ -16,6 +16,37 @@
     }
     window.filterTubeSeedHasRun = true;
 
+    function ftSeedPauseDebugEnabled() {
+        try { return window.localStorage?.getItem('ftDebugPause') === '1'; } catch (e) { return false; }
+    }
+    (function installFtMainPauseProtoHook() {
+        if (!ftSeedPauseDebugEnabled()) return;
+        try {
+            if (window.__ftDebugPauseProtoHookedMain) return;
+            const proto = typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype;
+            if (!proto || typeof proto.pause !== 'function') return;
+            const origPause = proto.pause;
+            window.__ftDebugPauseProtoHookedMain = true;
+            proto.pause = function () {
+                if (ftSeedPauseDebugEnabled()) {
+                    try {
+                        console.warn('[FT_PAUSE]', 'main:HTMLMediaElement.prototype.pause', {
+                            tag: this?.tagName || '',
+                            id: this?.id || '',
+                            className: String(this?.className || '').slice(0, 100),
+                            currentTime: Number.isFinite(this?.currentTime) ? this.currentTime : null,
+                            duration: Number.isFinite(this?.duration) ? this.duration : null,
+                            readyState: this?.readyState ?? null,
+                            paused: this?.paused === true,
+                            path: window.location?.pathname || ''
+                        }, new Error('[FT_PAUSE]').stack);
+                    } catch (e) {}
+                }
+                return origPause.apply(this, arguments);
+            };
+        } catch (e) {}
+    })();
+
     // Firefox injects seed with a script tag (bridge_injection.js): the search suggestions filter comes
     // in beside it from the same folder. Chromium and Opera load it from the manifest, before seed.
     try {
