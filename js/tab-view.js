@@ -28823,10 +28823,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const totalMin = Math.max(1, Math.round((end - start) / 60000));
                 const hrs = Math.floor(totalMin / 60);
                 const mins = totalMin % 60;
-                const dur = hrs > 0 ? (mins > 0 ? `${hrs} h ${mins} min` : `${hrs} h`) : `${mins} min`;
-                return `Turned off for ${dur}, ${fmtHm(start)}–${fmtHm(end)}`;
+                const hText = hrs > 0 ? tabViewUiText('study.family.hoursShort', '{hours} h', { hours: hrs }) : '';
+                const mText = mins > 0 || hrs === 0 ? tabViewUiText('study.family.minutesShort', '{minutes} min', { minutes: mins }) : '';
+                const dur = hText && mText ? `${hText} ${mText}` : (hText || mText);
+                return tabViewUiText('study.family.offFor', 'Turned off for {duration}, {start}–{end}', {
+                    duration: dur,
+                    start: fmtHm(start),
+                    end: fmtHm(end)
+                });
             }
-            return `Turned off since ${fmtHm(start)}`;
+            return tabViewUiText('study.family.offSince', 'Turned off since {start}', { start: fmtHm(start) });
         };
         const accessibilityOff = safeArray(data.remoteChildren).filter(child => (Number.isFinite(child.appControlsAccessibilityOffAt) && child.appControlsAccessibilityOffAt > 0) || safeArray(child.accessibilityOffPeriods).length > 0).map(child => {
             const notice = document.createElement('div');
