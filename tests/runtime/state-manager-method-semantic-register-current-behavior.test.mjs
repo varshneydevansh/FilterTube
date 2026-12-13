@@ -595,7 +595,7 @@ test('state manager source still proves current behavior boundaries', () => {
   assert.match(source, /console\.warn\('StateManager: Failed to persist main profiles \(v3\)'/);
   assert.match(source, /console\.warn\('StateManager: Failed to persist kids profiles'/);
 
-  assert.match(source, /chrome\.runtime\.sendMessage\(\{[\s\S]*type: 'addFilteredChannel'/);
+  assert.match(source, /extApi\?\.runtime\?\.sendMessage\?\.\(\{[\s\S]*type: 'addFilteredChannel'/);
   assert.match(source, /channelEnrichmentProcessedThisSession >= MAX_CHANNEL_ENRICHMENTS_PER_SESSION/);
   assert.match(source, /const delayMs = 5000 \+ Math\.floor\(Math\.random\(\) \* 2000\)/);
 

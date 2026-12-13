@@ -259,7 +259,7 @@ test('state manager channel enrichment lifecycle current behavior is pinned', ()
   assert.match(processBlock, /channelEnrichmentProcessedThisSession >= MAX_CHANNEL_ENRICHMENTS_PER_SESSION/);
   assert.match(processBlock, /channelEnrichmentQueue\.length = 0/);
   assert.match(processBlock, /setTimeout\(processChannelEnrichmentQueue, 0\)/);
-  assert.match(processBlock, /chrome\.runtime\.sendMessage\(\{/);
+  assert.match(processBlock, /extApi\?\.runtime\?\.sendMessage\?\.\(\{/);
   assert.match(processBlock, /type: 'addFilteredChannel'/);
   assert.match(processBlock, /channelEnrichmentProcessedThisSession\+\+/);
   assert.match(processBlock, /const delayMs = 5000 \+ Math\.floor\(Math\.random\(\) \* 2000\)/);
@@ -269,7 +269,7 @@ test('state manager channel enrichment lifecycle current behavior is pinned', ()
 test('state manager storage reload listener current behavior is pinned', () => {
   const block = blockMetric(blockSpecs.setupStorageListener).block;
 
-  assert.match(block, /chrome\.storage\.onChanged\.addListener\(async \(changes, area\) => \{/);
+  assert.match(block, /storageOnChanged\.addListener\(async \(changes, area\) => \{/);
   assert.match(block, /if \(area !== 'local' \|\| isSaving\) return/);
   assert.match(block, /if \(changedKeys\.length === 1 && changedKeys\[0\] === 'channelMap'\) \{/);
   assert.match(block, /if \(changes\.ftThemePreference\) \{/);

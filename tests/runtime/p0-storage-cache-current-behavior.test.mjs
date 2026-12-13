@@ -142,7 +142,7 @@ test('storage_key_state_manager_reload_keys_match_ui_claims is not satisfied', (
   const stateManager = read('js/state_manager.js');
   const block = sliceBetween(
     stateManager,
-    'chrome.storage.onChanged.addListener(async (changes, area) => {',
+    'storageOnChanged.addListener(async (changes, area) => {',
     'const hasSettingsChange = storageKeys.some(key => changes[key]);'
   );
   const keys = keyArrayFromBlock(block, 'const storageKeys = [', '];');
@@ -225,7 +225,7 @@ test('storage_key_stats_by_surface_change_refreshes_dashboard is not satisfied',
   );
   const reloadBlock = sliceBetween(
     stateManager,
-    'chrome.storage.onChanged.addListener(async (changes, area) => {',
+    'storageOnChanged.addListener(async (changes, area) => {',
     'const hasSettingsChange = storageKeys.some(key => changes[key]);'
   );
   const reloadKeys = keyArrayFromBlock(reloadBlock, 'const storageKeys = [', '];');
@@ -294,7 +294,7 @@ test('unknown storage keys have no shared no-runtime-reprocess report today', ()
   );
   const stateBlock = sliceBetween(
     stateManager,
-    'chrome.storage.onChanged.addListener(async (changes, area) => {',
+    'storageOnChanged.addListener(async (changes, area) => {',
     'const hasSettingsChange = storageKeys.some(key => changes[key]);'
   );
 

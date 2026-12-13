@@ -306,7 +306,7 @@ test('bridge_settings and StateManager map storage paths have asymmetric refresh
   assert.match(stateBlock, /const key = channelId\.toLowerCase\(\)/);
   assert.match(stateBlock, /const value = channelHandle\.toLowerCase\(\)/);
   assert.match(stateBlock, /state\.channelMap\[key\] = value/);
-  assert.match(stateBlock, /chrome\.storage\?\.local\.set\(\{ channelMap: state\.channelMap \}\)/);
+  assert.match(stateBlock, /getExtApi\(\)\?\.storage\?\.local\?\.set\(\{ channelMap: state\.channelMap \}\)/);
   assert.doesNotMatch(stateBlock, /enqueueChannelMapUpdate|compiledSettingsCache|learnedIdentityMapStorageRefreshPolicy/);
 });
 

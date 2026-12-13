@@ -270,7 +270,7 @@ test('StateManager direct compiled broadcast and background refresh rebound are 
   assert.match(saveBlock, /broadcastSettings\(result\.compiledSettings, profile\);/);
   assert.doesNotMatch(saveBlock, /settingsRevision|dirtyKeys|activeRuleDelta|noOpRefreshDecision/);
 
-  assert.match(broadcastBlock, /chrome\.runtime\?\.sendMessage\(\{/);
+  assert.match(broadcastBlock, /getExtApi\(\)\?\.runtime\?\.sendMessage\?\.\(\{/);
   assert.match(broadcastBlock, /action: 'FilterTube_ApplySettings'/);
   assert.match(broadcastBlock, /settings: compiledSettings/);
   assert.match(broadcastBlock, /profile: profile/);

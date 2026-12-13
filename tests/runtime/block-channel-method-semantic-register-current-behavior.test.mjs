@@ -470,7 +470,11 @@ function createBlockChannelRuntime({
         lastError: null,
         sendMessage(payload, callback) {
           events.runtimeMessages.push(payload);
-          callback?.(runtimeResponse);
+          if (typeof callback === 'function') {
+            callback(runtimeResponse);
+            return undefined;
+          }
+          return Promise.resolve(runtimeResponse);
         }
       }
     },
@@ -734,7 +738,7 @@ test('block channel source still proves current lifecycle mutation and no-export
   assert.match(source, /async function handleDropdownAppearedInternal\(dropdown\)/);
   assert.match(source, /await injectFilterTubeMenuItem\(dropdown, videoCard\)/);
   assert.match(source, /async function runQuickBlockFallback\(context, info, source = 'quickBlock'\)/);
-  assert.match(source, /chrome\.runtime\?\.sendMessage\(\{\s*type: 'addFilteredChannel'/);
+  assert.match(source, /extApi\?\.runtime\?\.sendMessage\?\.\(\{\s*type: 'addFilteredChannel'/);
   assert.match(source, /function applyQuickBlockImmediateHide\(videoCard, channelInfo\)/);
   assert.match(source, /targetToHide\.style\.display = 'none'/);
   assert.match(source, /setTimeout\(\(\) => applyDOMFallback\(null, \{ preserveScroll: true \}\), 120\)/);

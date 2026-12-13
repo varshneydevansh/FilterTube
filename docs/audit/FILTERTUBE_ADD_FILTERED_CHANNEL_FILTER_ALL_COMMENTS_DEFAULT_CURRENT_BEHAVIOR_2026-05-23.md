@@ -67,7 +67,7 @@ runtime addFilteredChannel Filter All comments default fixtures: 11
 | `scheduleAutoBackupInBackground` | 1 |
 | `FilterTube_ScheduleAutoBackup` | 1 |
 | `browserAPI_BRIDGE.runtime.sendMessage` | 2 |
-| `chrome.runtime.sendMessage` | 1 |
+| `extApi?.runtime?.sendMessage` | 1 |
 | `source: 'channel'` | 6 |
 | `parsePackedChannelKeywordSource` | 2 |
 | `filterAll !== true` | 1 |

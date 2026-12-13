@@ -356,7 +356,7 @@ test('split auto-backup owners use separate background message and IO fallback p
   const tabView = blockMetric(blockSpecs.tabViewSchedule).block;
   const ioManager = blockMetric(blockSpecs.ioManagerSchedule).block;
 
-  assert.match(stateManager, /chrome\.runtime\.sendMessage\(\{ action, triggerType: trigger, delay \}/);
+  assert.match(stateManager, /extApi\.runtime\.sendMessage\(\{ action, triggerType: trigger, delay \}/);
   assert.match(stateManager, /window\.FilterTubeIO\.scheduleAutoBackup\(trigger, delay\)/);
   assert.match(contentBridge, /browserAPI_BRIDGE\.runtime\.sendMessage\(\{ action, triggerType: 'channel_added', delay: 1000 \}/);
   assert.match(contentBridge, /window\.FilterTubeIO\.scheduleAutoBackup\('channel_added'\)/);

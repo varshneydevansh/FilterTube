@@ -578,9 +578,9 @@ function initializePopupFiltersTabs() {
     languageSearch.addEventListener('input', renderPopupLanguageList);
     languageClear.addEventListener('click', () => { popupLanguageSelected = []; renderPopupLanguageList(); updatePopupLanguageSummary(); schedulePopupLanguageSave(); });
     languageGroup.querySelector('#popupLanguageFilter_manage')?.addEventListener('click', () => {
-        const api = typeof chrome !== 'undefined' ? chrome : browser;
-        const url = api.runtime.getURL('html/tab-view.html?view=filters&section=languages');
-        if (api.tabs?.create) api.tabs.create({ url });
+        const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+        const url = api?.runtime?.getURL ? api.runtime.getURL('html/tab-view.html?view=filters&section=languages') : 'html/tab-view.html?view=filters&section=languages';
+        if (api?.tabs?.create) Promise.resolve(api.tabs.create({ url })).catch(() => window.open(url, '_blank', 'noopener,noreferrer'));
         else window.open(url, '_blank', 'noopener,noreferrer');
     });
 
@@ -851,21 +851,10 @@ function initializePopupFiltersTabs() {
 
     async function resolveProfileTypeFromTabs() {
         try {
-            const tabsApi = (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function')
-                ? chrome.tabs
-                : ((typeof browser !== 'undefined' && browser.tabs && typeof browser.tabs.query === 'function') ? browser.tabs : null);
-            if (!tabsApi) return 'main';
+            const tabsApi = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.tabs;
+            if (!tabsApi || typeof tabsApi.query !== 'function') return 'main';
 
-            const tabs = await new Promise(resolve => {
-                try {
-                    const maybePromise = tabsApi.query({ active: true, currentWindow: true }, (result) => resolve(result));
-                    if (maybePromise && typeof maybePromise.then === 'function') {
-                        maybePromise.then(resolve).catch(() => resolve([]));
-                    }
-                } catch (e) {
-                    resolve([]);
-                }
-            });
+            const tabs = (await tabsApi.query({ active: true, currentWindow: true })) || [];
 
             const url = String(tabs && tabs[0] && tabs[0].url ? tabs[0].url : '');
             if (url && /^(https?:\/\/)?([^\/]+\.)?youtubekids\.com\b/i.test(url)) {
@@ -879,15 +868,22 @@ function initializePopupFiltersTabs() {
     // Compact "YouTube Kids profiles" entry while the active tab is youtubekids.com.
     // The background reads the roster from that tab; only hashed keys, names and ages reach the popup.
     async function renderPopupKidsYouTubeProfiles() {
-        const api = (typeof chrome !== 'undefined' && chrome.runtime) ? chrome : ((typeof browser !== 'undefined' && browser.runtime) ? browser : null);
+        const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
         const contract = window.FilterTubeKidsYouTubeProfiles;
         if (!api?.tabs?.query || !contract) return;
-        const send = payload => new Promise(resolve => {
-            try { api.runtime.sendMessage(payload, response => resolve(api.runtime.lastError ? null : response)); } catch (e) { resolve(null); }
-        });
-        const tabs = await new Promise(resolve => {
-            try { api.tabs.query({ active: true, currentWindow: true }, result => resolve(result || [])); } catch (e) { resolve([]); }
-        });
+        const send = async (payload) => {
+            try {
+                return await api.runtime.sendMessage(payload);
+            } catch (e) {
+                return null;
+            }
+        };
+        let tabs = [];
+        try {
+            tabs = (await api.tabs.query({ active: true, currentWindow: true })) || [];
+        } catch (e) {
+            tabs = [];
+        }
         const tab = tabs[0];
         if (!tab || !/^https:\/\/([a-z0-9-]+\.)?youtubekids\.com\//i.test(String(tab.url || ''))) return;
         let section = document.getElementById('ftPopupKidsProfiles');
@@ -1084,18 +1080,15 @@ function initializePopupFiltersTabs() {
         });
 
         categoryManage.addEventListener('click', () => {
-            const runtimeApi = (typeof chrome !== 'undefined' && chrome.runtime)
-                ? chrome
-                : ((typeof browser !== 'undefined' && browser.runtime) ? browser : null);
-            const tabsApi = (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function')
-                ? chrome.tabs
-                : ((typeof browser !== 'undefined' && browser.tabs && typeof browser.tabs.create === 'function') ? browser.tabs : null);
+            const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
             const relativeUrl = popupCategoryProfileType === 'kids'
                 ? 'html/tab-view.html?view=kids&section=content'
                 : 'html/tab-view.html?view=filters&section=categories';
-            const url = runtimeApi?.runtime?.getURL ? runtimeApi.runtime.getURL(relativeUrl) : relativeUrl;
-            if (tabsApi?.create) {
-                tabsApi.create({ url });
+            const url = api?.runtime?.getURL ? api.runtime.getURL(relativeUrl) : relativeUrl;
+            if (typeof api?.tabs?.create === 'function') {
+                Promise.resolve(api.tabs.create({ url })).catch(() => {
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                });
             } else {
                 window.open(url, '_blank', 'noopener,noreferrer');
             }
@@ -1105,26 +1098,15 @@ function initializePopupFiltersTabs() {
             try {
                 resolveProfileTypeFromTabs().then((profileType) => {
                     const isKids = profileType === 'kids';
-                    const runtimeApi = (typeof chrome !== 'undefined' && chrome.runtime)
-                        ? chrome
-                        : ((typeof browser !== 'undefined' && browser.runtime) ? browser : null);
-                    const tabsApi = (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function')
-                        ? chrome.tabs
-                        : ((typeof browser !== 'undefined' && browser.tabs && typeof browser.tabs.create === 'function') ? browser.tabs : null);
-                    const url = runtimeApi?.runtime?.getURL
-                        ? (isKids
-                            ? runtimeApi.runtime.getURL('html/tab-view.html?view=kids&section=content')
-                            : runtimeApi.runtime.getURL('html/tab-view.html?view=filters&section=categories'))
-                        : (isKids
-                            ? 'html/tab-view.html?view=kids&section=content'
-                            : 'html/tab-view.html?view=filters&section=categories');
-                    if (tabsApi?.create) {
-                        const maybePromise = tabsApi.create({ url });
-                        if (maybePromise && typeof maybePromise.catch === 'function') {
-                            maybePromise.catch(() => {
-                                window.open(url, '_blank', 'noopener,noreferrer');
-                            });
-                        }
+                    const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+                    const relativeUrl = isKids
+                        ? 'html/tab-view.html?view=kids&section=content'
+                        : 'html/tab-view.html?view=filters&section=categories';
+                    const url = api?.runtime?.getURL ? api.runtime.getURL(relativeUrl) : relativeUrl;
+                    if (typeof api?.tabs?.create === 'function') {
+                        Promise.resolve(api.tabs.create({ url })).catch(() => {
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                        });
                     } else {
                         window.open(url, '_blank', 'noopener,noreferrer');
                     }
@@ -1267,32 +1249,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const unlockedProfiles = new Set();
 
     async function sendRuntimeMessage(payload) {
-        return new Promise((resolve) => {
-            try {
-                const runtimeApi = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function')
-                    ? chrome
-                    : ((typeof browser !== 'undefined' && browser.runtime && typeof browser.runtime.sendMessage === 'function') ? browser : null);
-                if (!runtimeApi?.runtime?.sendMessage) {
-                    resolve(null);
-                    return;
-                }
-
-                const maybePromise = runtimeApi.runtime.sendMessage(payload, (resp) => {
-                    const err = runtimeApi.runtime?.lastError;
-                    if (err) {
-                        resolve(null);
-                        return;
-                    }
-                    resolve(resp);
-                });
-
-                if (maybePromise && typeof maybePromise.then === 'function') {
-                    maybePromise.then(resolve).catch(() => resolve(null));
-                }
-            } catch (e) {
-                resolve(null);
+        try {
+            const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+            if (typeof api?.runtime?.sendMessage !== 'function') {
+                return null;
             }
-        });
+            return await api.runtime.sendMessage(payload);
+        } catch (e) {
+            return null;
+        }
     }
 
     function formatPopupManagedTimeRemaining(seconds, compact = false) {
@@ -1426,7 +1391,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return popupStudyLoad;
     }
     try {
-        const storageApi = (typeof chrome !== 'undefined' && chrome.storage) || (typeof browser !== 'undefined' && browser.storage);
+        const storageApi = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage;
         storageApi?.onChanged?.addListener?.((changes, area) => {
             if (area === 'local' && (changes.ftStudyRuntimeV1 || changes.ftProfilesV4)) refreshPopupStudyState();
         });
@@ -1453,9 +1418,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         pill.setAttribute('role', 'link');
         pill.setAttribute('tabindex', '0');
         const open = () => {
-            const api = (typeof chrome !== 'undefined' && chrome.runtime) ? chrome : (typeof browser !== 'undefined' ? browser : null);
+            const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
             const url = api?.runtime?.getURL ? api.runtime.getURL('html/tab-view.html?view=study') : 'html/tab-view.html?view=study';
-            try { api.tabs.create({ url }); } catch (e) { window.open(url, '_blank'); }
+            if (typeof api?.tabs?.create === 'function') {
+                Promise.resolve(api.tabs.create({ url })).catch(() => window.open(url, '_blank'));
+            } else {
+                window.open(url, '_blank');
+            }
         };
         pill.addEventListener('click', open);
         pill.addEventListener('keydown', event => {
@@ -1470,32 +1439,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const locked = isUiLocked();
         const resolveProfileTypeFromTabs = async () => {
             try {
-                const tabsApi = (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function')
-                    ? chrome.tabs
-                    : ((typeof browser !== 'undefined' && browser.tabs && typeof browser.tabs.query === 'function') ? browser.tabs : null);
-                if (!tabsApi) return 'main';
+                const tabsApi = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.tabs;
+                if (!tabsApi || typeof tabsApi.query !== 'function') return 'main';
 
-                const tabs = await new Promise(resolve => {
-                    try {
-                        const maybePromise = tabsApi.query({ active: true, currentWindow: true }, (result) => {
-                            resolve(result);
-                        });
-                        if (maybePromise && typeof maybePromise.then === 'function') {
-                            maybePromise.then(resolve).catch(() => resolve([]));
-                        }
-                    } catch (e) {
-                        try {
-                            const maybePromise = tabsApi.query({ active: true, currentWindow: true });
-                            if (maybePromise && typeof maybePromise.then === 'function') {
-                                maybePromise.then(resolve).catch(() => resolve([]));
-                            } else {
-                                resolve(Array.isArray(maybePromise) ? maybePromise : []);
-                            }
-                        } catch (e2) {
-                            resolve([]);
-                        }
-                    }
-                });
+                const tabs = (await tabsApi.query({ active: true, currentWindow: true })) || [];
 
                 const url = String(tabs && tabs[0] && tabs[0].url ? tabs[0].url : '');
                 if (url && /^(https?:\/\/)?([^\/]+\.)?youtubekids\.com\b/i.test(url)) {
@@ -2356,9 +2303,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         // where the existing create flow and its PIN gate run.
         const openOptions = query => {
             try {
-                const api = typeof chrome !== 'undefined' ? chrome : browser;
-                const url = api.runtime.getURL(`html/tab-view.html?view=sync&${query}`);
-                if (api.tabs?.create) api.tabs.create({ url }); else window.open(url, '_blank');
+                const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+                const url = api?.runtime?.getURL ? api.runtime.getURL(`html/tab-view.html?view=sync&${query}`) : `html/tab-view.html?view=sync&${query}`;
+                if (typeof api?.tabs?.create === 'function') {
+                    Promise.resolve(api.tabs.create({ url })).catch(() => window.open(url, '_blank'));
+                } else {
+                    window.open(url, '_blank');
+                }
                 window.close?.();
             } catch (e) { }
         };
@@ -2458,7 +2409,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             watch.textContent = popupUiText('askParent.answerWatch', 'Watch now');
             watch.addEventListener('click', async () => {
                 await done();
-                try { chrome.tabs.create({ url: `https://www.youtube.com/watch?v=${encodeURIComponent(answer.videoId)}` }); } catch (e) {}
+                try {
+                    const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+                    await api?.tabs?.create?.({ url: `https://www.youtube.com/watch?v=${encodeURIComponent(answer.videoId)}` });
+                } catch (e) {}
             });
             actions.appendChild(watch);
         }
@@ -2497,9 +2451,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         open.className = 'btn-primary';
         open.textContent = popupUiText('askParent.answer', 'Answer');
         open.addEventListener('click', () => {
-            const api = (typeof chrome !== 'undefined' && chrome.runtime) ? chrome : (typeof browser !== 'undefined' ? browser : null);
+            const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
             const url = api?.runtime?.getURL ? api.runtime.getURL('html/tab-view.html?view=dashboard') : 'html/tab-view.html?view=dashboard';
-            try { api.tabs.create({ url }); } catch (e) { window.open(url, '_blank', 'noopener,noreferrer'); }
+            if (typeof api?.tabs?.create === 'function') {
+                Promise.resolve(api.tabs.create({ url })).catch(() => window.open(url, '_blank', 'noopener,noreferrer'));
+            } else {
+                window.open(url, '_blank', 'noopener,noreferrer');
+            }
             try { window.close(); } catch (e) {}
         });
         row.append(words, open);
@@ -2967,21 +2925,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Open in tab
     if (openInTabBtn) {
         openInTabBtn.addEventListener('click', () => {
-            const runtimeApi = (typeof chrome !== 'undefined' && chrome.runtime)
-                ? chrome
-                : ((typeof browser !== 'undefined' && browser.runtime) ? browser : null);
-            const tabsApi = (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function')
-                ? chrome.tabs
-                : ((typeof browser !== 'undefined' && browser.tabs && typeof browser.tabs.create === 'function') ? browser.tabs : null);
-            const url = runtimeApi?.runtime?.getURL ? runtimeApi.runtime.getURL('html/tab-view.html') : 'html/tab-view.html';
-            if (tabsApi && typeof tabsApi.create === 'function') {
+            const api = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+            const url = api?.runtime?.getURL ? api.runtime.getURL('html/tab-view.html') : 'html/tab-view.html';
+            if (typeof api?.tabs?.create === 'function') {
                 try {
-                    const maybePromise = tabsApi.create({ url });
-                    if (maybePromise && typeof maybePromise.catch === 'function') {
-                        maybePromise.catch(() => {
-                            window.open(url, '_blank', 'noopener,noreferrer');
-                        });
-                    }
+                    Promise.resolve(api.tabs.create({ url })).catch(() => {
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                    });
                 } catch (e) {
                     window.open(url, '_blank', 'noopener,noreferrer');
                 }

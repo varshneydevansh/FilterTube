@@ -208,26 +208,23 @@ function createStateManagerRuntime({ response = null, channels = [], profilesV4:
         lastError: null,
         sendMessage(message, callback) {
           runtimeMessages.push(clone(message));
+          const reply = (value) => (typeof callback === 'function' ? (callback(value), undefined) : Promise.resolve(value));
           if (message.action === 'FilterTube_StartImportedChannelEnrichment') {
             importedPaused = false;
-            callback?.(clone(importedStatus(message)));
-            return;
+            return reply(clone(importedStatus(message)));
           }
           if (message.action === 'FilterTube_ResumeImportedChannelEnrichment') {
             if (message.unpause === true) importedPaused = false;
-            callback?.(clone(importedStatus(message)));
-            return;
+            return reply(clone(importedStatus(message)));
           }
           if (message.action === 'FilterTube_PauseImportedChannelEnrichment') {
             importedPaused = true;
-            callback?.(clone(importedStatus(message)));
-            return;
+            return reply(clone(importedStatus(message)));
           }
           if (message.action === 'FilterTube_GetImportedChannelEnrichmentStatus') {
-            callback?.(clone(importedStatus(message)));
-            return;
+            return reply(clone(importedStatus(message)));
           }
-          callback?.(clone(response || {
+          return reply(clone(response || {
             success: true,
             channelData: {
               id: message.input,

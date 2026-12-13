@@ -382,46 +382,50 @@ document.addEventListener('DOMContentLoaded', initializeHelpSearch);
 
 // Read-only view of the active profile's FilterTube playlists. Editing lives in the apps.
 const DASHBOARD_LOCAL_PLAYLISTS_KEY = 'ftLocalPlaylistsV1';
-function renderDashboardLocalPlaylists() {
+async function renderDashboardLocalPlaylists() {
     const section = document.getElementById('dashboardLocalPlaylists');
     const list = document.getElementById('dashboardLocalPlaylistsList');
     const contract = window.FilterTubeLocalPlaylists;
-    const storage = (typeof chrome !== 'undefined' && chrome.storage?.local) || null;
+    const storage = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local || null;
     if (!section || !list || !contract || !storage) return;
-    storage.get([DASHBOARD_LOCAL_PLAYLISTS_KEY, 'ftProfilesV4'], data => {
-        let lists = [];
-        try {
-            const activeId = data?.ftProfilesV4?.activeProfileId || 'default';
-            const raw = data?.[DASHBOARD_LOCAL_PLAYLISTS_KEY];
-            lists = typeof raw === 'string'
-                ? contract.decode(raw).filter(playlist => playlist.profileId === activeId && !contract.isDeleted(playlist))
-                : [];
-        } catch (e) {
-            lists = [];
-        }
-        list.replaceChildren(...lists.map(playlist => {
-            const row = document.createElement('li');
-            row.className = 'dashboard-local-playlists__item';
-            const name = document.createElement('span');
-            name.className = 'dashboard-local-playlists__name';
-            // The local "Watch later" keeps its stored name for sync; screens call it Saved (Android LocalPlaylist.displayName).
-            name.textContent = contract.isWatchLater?.(playlist)
-                ? (window.UIComponents?.neutralizePlatformLabel?.('Watch later') || 'Saved')
-                : playlist.name;
-            const meta = document.createElement('span');
-            meta.className = 'dashboard-local-playlists__meta';
-            const count = contract.entries(playlist).length;
-            meta.textContent = (playlist.surface === 'kids' ? 'Kids · ' : '') + (count === 1 ? '1 item' : `${count} items`);
-            row.append(name, meta);
-            return row;
-        }));
-        section.hidden = lists.length === 0;
-    });
+    let data = {};
+    try {
+        data = (await storage.get([DASHBOARD_LOCAL_PLAYLISTS_KEY, 'ftProfilesV4'])) || {};
+    } catch (e) {
+        return;
+    }
+    let lists = [];
+    try {
+        const activeId = data?.ftProfilesV4?.activeProfileId || 'default';
+        const raw = data?.[DASHBOARD_LOCAL_PLAYLISTS_KEY];
+        lists = typeof raw === 'string'
+            ? contract.decode(raw).filter(playlist => playlist.profileId === activeId && !contract.isDeleted(playlist))
+            : [];
+    } catch (e) {
+        lists = [];
+    }
+    list.replaceChildren(...lists.map(playlist => {
+        const row = document.createElement('li');
+        row.className = 'dashboard-local-playlists__item';
+        const name = document.createElement('span');
+        name.className = 'dashboard-local-playlists__name';
+        // The local "Watch later" keeps its stored name for sync; screens call it Saved (Android LocalPlaylist.displayName).
+        name.textContent = contract.isWatchLater?.(playlist)
+            ? (window.UIComponents?.neutralizePlatformLabel?.('Watch later') || 'Saved')
+            : playlist.name;
+        const meta = document.createElement('span');
+        meta.className = 'dashboard-local-playlists__meta';
+        const count = contract.entries(playlist).length;
+        meta.textContent = (playlist.surface === 'kids' ? 'Kids · ' : '') + (count === 1 ? '1 item' : `${count} items`);
+        row.append(name, meta);
+        return row;
+    }));
+    section.hidden = lists.length === 0;
 }
 document.addEventListener('DOMContentLoaded', () => {
     renderDashboardLocalPlaylists();
     try {
-        chrome.storage.onChanged.addListener((changes, area) => {
+        (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.onChanged?.addListener((changes, area) => {
             if (area === 'local' && (changes[DASHBOARD_LOCAL_PLAYLISTS_KEY] || changes.ftProfilesV4)) renderDashboardLocalPlaylists();
         });
     } catch (e) {
@@ -825,35 +829,32 @@ function initializeDashboardHelpBubbles() {
 }
 
 async function initializeAndroidClosedTestingInvite() {
-    const getFromChromeStorage = (key) => new Promise((resolve) => {
-        try {
-            chrome.storage.local.get(key, (result) => {
-                try {
-                    if (chrome.runtime?.lastError) {
-                        resolve(null);
-                        return;
-                    }
-                } catch (e) {
-                }
-                resolve(result || {});
-            });
-        } catch (e) {
-            resolve(null);
-        }
-    });
+    const getExtStorageLocal = () => (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local || null;
 
-    const setInChromeStorage = (payload) => new Promise((resolve) => {
+    const getFromExtStorage = async (key) => {
         try {
-            chrome.storage.local.set(payload, () => resolve());
+            const storageLocal = getExtStorageLocal();
+            if (!storageLocal?.get) return null;
+            const result = await storageLocal.get(key);
+            return result || {};
         } catch (e) {
-            resolve();
+            return null;
         }
-    });
+    };
+
+    const setInExtStorage = async (payload) => {
+        try {
+            const storageLocal = getExtStorageLocal();
+            if (!storageLocal?.set) return;
+            await storageLocal.set(payload);
+        } catch (e) {
+        }
+    };
 
     const getDismissed = async () => {
         try {
-            if (typeof chrome !== 'undefined' && chrome?.storage?.local?.get) {
-                const result = await getFromChromeStorage(ANDROID_CLOSED_TESTING_INVITE_DISMISSED_KEY);
+            if (getExtStorageLocal()?.get) {
+                const result = await getFromExtStorage(ANDROID_CLOSED_TESTING_INVITE_DISMISSED_KEY);
                 return result?.[ANDROID_CLOSED_TESTING_INVITE_DISMISSED_KEY] === true;
             }
         } catch (e) {
@@ -867,8 +868,8 @@ async function initializeAndroidClosedTestingInvite() {
 
     const setDismissed = async () => {
         try {
-            if (typeof chrome !== 'undefined' && chrome?.storage?.local?.set) {
-                await setInChromeStorage({ [ANDROID_CLOSED_TESTING_INVITE_DISMISSED_KEY]: true });
+            if (getExtStorageLocal()?.set) {
+                await setInExtStorage({ [ANDROID_CLOSED_TESTING_INVITE_DISMISSED_KEY]: true });
                 return;
             }
         } catch (e) {
@@ -21814,28 +21815,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function getBrowserPermissionsApi() {
-        const api = globalThis.chrome?.permissions || globalThis.browser?.permissions;
+        const api = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.permissions;
         return api && typeof api === 'object' ? api : null;
     }
 
-    function callBrowserPermissionMethod(method, payload) {
-        return new Promise((resolve, reject) => {
-            try {
-                const maybePromise = method(payload, (result) => {
-                    const lastError = globalThis.chrome?.runtime?.lastError;
-                    if (lastError) {
-                        reject(new Error(lastError.message || 'permission_request_failed'));
-                        return;
-                    }
-                    resolve(result === true);
-                });
-                if (maybePromise && typeof maybePromise.then === 'function') {
-                    maybePromise.then(result => resolve(result === true)).catch(reject);
-                }
-            } catch (error) {
-                reject(error);
-            }
-        });
+    async function callBrowserPermissionMethod(method, payload) {
+        const result = await method(payload);
+        return result === true;
     }
 
     async function ensureManagedPickupEndpointPermission(endpointUrl, label) {
@@ -26317,9 +26303,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     try {
-        const storageApi = (typeof browser !== 'undefined' && browser.storage?.onChanged)
-            ? browser.storage
-            : ((typeof chrome !== 'undefined' && chrome.storage?.onChanged) ? chrome.storage : null);
+        const storageApi = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage;
         storageApi?.onChanged?.addListener?.((changes, area) => {
             if (area === 'local' && changes?.ftAskParentV1) {
                 scheduleStudyFamilySend();
@@ -27592,16 +27576,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // InternetSyncRelayConsent): the first use asks once, device-wide, with Continue / Not now.
     const INTERNET_SYNC_CONSENT_KEY = 'ftInternetSyncConsentV1';
     async function ensureInternetSyncConsent() {
-        const storageLocal = (typeof browser !== 'undefined' && browser.storage?.local)
-            ? browser.storage.local
-            : ((typeof chrome !== 'undefined' && chrome.storage?.local) ? chrome.storage.local : null);
+        const storageLocal = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local || null;
         try {
-            const items = storageLocal
-                ? await new Promise(resolve => {
-                    const maybe = storageLocal.get([INTERNET_SYNC_CONSENT_KEY], resolve);
-                    if (maybe && typeof maybe.then === 'function') maybe.then(resolve, () => resolve({}));
-                })
-                : {};
+            const items = storageLocal ? ((await storageLocal.get([INTERNET_SYNC_CONSENT_KEY])) || {}) : {};
             if (items?.[INTERNET_SYNC_CONSENT_KEY]?.accepted === true) return true;
         } catch (e) {
         }
@@ -27614,10 +27591,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!accepted) return false;
         try {
             if (storageLocal) {
-                await new Promise(resolve => {
-                    const maybe = storageLocal.set({ [INTERNET_SYNC_CONSENT_KEY]: { accepted: true, at: Date.now() } }, resolve);
-                    if (maybe && typeof maybe.then === 'function') maybe.then(resolve, () => resolve());
-                });
+                await storageLocal.set({ [INTERNET_SYNC_CONSENT_KEY]: { accepted: true, at: Date.now() } });
             }
         } catch (e) {
         }
@@ -33605,7 +33579,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return tabStudyLoad;
     }
     try {
-        const storageApi = (typeof chrome !== 'undefined' && chrome.storage) || (typeof browser !== 'undefined' && browser.storage);
+        const storageApi = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage;
         storageApi?.onChanged?.addListener?.((changes, area) => {
             if (area === 'local' && (changes.ftStudyRuntimeV1 || changes.ftProfilesV4)) refreshTabStudyState();
         });

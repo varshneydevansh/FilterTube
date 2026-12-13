@@ -22,13 +22,16 @@ const StateManager = (() => {
         return false;
     }
 
+    const getExtApi = () => globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+
     function scheduleAutoBackup(triggerType, delay = 1000) {
         try {
             const action = 'FilterTube_ScheduleAutoBackup';
             const trigger = typeof triggerType === 'string' ? triggerType : 'unknown';
+            const extApi = getExtApi();
 
-            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                chrome.runtime.sendMessage({ action, triggerType: trigger, delay }, () => {
+            if (typeof extApi?.runtime?.sendMessage === 'function') {
+                Promise.resolve(extApi.runtime.sendMessage({ action, triggerType: trigger, delay })).catch(() => {
                     // ignore errors; backups should be best-effort
                 });
                 return;
@@ -582,37 +585,22 @@ const StateManager = (() => {
             || source === 'blocktube-channel-name';
     };
 
-    const sendImportedChannelEnrichmentCommand = (action, payload = {}) => new Promise((resolve) => {
-        const runtimeApi = (typeof browser !== 'undefined' && browser.runtime && typeof browser.runtime.sendMessage === 'function')
-            ? browser
-            : ((typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') ? chrome : null);
-        if (!runtimeApi) {
-            resolve({ ok: false, error: 'background_unavailable', errorCode: 'background_unavailable' });
-            return;
+    const sendImportedChannelEnrichmentCommand = async (action, payload = {}) => {
+        const extApi = getExtApi();
+        if (typeof extApi?.runtime?.sendMessage !== 'function') {
+            return { ok: false, error: 'background_unavailable', errorCode: 'background_unavailable' };
         }
-
-        let settled = false;
-        const finish = (response) => {
-            if (settled) return;
-            settled = true;
-            resolve(response || { ok: false, error: 'background_unavailable', errorCode: 'background_unavailable' });
-        };
         try {
-            const message = { action, ...payload };
-            const maybePromise = typeof browser !== 'undefined' && runtimeApi === browser
-                ? runtimeApi.runtime.sendMessage(message)
-                : runtimeApi.runtime.sendMessage(message, finish);
-            if (maybePromise && typeof maybePromise.then === 'function') {
-                maybePromise.then(finish).catch(() => finish(null));
-            }
+            const response = await extApi.runtime.sendMessage({ action, ...payload });
+            return response || { ok: false, error: 'background_unavailable', errorCode: 'background_unavailable' };
         } catch (error) {
-            finish({
+            return {
                 ok: false,
                 error: error?.message || 'background_unavailable',
                 errorCode: 'background_unavailable'
-            });
+            };
         }
-    });
+    };
 
     const startImportedChannelEnrichment = (options = {}) => sendImportedChannelEnrichmentCommand(
         'FilterTube_StartImportedChannelEnrichment',
@@ -853,19 +841,7 @@ const StateManager = (() => {
             });
         }
 
-        chrome.runtime.sendMessage({
-            type: 'addFilteredChannel',
-            input: task.input,
-            filterAll: false,
-            collaborationWith: null,
-            collaborationGroupId: null,
-            displayHandle: task.handleDisplay,
-            canonicalHandle: task.canonicalHandle,
-            channelName: null,
-            customUrl: task.customUrl,
-            source: task.source || null,
-            profile: task.profile || 'main'
-        }, () => {
+        const finishEnrichmentStep = () => {
             channelEnrichmentProcessedThisSession++;
             // throttle to avoid hammering
             const durationMs = Date.now() - startedAt;
@@ -882,7 +858,22 @@ const StateManager = (() => {
                 isEnriching = false;
                 processChannelEnrichmentQueue();
             }, delayMs);
-        });
+        };
+
+        const extApi = getExtApi();
+        Promise.resolve(extApi?.runtime?.sendMessage?.({
+            type: 'addFilteredChannel',
+            input: task.input,
+            filterAll: false,
+            collaborationWith: null,
+            collaborationGroupId: null,
+            displayHandle: task.handleDisplay,
+            canonicalHandle: task.canonicalHandle,
+            channelName: null,
+            customUrl: task.customUrl,
+            source: task.source || null,
+            profile: task.profile || 'main'
+        })).catch(() => {}).finally(finishEnrichmentStep);
     }
 
     // ============================================================================
@@ -1254,7 +1245,7 @@ const StateManager = (() => {
 
         try {
             const action = listKey === 'whitelistChannels' ? 'FilterTube_KidsWhitelistChannel' : 'FilterTube_KidsBlockChannel';
-            const response = await chrome.runtime.sendMessage({
+            const response = await getExtApi()?.runtime?.sendMessage({
                 action,
                 channel: {
                     originalInput: rawValue,
@@ -1619,11 +1610,11 @@ const StateManager = (() => {
      */
     function broadcastSettings(compiledSettings, profile = 'main') {
         try {
-            chrome.runtime?.sendMessage({
+            Promise.resolve(getExtApi()?.runtime?.sendMessage?.({
                 action: 'FilterTube_ApplySettings',
                 settings: compiledSettings,
                 profile: profile
-            });
+            })).catch(() => {});
         } catch (e) {
         }
     }
@@ -1633,18 +1624,19 @@ const StateManager = (() => {
      * Used for Kids profile actions where we don't compile locally in StateManager.
      */
     async function requestRefresh(profile = 'main') {
-        return new Promise((resolve) => {
-            chrome.runtime?.sendMessage({
+        try {
+            const compiled = await getExtApi()?.runtime?.sendMessage?.({
                 action: 'getCompiledSettings',
                 profileType: profile,
                 forceRefresh: true
-            }, (compiled) => {
-                if (compiled && !compiled.error) {
-                    broadcastSettings(compiled, profile);
-                }
-                resolve(compiled);
             });
-        });
+            if (compiled && !compiled.error) {
+                broadcastSettings(compiled, profile);
+            }
+            return compiled;
+        } catch (e) {
+            return undefined;
+        }
     }
 
     function delay(ms) {
@@ -1652,61 +1644,28 @@ const StateManager = (() => {
     }
 
     async function sendMessageToTab(tabId, payload) {
-        return new Promise((resolve) => {
-            try {
-                const tabsApi = (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.sendMessage === 'function')
-                    ? chrome.tabs
-                    : ((typeof browser !== 'undefined' && browser.tabs && typeof browser.tabs.sendMessage === 'function') ? browser.tabs : null);
-                if (!tabsApi || !Number.isFinite(tabId)) {
-                    resolve({ response: null, errorCode: 'tab_api_unavailable', errorMessage: 'Tab messaging unavailable' });
-                    return;
-                }
-
-                let settled = false;
-                const finish = (value) => {
-                    if (settled) return;
-                    settled = true;
-                    resolve(value);
-                };
-                const handleRuntimeError = (error) => {
-                    const message = typeof error?.message === 'string' ? error.message.trim() : '';
-                    let errorCode = 'tab_send_failed';
-                    if (/Receiving end does not exist/i.test(message)) {
-                        errorCode = 'receiver_unavailable';
-                    } else if (/No tab with id/i.test(message)) {
-                        errorCode = 'tab_missing';
-                    }
-                    finish({
-                        response: null,
-                        errorCode,
-                        errorMessage: message || 'Failed to reach YouTube tab'
-                    });
-                };
-
-                const maybePromise = tabsApi.sendMessage(tabId, payload, (response) => {
-                    const err = (typeof chrome !== 'undefined' && chrome.runtime)
-                        ? chrome.runtime.lastError
-                        : ((typeof browser !== 'undefined' && browser.runtime) ? browser.runtime.lastError : null);
-                    if (err) {
-                        handleRuntimeError(err);
-                        return;
-                    }
-                    finish({ response: response || null, errorCode: '', errorMessage: '' });
-                });
-
-                if (maybePromise && typeof maybePromise.then === 'function') {
-                    maybePromise
-                        .then((response) => finish({ response: response || null, errorCode: '', errorMessage: '' }))
-                        .catch((error) => handleRuntimeError(error));
-                }
-            } catch (e) {
-                resolve({
-                    response: null,
-                    errorCode: 'tab_send_failed',
-                    errorMessage: e?.message || 'Failed to reach YouTube tab'
-                });
+        try {
+            const tabsApi = getExtApi()?.tabs;
+            if (!tabsApi || typeof tabsApi.sendMessage !== 'function' || !Number.isFinite(tabId)) {
+                return { response: null, errorCode: 'tab_api_unavailable', errorMessage: 'Tab messaging unavailable' };
             }
-        });
+
+            const response = await tabsApi.sendMessage(tabId, payload);
+            return { response: response || null, errorCode: '', errorMessage: '' };
+        } catch (error) {
+            const message = typeof error?.message === 'string' ? error.message.trim() : '';
+            let errorCode = 'tab_send_failed';
+            if (/Receiving end does not exist/i.test(message)) {
+                errorCode = 'receiver_unavailable';
+            } else if (/No tab with id|Invalid tab ID/i.test(message)) {
+                errorCode = 'tab_missing';
+            }
+            return {
+                response: null,
+                errorCode,
+                errorMessage: message || 'Failed to reach YouTube tab'
+            };
+        }
     }
 
     async function getActiveProfileContext() {
@@ -2111,7 +2070,7 @@ const StateManager = (() => {
         try {
             const useAllowList = options.targetList === 'allow' || (options.targetList !== 'block' && state.mode === 'whitelist');
             const action = useAllowList ? 'addWhitelistChannelPersistent' : 'addChannelPersistent';
-            const response = await chrome.runtime.sendMessage({
+            const response = await getExtApi()?.runtime?.sendMessage({
                 action,
                 input: rawValue
             });
@@ -2272,10 +2231,8 @@ const StateManager = (() => {
         }
 
         try {
-            const runtimeApi = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function')
-                ? chrome
-                : ((typeof browser !== 'undefined' && browser.runtime && typeof browser.runtime.sendMessage === 'function') ? browser : null);
-            if (!runtimeApi) {
+            const extApi = getExtApi();
+            if (typeof extApi?.runtime?.sendMessage !== 'function') {
                 return {
                     success: false,
                     error: 'Background runtime unavailable',
@@ -2283,7 +2240,7 @@ const StateManager = (() => {
                 };
             }
 
-            const response = await runtimeApi.runtime.sendMessage({
+            const response = await extApi.runtime.sendMessage({
                 action: 'FilterTube_BatchImportWhitelistChannels',
                 requestId,
                 targetProfileId,
@@ -2524,7 +2481,7 @@ const StateManager = (() => {
         state.channelMap[key] = value;
 
         try {
-            await chrome.storage?.local.set({ channelMap: state.channelMap });
+            await getExtApi()?.storage?.local?.set({ channelMap: state.channelMap });
         } catch (error) {
             console.warn('StateManager: Error persisting channel map', error);
         }
@@ -2867,7 +2824,8 @@ const StateManager = (() => {
      * Handle storage changes from other contexts
      */
     function setupStorageListener() {
-        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+        const storageOnChanged = getExtApi()?.storage?.onChanged;
+        if (storageOnChanged) {
             let externalReloadTimer = 0;
             let externalReloadInFlight = false;
             let externalReloadPending = false;
@@ -2909,7 +2867,7 @@ const StateManager = (() => {
                 }, 150);
             };
 
-            chrome.storage.onChanged.addListener(async (changes, area) => {
+            storageOnChanged.addListener(async (changes, area) => {
                 if (area !== 'local' || isSaving) return;
 
                 const changedKeys = Object.keys(changes || {});

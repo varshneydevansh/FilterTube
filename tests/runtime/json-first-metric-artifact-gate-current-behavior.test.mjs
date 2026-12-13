@@ -196,7 +196,7 @@ test('current source separates debug timings product stats and fetch budgets fro
   assert.match(handleResolver, /resolvedHandleCache\.set\(cleanHandle, 'PENDING'\)/);
   assert.match(handleResolver, /response = await fetch\(path/);
 
-  assert.match(bridge, /chrome\.storage\.local\.get\(\['stats', 'statsBySurface'\]/);
+  assert.match(bridge, /storageLocal\.get\(\['stats', 'statsBySurface'\]/);
   assert.match(bridge, /element\.setAttribute\('data-filtertube-time-saved'/);
   assert.match(bridge, /const statsBySurface = \{/);
   assert.match(bridge, /payload\.stats = nextStats/);

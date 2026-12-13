@@ -10,7 +10,7 @@ const repoRoot = process.cwd();
 const docPath = 'docs/audit/FILTERTUBE_QUICK_BLOCK_HOVER_LIFECYCLE_TIMER_BOUNDARY_CURRENT_BEHAVIOR_2026-05-23.md';
 
 const sourceFingerprints = {
-  'js/content/block_channel.js': [3361, 135050, 'f2a02886a83d64d93186cd1f0c1f300683ae49754b928d2e0329fd1a88d8f2c9']
+  'js/content/block_channel.js': [3362, 135229, '5f90611248d5ec702813abfc3bc188ad480d5531d738688e314be5b3cba96588']
 };
 
 const blockSpecs = {

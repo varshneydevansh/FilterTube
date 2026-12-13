@@ -214,7 +214,7 @@ test('privileged and fallback extension open surfaces remain split today', () =>
   assert.match(releaseBlock, /window\.open\(targetLink, '_blank', 'noopener'\)/);
   assert.match(releaseBlock, /location\.href = targetLink/);
 
-  assert.match(popupOpenBlock, /runtimeApi\.runtime\.getURL\('html\/tab-view\.html/);
+  assert.match(popupOpenBlock, /api\.runtime\.getURL\('html\/tab-view\.html/);
   assert.match(popupOpenBlock, /window\.open\(url, '_blank', 'noopener,noreferrer'\)/);
   assert.match(supportBlock, /const url = 'https:\/\/ko-fi\.com\/filtertube'/);
   assert.match(supportBlock, /runtimeAPI\.tabs\.create\(\{ url \}\)/);

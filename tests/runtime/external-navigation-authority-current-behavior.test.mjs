@@ -144,12 +144,13 @@ test('popup internal tab opens use runtime getURL but still have window.open fal
     'if (toggleEnabledBrandBtn) {'
   );
 
-  assert.match(contentControlsBlock, /runtimeApi\.runtime\.getURL\('html\/tab-view\.html\?view=kids&section=content'\)/);
-  assert.match(contentControlsBlock, /runtimeApi\.runtime\.getURL\('html\/tab-view\.html\?view=filters&section=categories'\)/);
-  assert.match(contentControlsBlock, /tabsApi\.create\(\{ url \}\)/);
+  assert.match(contentControlsBlock, /'html\/tab-view\.html\?view=kids&section=content'/);
+  assert.match(contentControlsBlock, /api\.runtime\.getURL\(relativeUrl\)/);
+  assert.match(contentControlsBlock, /'html\/tab-view\.html\?view=filters&section=categories'/);
+  assert.match(contentControlsBlock, /api\.tabs\.create\(\{ url \}\)/);
   assert.match(contentControlsBlock, /window\.open\(url, '_blank', 'noopener,noreferrer'\)/);
-  assert.match(openInTabBlock, /runtimeApi\.runtime\.getURL\('html\/tab-view\.html'\)/);
-  assert.match(openInTabBlock, /tabsApi\.create\(\{ url \}\)/);
+  assert.match(openInTabBlock, /api\.runtime\.getURL\('html\/tab-view\.html'\)/);
+  assert.match(openInTabBlock, /api\.tabs\.create\(\{ url \}\)/);
   assert.match(openInTabBlock, /window\.open\(url, '_blank', 'noopener,noreferrer'\)/);
 });
 

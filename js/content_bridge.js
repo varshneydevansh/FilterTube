@@ -4647,11 +4647,13 @@ function applyCollaboratorsByVideoId(videoId, collaborators, options = {}) {
 }
 
 // Initialize stats from storage
-function initializeStats() {
-    if (statsInitialized || !chrome || !chrome.storage) return;
+async function initializeStats() {
+    const storageLocal = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local;
+    if (statsInitialized || !storageLocal) return;
     statsInitialized = true;
 
-    chrome.storage.local.get(['stats', 'statsBySurface'], (result) => {
+    try {
+        const result = (await storageLocal.get(['stats', 'statsBySurface'])) || {};
         const today = new Date().toDateString();
 
         const surface = getStatsSurfaceKey();
@@ -4674,7 +4676,8 @@ function initializeStats() {
             statsTotalSeconds = 0;
             statsLastDate = today;
         }
-    });
+    } catch (e) {
+    }
 }
 
 /**
@@ -4876,12 +4879,13 @@ function saveStats() {
     enqueue(flushStatsToStorage);
 }
 
-function flushStatsToStorage() {
+async function flushStatsToStorage() {
     statsSaveScheduled = false;
     if (!statsSavePending || statsSaveInFlight) return;
 
     statsSavePending = false;
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+    const storageLocal = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local;
+    if (!storageLocal) return;
 
     statsSaveInFlight = true;
     const surface = getStatsSurfaceKey();
@@ -4901,48 +4905,44 @@ function flushStatsToStorage() {
         const logKey = globalThis.FilterTubeHiddenLog?.KEY;
         const logItems = pendingHiddenLog;
         pendingHiddenLog = [];
-        chrome.storage.local.get(logKey && logItems.length ? ['stats', 'statsBySurface', logKey] : ['stats', 'statsBySurface'], (result) => {
-            const safeResult = result && typeof result === 'object' ? result : {};
-            const existingBySurface = (safeResult.statsBySurface && typeof safeResult.statsBySurface === 'object' && !Array.isArray(safeResult.statsBySurface))
-                ? safeResult.statsBySurface
-                : {};
+        const result = await storageLocal.get(logKey && logItems.length ? ['stats', 'statsBySurface', logKey] : ['stats', 'statsBySurface']);
+        const safeResult = result && typeof result === 'object' ? result : {};
+        const existingBySurface = (safeResult.statsBySurface && typeof safeResult.statsBySurface === 'object' && !Array.isArray(safeResult.statsBySurface))
+            ? safeResult.statsBySurface
+            : {};
 
-            // The running total adds this tab's change to what storage holds, so tabs never overwrite each
-            // other's counts and the daily reset leaves it alone. The first write seeds it with today's count.
-            const previousEntry = (existingBySurface[surface] && typeof existingBySurface[surface] === 'object')
-                ? existingBySurface[surface]
-                : (surface === 'main' && safeResult.stats && typeof safeResult.stats === 'object' ? safeResult.stats : {});
-            const previousTotal = Number.isFinite(Number(previousEntry.totalHiddenCount))
-                ? Number(previousEntry.totalHiddenCount)
-                : Math.max(0, Number(previousEntry.hiddenCount) || 0);
-            nextStats.totalHiddenCount = Math.max(0, previousTotal + statsTotalHiddenDelta);
-            statsTotalHiddenDelta = 0;
-            const previousSaved = Number.isFinite(Number(previousEntry.totalSavedSeconds))
-                ? Number(previousEntry.totalSavedSeconds)
-                : Math.max(0, Number(previousEntry.savedSeconds) || 0);
-            nextStats.totalSavedSeconds = Math.max(0, previousSaved + statsTotalSavedDelta);
-            statsTotalSavedDelta = 0;
+        // The running total adds this tab's change to what storage holds, so tabs never overwrite each
+        // other's counts and the daily reset leaves it alone. The first write seeds it with today's count.
+        const previousEntry = (existingBySurface[surface] && typeof existingBySurface[surface] === 'object')
+            ? existingBySurface[surface]
+            : (surface === 'main' && safeResult.stats && typeof safeResult.stats === 'object' ? safeResult.stats : {});
+        const previousTotal = Number.isFinite(Number(previousEntry.totalHiddenCount))
+            ? Number(previousEntry.totalHiddenCount)
+            : Math.max(0, Number(previousEntry.hiddenCount) || 0);
+        nextStats.totalHiddenCount = Math.max(0, previousTotal + statsTotalHiddenDelta);
+        statsTotalHiddenDelta = 0;
+        const previousSaved = Number.isFinite(Number(previousEntry.totalSavedSeconds))
+            ? Number(previousEntry.totalSavedSeconds)
+            : Math.max(0, Number(previousEntry.savedSeconds) || 0);
+        nextStats.totalSavedSeconds = Math.max(0, previousSaved + statsTotalSavedDelta);
+        statsTotalSavedDelta = 0;
 
-            const statsBySurface = {
-                ...existingBySurface,
-                [surface]: nextStats
-            };
+        const statsBySurface = {
+            ...existingBySurface,
+            [surface]: nextStats
+        };
 
-            const payload = { statsBySurface };
-            if (logKey && logItems.length) payload[logKey] = globalThis.FilterTubeHiddenLog.push(safeResult[logKey], logItems);
+        const payload = { statsBySurface };
+        if (logKey && logItems.length) payload[logKey] = globalThis.FilterTubeHiddenLog.push(safeResult[logKey], logItems);
 
-            // Back-compat: keep `stats` in sync for main.
-            if (surface === 'main') {
-                payload.stats = nextStats;
-            }
+        // Back-compat: keep `stats` in sync for main.
+        if (surface === 'main') {
+            payload.stats = nextStats;
+        }
 
-            try {
-                chrome.storage.local.set(payload, finishWrite);
-            } catch (e) {
-                finishWrite();
-            }
-        });
+        await storageLocal.set(payload);
     } catch (e) {
+    } finally {
         finishWrite();
     }
 }

@@ -1858,24 +1858,24 @@ async function runQuickBlockFallback(context, info, source = 'quickBlock') {
             if (typeof addChannelDirectly === 'function') {
                 result = await addChannelDirectly(input, false, otherChannels, targetGroup, metadata);
             } else {
-                result = await new Promise((resolve) => {
-                    chrome.runtime?.sendMessage({
-                        type: 'addFilteredChannel',
-                        input,
-                        filterAll: false,
-                        collaborationWith: otherChannels,
-                        collaborationGroupId: targetGroup,
-                        displayHandle: metadata.handleDisplay,
-                        canonicalHandle: metadata.canonicalHandle,
-                        channelName: metadata.channelName,
-                        channelLogo: metadata.channelLogo,
-                        customUrl: metadata.customUrl,
-                        alternateIds: metadata.alternateIds,
-                        videoId: metadata.videoId,
-                        source: metadata.source,
-                        profile: isKidsSite ? 'kids' : 'main'
-                    }, (response) => resolve(response || { success: false, error: 'No response from background' }));
+                const extApi = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+                const response = await extApi?.runtime?.sendMessage?.({
+                    type: 'addFilteredChannel',
+                    input,
+                    filterAll: false,
+                    collaborationWith: otherChannels,
+                    collaborationGroupId: targetGroup,
+                    displayHandle: metadata.handleDisplay,
+                    canonicalHandle: metadata.canonicalHandle,
+                    channelName: metadata.channelName,
+                    channelLogo: metadata.channelLogo,
+                    customUrl: metadata.customUrl,
+                    alternateIds: metadata.alternateIds,
+                    videoId: metadata.videoId,
+                    source: metadata.source,
+                    profile: isKidsSite ? 'kids' : 'main'
                 });
+                result = response || { success: false, error: 'No response from background' };
             }
         } catch (e) {
             result = { success: false, error: e?.message || 'Quick block failed' };
@@ -3007,30 +3007,31 @@ async function handleKidsNativeBlock(blockType = 'video', options = {}) {
         ? channelId
         : (safeHandle || safeCustomUrl || '');
 
-    chrome.runtime?.sendMessage({
-        action: 'FilterTube_KidsBlockChannel',
-        videoId: videoId || null,
-        channel: {
-            name: channelName || null,
-            id: channelId || '',
-            handle: safeHandle || null,
-            handleDisplay: safeHandle || null,
-            canonicalHandle: safeHandle || null,
-            customUrl: safeCustomUrl || null,
-            // Prefer stable identifiers (UC id / channel name). If unavailable, let background fall back to watch:<videoId>.
-            originalInput: originalInput || null,
-            source: blockType === 'channel' ? 'kidsNativeChannel' : 'kidsNativeVideo',
-            addedAt: Date.now()
-        }
-    }, (response) => {
-        if (chrome.runtime?.lastError) {
-            console.warn('FilterTube: Kids block message failed:', chrome.runtime.lastError.message);
-            return;
-        }
-        if (!response?.success) {
-            console.warn('FilterTube: Kids block message rejected:', response);
-        }
-    });
+    const extApi = globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome;
+    if (typeof extApi?.runtime?.sendMessage === 'function') {
+        Promise.resolve(extApi.runtime.sendMessage({
+            action: 'FilterTube_KidsBlockChannel',
+            videoId: videoId || null,
+            channel: {
+                name: channelName || null,
+                id: channelId || '',
+                handle: safeHandle || null,
+                handleDisplay: safeHandle || null,
+                canonicalHandle: safeHandle || null,
+                customUrl: safeCustomUrl || null,
+                // Prefer stable identifiers (UC id / channel name). If unavailable, let background fall back to watch:<videoId>.
+                originalInput: originalInput || null,
+                source: blockType === 'channel' ? 'kidsNativeChannel' : 'kidsNativeVideo',
+                addedAt: Date.now()
+            }
+        })).then((response) => {
+            if (!response?.success) {
+                console.warn('FilterTube: Kids block message rejected:', response);
+            }
+        }).catch((error) => {
+            console.warn('FilterTube: Kids block message failed:', error?.message || error);
+        });
+    }
 }
 
 /**

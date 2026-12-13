@@ -544,7 +544,9 @@ test('popup executable probes route resolution and Main/Kids video filter saves'
     chrome: {
       tabs: {
         query(queryInfo, callback) {
-          callback([{ url: 'https://www.youtubekids.com/watch?v=abc' }]);
+          const tabs = [{ url: 'https://www.youtubekids.com/watch?v=abc' }];
+          if (typeof callback === 'function') { callback(tabs); return undefined; }
+          return Promise.resolve(tabs);
         }
       }
     },

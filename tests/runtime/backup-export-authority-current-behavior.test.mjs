@@ -49,7 +49,7 @@ test('StateManager schedules backups through background or IO fallback after mut
   const scheduler = sliceBetween(source, 'function scheduleAutoBackup(triggerType, delay = 1000) {', '// ============================================================================');
 
   assert.match(scheduler, /const action = 'FilterTube_ScheduleAutoBackup'/);
-  assert.match(scheduler, /chrome\.runtime\.sendMessage\(\{ action, triggerType: trigger, delay \}/);
+  assert.match(scheduler, /extApi\.runtime\.sendMessage\(\{ action, triggerType: trigger, delay \}/);
   assert.match(scheduler, /window\.FilterTubeIO\.scheduleAutoBackup\(trigger, delay\)/);
   assert.match(source, /scheduleAutoBackup\('keyword_added'\)/);
   assert.match(source, /scheduleAutoBackup\('kids_keyword_added'\)/);

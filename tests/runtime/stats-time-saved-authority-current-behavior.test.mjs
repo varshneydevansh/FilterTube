@@ -108,7 +108,7 @@ test('content bridge stats currently use surface-aware storage plus legacy main 
     'function handleMediaPlayback(element, shouldHide) {'
   );
 
-  assert.match(init, /chrome\.storage\.local\.get\(\['stats', 'statsBySurface'\]/);
+  assert.match(init, /storageLocal\.get\(\['stats', 'statsBySurface'\]/);
   assert.match(init, /const surface = getStatsSurfaceKey\(\)/);
   assert.match(init, /const picked = \(bySurface\[surface\]/);
   assert.match(init, /const effective = picked \|\| \(surface === 'main' \? legacy : \{\}\)/);

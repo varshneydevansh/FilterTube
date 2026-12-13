@@ -239,12 +239,12 @@ test('StateManager channel additions choose background actions from Main and Kid
   const currentBlocks = blocks();
 
   assert.match(currentBlocks.stateManagerAddChannel, /const action = useAllowList \? 'addWhitelistChannelPersistent' : 'addChannelPersistent'/);
-  assert.match(currentBlocks.stateManagerAddChannel, /chrome\.runtime\.sendMessage\(\{/);
+  assert.match(currentBlocks.stateManagerAddChannel, /getExtApi\(\)\?\.runtime\?\.sendMessage\(\{/);
   assert.match(currentBlocks.stateManagerAddChannel, /action,/);
   assert.match(currentBlocks.stateManagerAddChannel, /await loadSettings\(\)/);
 
   assert.match(currentBlocks.stateManagerAddKidsChannel, /const action = listKey === 'whitelistChannels' \? 'FilterTube_KidsWhitelistChannel' : 'FilterTube_KidsBlockChannel'/);
-  assert.match(currentBlocks.stateManagerAddKidsChannel, /chrome\.runtime\.sendMessage\(\{/);
+  assert.match(currentBlocks.stateManagerAddKidsChannel, /getExtApi\(\)\?\.runtime\?\.sendMessage\(\{/);
   assert.match(currentBlocks.stateManagerAddKidsChannel, /source: 'user'/);
   assert.match(currentBlocks.stateManagerAddKidsChannel, /await loadSettings\(\)/);
 });

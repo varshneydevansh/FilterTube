@@ -159,9 +159,10 @@ test('external_navigation_authority_popup_internal_opens_use_runtime_geturl is l
     'if (toggleEnabledBrandBtn) {'
   );
 
-  assert.match(contentControlsBlock, /runtimeApi\.runtime\.getURL\('html\/tab-view\.html\?view=kids&section=content'\)/);
-  assert.match(contentControlsBlock, /runtimeApi\.runtime\.getURL\('html\/tab-view\.html\?view=filters&section=categories'\)/);
-  assert.match(openInTabBlock, /runtimeApi\.runtime\.getURL\('html\/tab-view\.html'\)/);
+  assert.match(contentControlsBlock, /'html\/tab-view\.html\?view=kids&section=content'/);
+  assert.match(contentControlsBlock, /api\.runtime\.getURL\(relativeUrl\)/);
+  assert.match(contentControlsBlock, /'html\/tab-view\.html\?view=filters&section=categories'/);
+  assert.match(openInTabBlock, /api\.runtime\.getURL\('html\/tab-view\.html'\)/);
   assert.match(contentControlsBlock + openInTabBlock, /window\.open\(url, '_blank', 'noopener,noreferrer'\)/);
   assert.doesNotMatch(contentControlsBlock + openInTabBlock, /externalNavigationAuthority|urlClass|fallbackPolicy/);
 });

@@ -179,11 +179,14 @@ function loadStateManagerRuntime({ profilesV4 }) {
         sendMessage(payload, callback) {
           const copied = clone(payload);
           messages.push(copied);
-          if (copied.action === 'getCompiledSettings') {
-            callback?.({ enabled: true, profileType: copied.profileType, filterKeywordsComments: [] });
-          } else {
-            callback?.({ ok: true });
+          const response = copied.action === 'getCompiledSettings'
+            ? { enabled: true, profileType: copied.profileType, filterKeywordsComments: [] }
+            : { ok: true };
+          if (typeof callback === 'function') {
+            callback(response);
+            return undefined;
           }
+          return Promise.resolve(response);
         },
         onMessage: { addListener() {} }
       },

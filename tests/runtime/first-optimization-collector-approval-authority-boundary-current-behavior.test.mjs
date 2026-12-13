@@ -281,7 +281,7 @@ test('collector approval current source anchors still expose measurement side-ef
   assert.ok(handleResolver.includes("resolvedHandleCache.set(cleanHandle, 'PENDING')"));
   assert.ok(background.includes('browserAPI.runtime.onMessage.addListener(function (request, sender, sendResponse)'));
   assert.ok(background.includes('browserAPI.runtime.onMessage.addListener((message, sender, sendResponse) =>'));
-  assert.ok(stateManager.includes('chrome.storage.onChanged.addListener(async (changes, area) =>'));
+  assert.ok(stateManager.includes('storageOnChanged.addListener(async (changes, area) =>'));
   assert.ok(stateManager.includes('externalReloadTimer = setTimeout(() =>'));
 });
 
