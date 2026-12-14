@@ -1463,6 +1463,9 @@
     }
 
     function shouldBypassYouTubeiNetworkResponse(dataName) {
+        if (!cachedSettings && isAdVoidEnabled() && isAdVoidContentPayload(dataName)) {
+            return false;
+        }
         if (!cachedSettings) {
             seedDebugLog(`⏭️ Passing through ${dataName} before JSON parse (settings not loaded)`);
             return true;
@@ -2325,7 +2328,7 @@
                     
                     // Normal processing for non-comment or non-hideAllComments requests
                     const processed = processWithEngine(jsonData, dataName);
-                    if (!hasNetworkJsonWork(cachedSettings)) {
+                    if (!hasNetworkJsonWork(cachedSettings) && !(isAdVoidEnabled() && isAdVoidContentPayload(dataName))) {
                         return response;
                     }
                     return new Response(JSON.stringify(processed), {
@@ -2428,8 +2431,11 @@
                         processSuggestionXhr(xhr);
                         return;
                     }
-                    if (!cachedSettings) return;
-                    if (cachedSettings.enabled === false) return;
+                    const adVoidBeforeSettings = !cachedSettings && isAdVoidEnabled();
+                    if (!adVoidBeforeSettings) {
+                        if (!cachedSettings) return;
+                        if (cachedSettings.enabled === false) return;
+                    }
 
                     const status = Number(xhr.status || 0);
                     if (status && status >= 400) return;
@@ -2463,7 +2469,7 @@
 
                     const processed = processWithEngine(jsonData, dataName);
                     if (!processed || typeof processed !== 'object') return;
-                    if (!hasNetworkJsonWork(cachedSettings)) {
+                    if (!hasNetworkJsonWork(cachedSettings) && !(isAdVoidEnabled() && isAdVoidContentPayload(dataName))) {
                         xhr.__filtertube_responseProcessed = true;
                         return;
                     }

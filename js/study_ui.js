@@ -2906,36 +2906,8 @@
             card.appendChild(el('p', 'ft-study-muted ft-app-controls-meta', metaBits.join(' · ')));
         }
 
-        // ---- Streaks summary ----
-        const streakBox = el('div', 'ft-app-controls-streak');
-        streakBox.setAttribute('data-ft-app-controls-streak', 'true');
-        const renderStreak = streak => {
-            streakBox.replaceChildren();
-            const days = Math.max(0, Math.floor(Number(streak?.currentDays) || 0));
-            const paused = streak?.paused === true;
-            const info = el('div', 'ft-app-controls-streak__copy');
-            info.appendChild(el('strong', 'ft-app-controls-streak__title', t('appControls.streakTitle', 'Focus streak')));
-            info.appendChild(el('span', 'ft-study-muted', days > 0
-                ? plural('appControls.streakDays', days, '{count} day within daily limits', '{count} days within daily limits')
-                : t('appControls.streakEmpty', 'Stay within your daily limits to start a streak.')));
-            streakBox.appendChild(info);
-            const badges = el('div', 'ft-app-controls-streak__badges');
-            if (days > 0) {
-                badges.appendChild(el('span', 'ft-note-chip', plural('appControls.streakChip', days, '{count} day', '{count} days')));
-            }
-            if (paused) {
-                badges.appendChild(el('span', 'ft-note-chip is-locked', t('appControls.streakPaused', 'Paused')));
-            }
-            if (badges.childNodes.length) streakBox.appendChild(badges);
-        };
-        renderStreak(options.streak || null);
-        card.appendChild(streakBox);
-        if (!options.streak && role !== 'parent') {
-            send({ action: 'FilterTube_AskParentAppControlsState', target: '' }).then(res => {
-                if (res?.streak && streakBox.isConnected) renderStreak(res.streak);
-            });
-        }
-
+        // ---- Short-video feeds (Android app_controls_surfaces_section order) ----
+        const surfacesSection = el('div', 'ft-app-controls-subcard ft-app-controls-surfaces');
         const defs = [
             { wire: 'youtube.shorts', label: t('appControls.videoShorts', 'Video-app short videos') },
             { wire: 'instagram.reels', label: t('appControls.instagramReels', 'Instagram Reels (web)') },
@@ -2990,11 +2962,12 @@
                 controls.appendChild(whenBtn);
             }
             row.append(lbl, controls);
-            card.appendChild(row);
+            surfacesSection.appendChild(row);
         }
+        card.appendChild(surfacesSection);
 
         // ---- Short-video daily cap ----
-        const capSection = el('div', 'ft-app-controls-websites ft-app-controls-cap');
+        const capSection = el('div', 'ft-app-controls-subcard ft-app-controls-cap');
         capSection.setAttribute('data-ft-app-controls-reel-cap', 'true');
         capSection.appendChild(el('h5', 'ft-app-controls-websites__title', t('appControls.shortVideoCapTitle', 'Short-video daily cap')));
         const existingCapRule = focusSurfaceRules.find(r =>
@@ -3070,8 +3043,8 @@
         capSection.appendChild(capForm);
         card.appendChild(capSection);
 
-        // ---- Open-reason prompt toggle ----
-        const promptSection = el('div', 'ft-app-controls-websites');
+        // ---- Open-reason prompt toggle (Android Focus Shield order) ----
+        const promptSection = el('div', 'ft-app-controls-subcard');
         promptSection.setAttribute('data-ft-app-controls-open-reason', 'true');
         promptSection.appendChild(switchRow(
             t('appControls.openReasonToggle', 'Ask "Why are you opening this?"'),
@@ -3085,7 +3058,7 @@
         card.appendChild(promptSection);
 
         // ---- Site groups (Block, Daily minutes, Schedule) ----
-        const groupsSection = el('div', 'ft-app-controls-websites ft-app-controls-groups');
+        const groupsSection = el('div', 'ft-app-controls-subcard ft-app-controls-groups');
         groupsSection.setAttribute('data-ft-app-controls-groups', 'true');
         const groupsHead = el('div', 'ft-study-row');
         groupsHead.appendChild(el('h5', 'ft-app-controls-websites__title', t('appControls.groupsTitle', 'Site groups')));
@@ -3300,7 +3273,7 @@
         groupsSection.appendChild(groupFormHost);
         card.appendChild(groupsSection);
 
-        const sitesSection = el('div', 'ft-app-controls-websites');
+        const sitesSection = el('div', 'ft-app-controls-subcard ft-app-controls-websites');
         sitesSection.appendChild(el('h5', 'ft-app-controls-websites__title', t('appControls.websitesTitle', 'Blocked websites')));
         const updateWebsites = async nextRules => {
             await saveFocusShield({
@@ -3364,6 +3337,36 @@
             sitesSection.appendChild(form);
         }
         card.appendChild(sitesSection);
+
+        // ---- Focus streak (Android statsSlot position) ----
+        const streakBox = el('div', 'ft-app-controls-streak');
+        streakBox.setAttribute('data-ft-app-controls-streak', 'true');
+        const renderStreak = streak => {
+            streakBox.replaceChildren();
+            const days = Math.max(0, Math.floor(Number(streak?.currentDays) || 0));
+            const paused = streak?.paused === true;
+            const info = el('div', 'ft-app-controls-streak__copy');
+            info.appendChild(el('strong', 'ft-app-controls-streak__title', t('appControls.streakTitle', 'Focus streak')));
+            info.appendChild(el('span', 'ft-study-muted', days > 0
+                ? plural('appControls.streakDays', days, '{count} day within daily limits', '{count} days within daily limits')
+                : t('appControls.streakEmpty', 'Stay within your daily limits to start a streak.')));
+            streakBox.appendChild(info);
+            const badges = el('div', 'ft-app-controls-streak__badges');
+            if (days > 0) {
+                badges.appendChild(el('span', 'ft-note-chip', plural('appControls.streakChip', days, '{count} day', '{count} days')));
+            }
+            if (paused) {
+                badges.appendChild(el('span', 'ft-note-chip is-locked', t('appControls.streakPaused', 'Paused')));
+            }
+            if (badges.childNodes.length) streakBox.appendChild(badges);
+        };
+        renderStreak(options.streak || null);
+        card.appendChild(streakBox);
+        if (!options.streak && role !== 'parent') {
+            send({ action: 'FilterTube_AskParentAppControlsState', target: '' }).then(res => {
+                if (res?.streak && streakBox.isConnected) renderStreak(res.streak);
+            });
+        }
         return card;
     }
     /**

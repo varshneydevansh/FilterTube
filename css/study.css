@@ -680,19 +680,33 @@ body.ft-extension-surface .ft-dayplan__handle:focus-visible { outline: none !imp
 }
 
 /* App controls (Web) websites & parent child summary */
+.ft-app-controls-web-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
 .ft-app-controls-meta {
-    margin: 4px 0 8px;
+    margin: 2px 0 4px;
     font-size: 12.5px;
 }
-.ft-app-controls-websites {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px dashed var(--pk-rule, rgba(0, 0, 0, 0.12));
+.ft-app-controls-subcard {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1.5px solid var(--pk-line, rgba(0, 0, 0, 0.1));
+    background: color-mix(in srgb, var(--pk-paper, #fffcf6) 94%, var(--pk-ink, #1b1a18) 2%);
+}
+.ft-app-controls-surfaces .ft-study-row + .ft-study-row {
+    padding-top: 8px;
+    border-top: 1px solid var(--pk-rule, rgba(0, 0, 0, 0.06));
 }
 .ft-app-controls-websites__title {
-    margin: 0 0 8px;
-    font-size: 13.5px;
-    font-weight: 600;
+    margin: 0;
+    font-family: var(--pk-font-hand, inherit);
+    font-size: 1rem;
+    font-weight: 400;
 }
 .ft-app-controls-website-pattern {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -700,7 +714,7 @@ body.ft-extension-surface .ft-dayplan__handle:focus-visible { outline: none !imp
     word-break: break-all;
 }
 .ft-app-controls-website-form {
-    margin-top: 8px;
+    margin-top: 4px;
     gap: 8px;
 }
 .ft-app-controls-website-form .text-input {
@@ -713,9 +727,9 @@ body.ft-extension-surface .ft-dayplan__handle:focus-visible { outline: none !imp
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
-    margin: 8px 0 10px;
-    padding: 10px 12px;
-    border-radius: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1.5px solid color-mix(in srgb, var(--pk-sage-ink, #28623f) 24%, transparent);
     background: var(--pk-sage, rgba(31, 111, 106, 0.08));
 }
 .ft-app-controls-streak__copy {

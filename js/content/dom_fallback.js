@@ -9154,6 +9154,27 @@ function injectSearchFiltersUiStyles() {
             border-color: #c2410c;
             color: #ffffff;
         }
+        .ft-sf-inline-chips {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-inline-start: 6px;
+            max-width: min(360px, 34vw);
+        }
+        .ft-sf-trigger:focus-visible,
+        .ft-sf-btn:focus-visible,
+        .ft-sf-chip:focus-visible,
+        .ft-sf-select:focus-visible,
+        .ft-sf-input:focus-visible,
+        .ft-sf-more > summary:focus-visible {
+            outline: 2px solid #c2410c;
+            outline-offset: 2px;
+        }
+        .ft-sf-feature-pill:has(input:focus-visible) {
+            outline: 2px solid #c2410c;
+            outline-offset: 2px;
+        }
     `;
     (document.head || document.documentElement).appendChild(style);
 }
@@ -9298,9 +9319,17 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         trigger.setAttribute('aria-expanded', 'false');
         trigger.setAttribute('aria-controls', 'ft-sf-panel');
 
+        const inlineChips = document.createElement('div');
+        inlineChips.id = 'ft-sf-inline-chips';
+        inlineChips.className = 'ft-sf-inline-chips';
+        inlineChips.hidden = true;
+
         const panel = document.createElement('form');
         panel.id = 'ft-sf-panel';
         panel.className = 'ft-sf-panel';
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'false');
+        panel.setAttribute('aria-label', sfText('searchFilters.title', 'Search filters'));
         panel.hidden = true;
 
         const head = document.createElement('div');
@@ -9570,6 +9599,10 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             sendUpdate(engine.normalize(next, { hideShorts: liveHideShorts }), canonical.sp || null);
         });
 
+        const getPanelFocusables = () => Array.from(
+            panel.querySelectorAll('button:not([disabled]), select:not([disabled]), input:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')
+        ).filter(el => !el.hidden && el.offsetParent !== null);
+
         const closePanel = (returnFocus = false) => {
             panel.hidden = true;
             trigger.setAttribute('aria-expanded', 'false');
@@ -9580,6 +9613,28 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
 
         panel.addEventListener('keydown', event => {
             if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closePanel(true);
+                return;
+            }
+            if (event.key === 'Tab') {
+                const focusables = getPanelFocusables();
+                if (focusables.length < 2) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !panel.hidden) {
                 event.preventDefault();
                 closePanel(true);
             }
@@ -9604,7 +9659,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         emptyHint.textContent = sfText('searchFilters.stateEmpty', 'Set any filter below and select Apply.');
 
         panel.append(head, chipsBar, emptyHint, typeOrderRow, dateLenRow, customDateRow, featuresWrap, moreDetails, actions);
-        wrap.append(trigger, panel);
+        wrap.append(trigger, inlineChips, panel);
         if (centerAnchor) {
             centerAnchor.appendChild(wrap);
         } else {
@@ -9639,35 +9694,62 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             shortsOnlyOpt.disabled = hideShorts;
         }
 
-        // Render removable active advanced filter chips
-        const chipsBar = panel.querySelector('#ft-sf-chips');
-        if (chipsBar) {
-            chipsBar.replaceChildren();
-            const chips = [];
-            if (advancedState.resultType !== 'all') {
-                chips.push({ label: advancedState.resultType, patch: { resultType: 'all' } });
-            }
-            if (advancedState.uploaded !== 'any') {
-                chips.push({ label: advancedState.uploaded, patch: { uploaded: 'any' } });
-            }
-            if (advancedState.length !== 'any') {
-                chips.push({ label: advancedState.length, patch: { length: 'any' } });
-            }
-            if (advancedState.order !== 'relevance') {
-                chips.push({ label: advancedState.order.replace('_', ' '), patch: { order: 'relevance' } });
-            }
-            (advancedState.features || []).forEach(feat => {
-                chips.push({
-                    label: feat.toUpperCase(),
-                    patch: { features: advancedState.features.filter(f => f !== feat) }
-                });
+        // Render localized removable active advanced filter chips (both inline and inside panel)
+        const typeLabels = {
+            videos: sfText('searchFilters.typeVideos', 'Videos'),
+            shorts: sfText('searchFilters.typeClips', 'Clips'),
+            live: sfText('searchFilters.typeLive', 'Live'),
+            channels: sfText('searchFilters.typeChannels', 'Channels'),
+            playlists: sfText('searchFilters.typePlaylists', 'Playlists'),
+            movies: sfText('searchFilters.typeMovies', 'Movies')
+        };
+        const uploadedLabels = {
+            hour: sfText('searchFilters.dateHour', 'Last hour'),
+            day: sfText('searchFilters.dateToday', 'Today'),
+            week: sfText('searchFilters.dateWeek', 'This week'),
+            month: sfText('searchFilters.dateMonth', 'This month'),
+            year: sfText('searchFilters.dateYear', 'This year')
+        };
+        const lengthLabels = {
+            short: sfText('searchFilters.lengthShort', 'Under 3 minutes'),
+            medium: sfText('searchFilters.lengthMedium', '3–20 minutes'),
+            long: sfText('searchFilters.lengthLong', 'Over 20 minutes')
+        };
+        const orderLabels = {
+            rating: sfText('searchFilters.sortRating', 'Rating'),
+            upload_date: sfText('searchFilters.sortDate', 'Upload date'),
+            views: sfText('searchFilters.sortViews', 'View count')
+        };
+        const featureLabelMap = Object.fromEntries(getSearchFiltersFeatureSpecs());
+        const chips = [];
+        if (advancedState.resultType !== 'all') {
+            chips.push({ label: typeLabels[advancedState.resultType] || advancedState.resultType, patch: { resultType: 'all' } });
+        }
+        if (advancedState.uploaded !== 'any') {
+            chips.push({ label: uploadedLabels[advancedState.uploaded] || advancedState.uploaded, patch: { uploaded: 'any' } });
+        }
+        if (advancedState.length !== 'any') {
+            chips.push({ label: lengthLabels[advancedState.length] || advancedState.length, patch: { length: 'any' } });
+        }
+        if (advancedState.order !== 'relevance') {
+            chips.push({ label: orderLabels[advancedState.order] || advancedState.order, patch: { order: 'relevance' } });
+        }
+        (advancedState.features || []).forEach(feat => {
+            chips.push({
+                label: featureLabelMap[feat] || feat.toUpperCase(),
+                patch: { features: advancedState.features.filter(f => f !== feat) }
             });
-            chipsBar.hidden = chips.length === 0;
+        });
+        const populateChips = container => {
+            if (!container) return;
+            container.replaceChildren();
+            container.hidden = chips.length === 0;
             chips.forEach(({ label, patch }) => {
                 const chipBtn = document.createElement('button');
                 chipBtn.type = 'button';
                 chipBtn.className = 'ft-sf-chip';
                 chipBtn.textContent = `${label} ×`;
+                chipBtn.setAttribute('aria-label', `${label} ×`);
                 chipBtn.addEventListener('click', () => {
                     const nextAdv = Object.assign({}, advancedState, patch);
                     const canonical = engine.toCanonicalJson(nextAdv, { hideShorts });
@@ -9680,9 +9762,11 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
                         done();
                     }
                 });
-                chipsBar.appendChild(chipBtn);
+                container.appendChild(chipBtn);
             });
-        }
+        };
+        populateChips(panel.querySelector('#ft-sf-chips'));
+        populateChips(wrap.querySelector('#ft-sf-inline-chips'));
 
         if (panel.hidden) {
             const setVal = (id, v) => { const el = panel.querySelector(`#${id}`); if (el) el.value = v; };
