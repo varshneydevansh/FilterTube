@@ -3954,6 +3954,8 @@
                 title: candidate?.title || '',
                 description: candidate?.description || null,
                 channelName: candidate?.channel?.name || '',
+                channelHandle: candidate?.channel?.handle || '',
+                channelId,
                 durationSeconds: this._extractDuration(item, rules, rendererType),
                 viewCount: views && typeof views.count === 'number' ? views.count
                     : (views && typeof views.lowerBound === 'number' ? views.lowerBound : null),

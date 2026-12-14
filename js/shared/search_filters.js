@@ -71,6 +71,7 @@
         out.shortsMode = pick(src.shortsMode, SHORTS_MODES, 'all');
         out.watchedMode = pick(src.watchedMode, WATCHED_MODES, 'all');
         out.subscriptionsOnly = src.subscriptionsOnly === true;
+        out.channelInclude = typeof src.channelInclude === 'string' ? src.channelInclude.trim().slice(0, 120) : '';
         out.verifiedMode = pick(src.verifiedMode, VERIFIED_MODES, 'either');
         out.sortBy = pick(src.sortBy, SORT_KEYS, 'relevance');
         out.sortAscending = src.sortAscending === true;
@@ -98,7 +99,7 @@
         if (s.datePreset !== 'any' && (s.datePreset !== 'custom' || s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
-        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
+        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || Boolean(s.channelInclude) || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
     }
 
     /** Date, views-per-day or a date/views-per-day sort is on. */
@@ -177,6 +178,7 @@
         if (description && s.descriptionInclude.length && !s.descriptionInclude.every(term => description.includes(term))) return 'description';
         if (s.descriptionExclude.some(term => description.includes(term))) return 'description';
         const channel = text(record.channelName);
+        if (s.channelInclude && !matchesChannelInclude(record, s.channelInclude)) return 'channelInclude';
         if (s.excludeChannelKeywords.some(term => channel.includes(term))) return 'channel';
         if (s.verifiedMode === 'only' && record.verified === false) return 'verified';
         if (s.verifiedMode === 'hide' && record.verified === true) return 'verified';
@@ -656,6 +658,7 @@
         if (s.watchedMode !== 'all') videos += 1;
         if (s.sortBy !== 'relevance') videos += 1;
         if (s.subscriptionsOnly) channels += 1;
+        if (s.channelInclude) channels += 1;
         if (s.excludeChannelKeywords.length > 0) channels += 1;
         if (s.verifiedMode !== 'either') channels += 1;
         return { total: videos + channels, videos, channels };
@@ -668,7 +671,7 @@
         if (s.datePreset === 'custom' && (s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
-        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
+        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || Boolean(s.channelInclude) || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
     }
 
     function clearMoreFilters(raw, opts) {
@@ -704,6 +707,252 @@
         };
     }
 
+    // Matches a video record against an explicit channelInclude filter (@handle, channel name, or UC id).
+    function matchesChannelInclude(record, rawTarget) {
+        const target = typeof rawTarget === 'string' ? rawTarget.trim().toLowerCase() : '';
+        if (!target) return true;
+        const name = text(record?.channelName);
+        const handle = text(record?.channelHandle);
+        const channelId = text(record?.channelId);
+        // If no channel identity is available yet on this record, do not hide it prematurely.
+        if (!name && !handle && !channelId) return true;
+        const bareTarget = target.startsWith('@') ? target.slice(1) : target;
+        const bareHandle = handle.startsWith('@') ? handle.slice(1) : handle;
+        if (channelId && (channelId === target || channelId === bareTarget)) return true;
+        if (bareHandle && (bareHandle === bareTarget || bareHandle.includes(bareTarget))) return true;
+        if (name) {
+            if (name === bareTarget || name.includes(bareTarget)) return true;
+            const compactName = name.replace(/[^a-z0-9]/g, '');
+            const compactTarget = bareTarget.replace(/[^a-z0-9]/g, '');
+            if (compactTarget.length >= 2 && compactName && (compactName === compactTarget || compactName.includes(compactTarget))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    var SHORTCUT_DURATION_RE = /^(<=|<|>=|>)(\d+(?::\d{1,2}){1,2}|(?:\d+(?:\.\d+)?(?:h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds))+)$/i;
+    var SHORTCUT_VIEWS_RE = /^(<=|<|>=|>)(\d+(?:\.\d+)?[kmb])$/i;
+    var SHORTCUT_DATE_RE = /^date:(hour|today|day|week|month|year|5y|5years|10y|10years)$/i;
+    var SHORTCUT_CHANNEL_RE = /^@([A-Za-z0-9._-]{2,64})$/;
+    var SHORTCUT_FOLLOWING_RE = /^in:(subs|following)$/i;
+    var SHORTCUT_UNWATCHED_RE = /^unwatched$/i;
+
+    function tokenizeSearchQuery(input) {
+        const tokens = [];
+        let current = '';
+        let inQuotes = false;
+        const src = typeof input === 'string' ? input : '';
+        for (let i = 0; i < src.length; i += 1) {
+            const ch = src[i];
+            if (ch === '"') {
+                inQuotes = !inQuotes;
+                current += ch;
+            } else if (/\s/.test(ch) && !inQuotes) {
+                if (current) {
+                    tokens.push(current);
+                    current = '';
+                }
+            } else {
+                current += ch;
+            }
+        }
+        if (current) tokens.push(current);
+        return tokens;
+    }
+
+    function normalizeShortcutDatePreset(rawToken) {
+        const key = String(rawToken || '').trim().toLowerCase();
+        if (key === 'hour') return 'hour';
+        if (key === 'today' || key === 'day') return 'today';
+        if (key === 'week') return 'week';
+        if (key === 'month') return 'month';
+        if (key === 'year') return 'year';
+        if (key === '5y' || key === '5years') return '5years';
+        if (key === '10y' || key === '10years') return '10years';
+        return null;
+    }
+
+    /**
+     * Parses typed search-box shortcuts (<20m, >10m, >100k, date:week|month|year,
+     * @channel, in:subs, unwatched) while keeping quoted phrases verbatim.
+     */
+    function parseSearchShortcuts(rawQuery) {
+        const trimmed = typeof rawQuery === 'string' ? rawQuery.trim() : '';
+        if (!trimmed) {
+            return {
+                rawQuery: typeof rawQuery === 'string' ? rawQuery : '',
+                cleanQuery: '',
+                effectiveProviderQuery: '',
+                shortcuts: [],
+                filters: normalize({ enabled: true }),
+                hasShortcuts: false
+            };
+        }
+        const keptTokens = [];
+        const shortcuts = [];
+        const patch = { enabled: true };
+        for (const token of tokenizeSearchQuery(trimmed)) {
+            if (token.startsWith('"') && token.endsWith('"') && token.length >= 2) {
+                keptTokens.push(token);
+                continue;
+            }
+            const durMatch = SHORTCUT_DURATION_RE.exec(token);
+            if (durMatch) {
+                const op = durMatch[1];
+                const seconds = parseDurationInput(durMatch[2]);
+                if (seconds !== null && !Number.isNaN(seconds)) {
+                    if (op.startsWith('<')) {
+                        patch.durationMaxSeconds = seconds;
+                        shortcuts.push({ kind: 'MAX_DURATION', rawToken: token });
+                    } else {
+                        patch.durationMinSeconds = seconds;
+                        shortcuts.push({ kind: 'MIN_DURATION', rawToken: token });
+                    }
+                    continue;
+                }
+            }
+            const viewsMatch = SHORTCUT_VIEWS_RE.exec(token);
+            if (viewsMatch) {
+                const op = viewsMatch[1];
+                const count = parseNumberInput(viewsMatch[2]);
+                if (count !== null && !Number.isNaN(count)) {
+                    if (op.startsWith('<')) {
+                        patch.viewsMax = count;
+                        shortcuts.push({ kind: 'MAX_VIEWS', rawToken: token });
+                    } else {
+                        patch.viewsMin = count;
+                        shortcuts.push({ kind: 'MIN_VIEWS', rawToken: token });
+                    }
+                    continue;
+                }
+            }
+            const dateMatch = SHORTCUT_DATE_RE.exec(token);
+            if (dateMatch) {
+                const preset = normalizeShortcutDatePreset(dateMatch[1]);
+                if (preset) {
+                    patch.datePreset = preset;
+                    shortcuts.push({ kind: 'DATE_PRESET', rawToken: token });
+                    continue;
+                }
+            }
+            const chMatch = SHORTCUT_CHANNEL_RE.exec(token);
+            if (chMatch) {
+                patch.channelInclude = `@${chMatch[1]}`;
+                shortcuts.push({ kind: 'CHANNEL', rawToken: token });
+                continue;
+            }
+            if (SHORTCUT_FOLLOWING_RE.test(token)) {
+                patch.subscriptionsOnly = true;
+                shortcuts.push({ kind: 'ONLY_FOLLOWING', rawToken: token });
+                continue;
+            }
+            if (SHORTCUT_UNWATCHED_RE.test(token)) {
+                patch.watchedMode = 'unwatched';
+                shortcuts.push({ kind: 'UNWATCHED', rawToken: token });
+                continue;
+            }
+            keptTokens.push(token);
+        }
+        const cleanQuery = keptTokens.join(' ').trim();
+        const filters = normalize(patch);
+        return {
+            rawQuery: typeof rawQuery === 'string' ? rawQuery : '',
+            cleanQuery,
+            effectiveProviderQuery: cleanQuery || filters.channelInclude || '',
+            shortcuts,
+            filters,
+            hasShortcuts: shortcuts.length > 0
+        };
+    }
+
+    /** Removes a parsed shortcut token (by kind or exact rawToken) from a search query string. */
+    function stripSearchShortcut(rawQuery, kindOrToken) {
+        const parsed = parseSearchShortcuts(rawQuery);
+        if (!parsed.hasShortcuts || !kindOrToken) return typeof rawQuery === 'string' ? rawQuery.trim() : '';
+        const target = String(kindOrToken);
+        const tokensToRemove = new Set(
+            parsed.shortcuts
+                .filter(item => item.kind === target || item.rawToken.toLowerCase() === target.toLowerCase())
+                .map(item => item.rawToken.toLowerCase())
+        );
+        if (tokensToRemove.size === 0) return parsed.rawQuery.trim();
+        const kept = [];
+        for (const token of tokenizeSearchQuery(parsed.rawQuery.trim())) {
+            if (token.startsWith('"') && token.endsWith('"') && token.length >= 2) {
+                kept.push(token);
+                continue;
+            }
+            if (tokensToRemove.has(token.toLowerCase())) continue;
+            kept.push(token);
+        }
+        return kept.join(' ').trim();
+    }
+
+    /**
+     * Merges parsed typed shortcuts onto existing search filters using spec precedence:
+     * - Typed shortcuts override clashing panel/sheet choices.
+     * - Profile rules (hideShorts) always win.
+     * - Explicit subscriptionsOnly is preserved even when signed out so the UI can show
+     *   the Following empty state instead of silent zero results.
+     */
+    function mergeSearchShortcuts(existingFilters, parsedInput, opts) {
+        const options = opts && typeof opts === 'object' ? opts : {};
+        const hideShorts = Boolean(options.hideShorts);
+        const signedIn = options.signedIn !== false;
+        const parsed = parsedInput && typeof parsedInput === 'object' && Array.isArray(parsedInput.shortcuts)
+            ? parsedInput
+            : parseSearchShortcuts(typeof parsedInput === 'string' ? parsedInput : '');
+        const base = normalize(existingFilters, { hideShorts });
+        if (!parsed.hasShortcuts) {
+            return {
+                query: parsed.rawQuery.trim(),
+                searchFilters: base,
+                requestSp: effectiveRequestSp(base, { hideShorts })
+            };
+        }
+        const kinds = new Set(parsed.shortcuts.map(item => item.kind));
+        const next = Object.assign({}, base, { enabled: true });
+        if (kinds.has('DATE_PRESET')) {
+            next.datePreset = parsed.filters.datePreset;
+            next.publishedAfterMs = null;
+            next.publishedBeforeMs = null;
+            next.uploaded = 'any';
+        }
+        if (kinds.has('MIN_DURATION')) {
+            next.durationMinSeconds = parsed.filters.durationMinSeconds;
+            next.length = 'any';
+        }
+        if (kinds.has('MAX_DURATION')) {
+            next.durationMaxSeconds = parsed.filters.durationMaxSeconds;
+            next.length = 'any';
+        }
+        if (kinds.has('MIN_VIEWS')) {
+            next.viewsMin = parsed.filters.viewsMin;
+        }
+        if (kinds.has('MAX_VIEWS')) {
+            next.viewsMax = parsed.filters.viewsMax;
+        }
+        if (kinds.has('CHANNEL')) {
+            next.channelInclude = parsed.filters.channelInclude;
+        }
+        if (kinds.has('ONLY_FOLLOWING')) {
+            next.subscriptionsOnly = true;
+        }
+        if (kinds.has('UNWATCHED') && signedIn) {
+            next.watchedMode = 'unwatched';
+        }
+        if (hideShorts && next.shortsMode === 'only') {
+            next.shortsMode = 'all';
+        }
+        const merged = normalize(next, { hideShorts });
+        return {
+            query: parsed.effectiveProviderQuery,
+            searchFilters: merged,
+            requestSp: effectiveRequestSp(merged, { hideShorts })
+        };
+    }
+
     const api = {
         SHORTS_MODES, WATCHED_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS,
         RESULT_TYPES, UPLOADED_OPTIONS, LENGTH_OPTIONS, FEATURE_OPTIONS, ORDER_OPTIONS, FEATURE_FIELD_NUMBERS,
@@ -714,7 +963,8 @@
         normalizeAdvanced, encodeSearchParams, decodeSearchParams,
         toCanonicalJson, fromCanonicalJson, isAdvancedActive,
         coveringUploadWindow, effectiveRequestSp, countActiveFilters,
-        hasMoreFilters, clearMoreFilters, exportSavedSearch, importSavedSearch
+        hasMoreFilters, clearMoreFilters, exportSavedSearch, importSavedSearch,
+        matchesChannelInclude, parseSearchShortcuts, stripSearchShortcut, mergeSearchShortcuts
     };
     root.FilterTubeSearchFilters = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
