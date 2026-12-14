@@ -8999,8 +8999,10 @@ function injectSearchFiltersUiStyles() {
             position: absolute;
             top: 44px;
             inset-inline-end: 0;
-            width: 340px;
+            width: 360px;
             max-width: calc(100vw - 24px);
+            max-height: min(78vh, 640px);
+            overflow-y: auto;
             padding: 14px 16px;
             border-radius: 14px;
             border: 1px solid rgba(128, 128, 128, 0.3);
@@ -9022,6 +9024,59 @@ function injectSearchFiltersUiStyles() {
             margin: 0;
             font-size: 12px;
             opacity: 0.72;
+        }
+        .ft-sf-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .ft-sf-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid rgba(194, 65, 12, 0.45);
+            background: rgba(194, 65, 12, 0.1);
+            color: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ft-sf-features {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .ft-sf-feature-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            font-size: 12px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .ft-sf-feature-pill.is-disabled {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+        .ft-sf-more {
+            border-top: 1px solid rgba(128, 128, 128, 0.22);
+            padding-top: 8px;
+        }
+        .ft-sf-more > summary {
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            opacity: 0.82;
+            margin-bottom: 6px;
+        }
+        .ft-sf-more-body {
+            display: grid;
+            gap: 8px;
         }
         .ft-sf-banner {
             display: flex;
@@ -9074,6 +9129,10 @@ function injectSearchFiltersUiStyles() {
             color: inherit;
             font-size: 13px;
         }
+        .ft-sf-input:disabled, .ft-sf-select:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
         .ft-sf-actions {
             display: flex;
             justify-content: flex-end;
@@ -9120,6 +9179,39 @@ function sfText(key, fallback, values) {
         return String(out).replace(/\{(\w+)\}/g, (_, k) => (values[k] !== undefined && values[k] !== null ? String(values[k]) : ''));
     }
     return String(out);
+}
+
+function getSearchFiltersFeatureSpecs() {
+    return [
+        ['hd', sfText('searchFilters.featureHd', 'HD')],
+        ['captions', sfText('searchFilters.featureCaptions', 'Subtitles/CC')],
+        ['creative_commons', sfText('searchFilters.featureCreativeCommons', 'Creative Commons')],
+        ['3d', sfText('searchFilters.feature3d', '3D')],
+        ['purchased', sfText('searchFilters.featurePurchased', 'Purchased')],
+        ['4k', sfText('searchFilters.feature4k', '4K')],
+        ['360', sfText('searchFilters.feature360', '360°')],
+        ['location', sfText('searchFilters.featureLocation', 'Location')],
+        ['hdr', sfText('searchFilters.featureHdr', 'HDR')],
+        ['vr180', sfText('searchFilters.featureVr180', 'VR180')]
+    ];
+}
+
+function applySearchFilterSpToResultsUrl(sp) {
+    try {
+        const loc = document.location;
+        if (!loc || loc.pathname !== '/results') return;
+        const url = new URL(loc.href);
+        const currentRawSp = url.searchParams.get('sp');
+        const nextDecodedSp = (typeof sp === 'string' && sp.trim()) ? decodeURIComponent(sp.trim()) : null;
+        if (nextDecodedSp) {
+            if (currentRawSp === nextDecodedSp) return;
+            url.searchParams.set('sp', nextDecodedSp);
+        } else {
+            if (!url.searchParams.has('sp')) return;
+            url.searchParams.delete('sp');
+        }
+        window.location.assign(url.toString());
+    } catch (_) { }
 }
 
 let ftSearchFiltersRetryTimer = null;
@@ -9172,8 +9264,28 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
     ftSearchFiltersRetryCount = 0;
     injectSearchFiltersUiStyles();
 
-    const current = engine.normalize(settings?.searchFilters || {});
-    const active = engine.isActive(current);
+    const hideShorts = Boolean(settings?.hideAllShorts || settings?.hideShorts);
+    const urlSp = (() => {
+        try {
+            const raw = new URL(document.location.href).searchParams.get('sp');
+            return raw ? encodeURIComponent(raw) : null;
+        } catch (_) {
+            return null;
+        }
+    })();
+    const storedRaw = settings?.searchFilters || {};
+    const current = engine.normalize(storedRaw, { hideShorts });
+    const advancedState = typeof engine.normalizeAdvanced === 'function'
+        ? (
+            ('resultType' in storedRaw || 'uploaded' in storedRaw || 'length' in storedRaw || 'order' in storedRaw || 'features' in storedRaw || 'sp' in storedRaw)
+                ? engine.normalizeAdvanced(storedRaw, { hideShorts })
+                : (urlSp && typeof engine.decodeSearchParams === 'function'
+                    ? engine.decodeSearchParams(urlSp, { hideShorts }).options
+                    : engine.normalizeAdvanced({}, { hideShorts }))
+        )
+        : { resultType: 'all', uploaded: 'any', length: 'any', order: 'relevance', features: [] };
+    const active = engine.isActive(current, { hideShorts })
+        || (typeof engine.isAdvancedActive === 'function' && engine.isAdvancedActive(advancedState, { hideShorts }));
 
     let wrap = existing;
     if (!wrap) {
@@ -9199,11 +9311,11 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         closeBtn.type = 'button';
         closeBtn.className = 'ft-sf-btn';
         closeBtn.textContent = sfText('searchFilters.close', 'Close');
-        closeBtn.addEventListener('click', () => {
-            panel.hidden = true;
-            trigger.setAttribute('aria-expanded', 'false');
-        });
         head.append(headTitle, closeBtn);
+
+        const chipsBar = document.createElement('div');
+        chipsBar.id = 'ft-sf-chips';
+        chipsBar.className = 'ft-sf-chips';
 
         const makeSelect = (id, labelText, options) => {
             const box = document.createElement('label');
@@ -9239,9 +9351,112 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             return { box, inp };
         };
 
+        // 5 Android advanced filter groups: Type, Upload date, Duration, Features, Sort
+        const typeOrderRow = document.createElement('div');
+        typeOrderRow.className = 'ft-sf-grid2';
+        const resultType = makeSelect('ft-sf-result-type', sfText('searchFilters.typeLabel', 'Type'), [
+            ['all', sfText('searchFilters.typeAll', 'All')],
+            ['videos', sfText('searchFilters.typeVideos', 'Videos')],
+            ['shorts', sfText('searchFilters.typeClips', 'Clips')],
+            ['live', sfText('searchFilters.typeLive', 'Live')],
+            ['channels', sfText('searchFilters.typeChannels', 'Channels')],
+            ['playlists', sfText('searchFilters.typePlaylists', 'Playlists')],
+            ['movies', sfText('searchFilters.typeMovies', 'Movies')]
+        ]);
+        const advOrder = makeSelect('ft-sf-adv-order', sfText('searchFilters.sortBy', 'Sort by'), [
+            ['relevance', sfText('searchFilters.sortRelevance', 'Relevance')],
+            ['rating', sfText('searchFilters.sortRating', 'Rating')],
+            ['upload_date', sfText('searchFilters.sortDate', 'Upload date')],
+            ['views', sfText('searchFilters.sortViews', 'View count')]
+        ]);
+        typeOrderRow.append(resultType.box, advOrder.box);
+
+        const dateLenRow = document.createElement('div');
+        dateLenRow.className = 'ft-sf-grid2';
+        const datePreset = makeSelect('ft-sf-date-preset', sfText('searchFilters.uploadDate', 'Upload date'), [
+            ['any', sfText('searchFilters.dateAny', 'Any time')],
+            ['hour', sfText('searchFilters.dateHour', 'Last hour')],
+            ['day', sfText('searchFilters.dateToday', 'Today')],
+            ['week', sfText('searchFilters.dateWeek', 'This week')],
+            ['month', sfText('searchFilters.dateMonth', 'This month')],
+            ['year', sfText('searchFilters.dateYear', 'This year')],
+            ['custom', sfText('searchFilters.dateCustom', 'Custom dates')]
+        ]);
+        const advLength = makeSelect('ft-sf-length', sfText('searchFilters.durationLabel', 'Duration'), [
+            ['any', sfText('searchFilters.lengthAny', 'Any length')],
+            ['short', sfText('searchFilters.lengthShort', 'Under 3 minutes')],
+            ['medium', sfText('searchFilters.lengthMedium', '3–20 minutes')],
+            ['long', sfText('searchFilters.lengthLong', 'Over 20 minutes')]
+        ]);
+        dateLenRow.append(datePreset.box, advLength.box);
+
+        const customDateRow = document.createElement('div');
+        customDateRow.className = 'ft-sf-grid2';
+        customDateRow.id = 'ft-sf-custom-dates';
+        const dateFrom = makeInput('ft-sf-date-from', sfText('searchFilters.fromDate', 'From date'), 'date');
+        const dateTo = makeInput('ft-sf-date-to', sfText('searchFilters.toDate', 'To date'), 'date');
+        customDateRow.append(dateFrom.box, dateTo.box);
+
+        const featuresWrap = document.createElement('div');
+        featuresWrap.className = 'ft-sf-row';
+        const featuresLbl = document.createElement('span');
+        featuresLbl.className = 'ft-sf-label';
+        featuresLbl.textContent = sfText('searchFilters.featuresLabel', 'Features');
+        const featuresGrid = document.createElement('div');
+        featuresGrid.id = 'ft-sf-features';
+        featuresGrid.className = 'ft-sf-features';
+        getSearchFiltersFeatureSpecs().forEach(([featKey, featLabel]) => {
+            const pill = document.createElement('label');
+            pill.className = 'ft-sf-feature-pill';
+            pill.dataset.ftFeature = featKey;
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.value = featKey;
+            cb.dataset.ftFeatureCb = featKey;
+            const txt = document.createElement('span');
+            txt.textContent = featLabel;
+            pill.append(cb, txt);
+            featuresGrid.appendChild(pill);
+        });
+        featuresWrap.append(featuresLbl, featuresGrid);
+
+        const syncVideoOnlyControls = () => {
+            const isNonVideo = resultType.sel.value === 'channels' || resultType.sel.value === 'playlists';
+            datePreset.sel.disabled = isNonVideo;
+            advLength.sel.disabled = isNonVideo;
+            if (isNonVideo) {
+                datePreset.sel.value = 'any';
+                advLength.sel.value = 'any';
+                customDateRow.hidden = true;
+            } else {
+                customDateRow.hidden = datePreset.sel.value !== 'custom';
+            }
+            featuresGrid.querySelectorAll('label[data-ft-feature]').forEach(pill => {
+                pill.classList.toggle('is-disabled', isNonVideo);
+                const cb = pill.querySelector('input[type="checkbox"]');
+                if (cb) {
+                    cb.disabled = isNonVideo;
+                    if (isNonVideo) cb.checked = false;
+                }
+            });
+        };
+
+        resultType.sel.addEventListener('change', syncVideoOnlyControls);
+        datePreset.sel.addEventListener('change', () => {
+            customDateRow.hidden = datePreset.sel.value !== 'custom';
+        });
+
+        // Client-side refine filters (collapsible)
+        const moreDetails = document.createElement('details');
+        moreDetails.className = 'ft-sf-more';
+        const moreSummary = document.createElement('summary');
+        moreSummary.textContent = sfText('searchFilters.moreFilters', 'More filters');
+        const moreBody = document.createElement('div');
+        moreBody.className = 'ft-sf-more-body';
+
         const sortRow = document.createElement('div');
         sortRow.className = 'ft-sf-grid2';
-        const sortBy = makeSelect('ft-sf-sort', sfText('searchFilters.sortBy', 'Sort by'), [
+        const sortBy = makeSelect('ft-sf-sort', sfText('searchFilters.localSortBy', 'Local sort'), [
             ['relevance', sfText('searchFilters.sortRelevance', 'Relevance')],
             ['date', sfText('searchFilters.sortDate', 'Upload date')],
             ['views', sfText('searchFilters.sortViews', 'Views')],
@@ -9255,27 +9470,6 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             ['asc', sfText('searchFilters.orderAsc', 'Low to high')]
         ]);
         sortRow.append(sortBy.box, sortDir.box);
-
-        const datePreset = makeSelect('ft-sf-date-preset', sfText('searchFilters.uploadDate', 'Upload date'), [
-            ['any', sfText('searchFilters.dateAny', 'Any time')],
-            ['hour', sfText('searchFilters.dateHour', 'Last hour')],
-            ['today', sfText('searchFilters.dateToday', 'Today')],
-            ['week', sfText('searchFilters.dateWeek', 'This week')],
-            ['month', sfText('searchFilters.dateMonth', 'This month')],
-            ['year', sfText('searchFilters.dateYear', 'This year')],
-            ['custom', sfText('searchFilters.dateCustom', 'Custom dates')]
-        ]);
-
-        const customDateRow = document.createElement('div');
-        customDateRow.className = 'ft-sf-grid2';
-        customDateRow.id = 'ft-sf-custom-dates';
-        const dateFrom = makeInput('ft-sf-date-from', sfText('searchFilters.fromDate', 'From date'), 'date');
-        const dateTo = makeInput('ft-sf-date-to', sfText('searchFilters.toDate', 'To date'), 'date');
-        customDateRow.append(dateFrom.box, dateTo.box);
-
-        datePreset.sel.addEventListener('change', () => {
-            customDateRow.hidden = datePreset.sel.value !== 'custom';
-        });
 
         const shortsMode = makeSelect('ft-sf-shorts', sfText('searchFilters.shortVideos', 'Short videos'), [
             ['all', sfText('searchFilters.shortVideosAll', 'Show all')],
@@ -9298,6 +9492,9 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         const titleInclude = makeInput('ft-sf-title-inc', sfText('searchFilters.titleInclude', 'Title must include'), 'text', sfText('searchFilters.wordsPlaceholder', 'comma-separated words'));
         const titleExclude = makeInput('ft-sf-title-exc', sfText('searchFilters.titleExclude', 'Title must exclude'), 'text', sfText('searchFilters.wordsPlaceholder', 'comma-separated words'));
 
+        moreBody.append(sortRow, shortsMode.box, durRow, viewsRow, titleInclude.box, titleExclude.box);
+        moreDetails.append(moreSummary, moreBody);
+
         const actions = document.createElement('div');
         actions.className = 'ft-sf-actions';
         const resetBtn = document.createElement('button');
@@ -9310,21 +9507,27 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         applyBtn.textContent = sfText('searchFilters.apply', 'Apply');
         actions.append(resetBtn, applyBtn);
 
-        const sendUpdate = (nextFilters) => {
+        const sendUpdate = (nextFilters, nextSp) => {
             const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
-            if (!api?.runtime?.sendMessage) return;
-            api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, () => {
+            const finish = () => {
                 panel.hidden = true;
                 trigger.setAttribute('aria-expanded', 'false');
-            });
+                applySearchFilterSpToResultsUrl(nextSp);
+            };
+            if (!api?.runtime?.sendMessage) {
+                finish();
+                return;
+            }
+            api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, finish);
         };
 
         resetBtn.addEventListener('click', () => {
-            sendUpdate(null);
+            sendUpdate(null, null);
         });
 
         panel.addEventListener('submit', event => {
             event.preventDefault();
+            const liveHideShorts = Boolean(window.currentSettings?.hideAllShorts || window.currentSettings?.hideShorts);
             const splitList = rawText => String(rawText || '').split(',').map(s => s.trim()).filter(Boolean);
             const numOrNull = val => {
                 const s = String(val || '').trim();
@@ -9332,24 +9535,39 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
                 const n = Number(s);
                 return Number.isFinite(n) && n >= 0 ? n : null;
             };
+            const selectedFeatures = Array.from(featuresGrid.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => cb.value);
+            const rawDatePreset = datePreset.sel.value;
+            const advUploaded = rawDatePreset === 'custom' ? 'any' : rawDatePreset;
+            const canonical = typeof engine.toCanonicalJson === 'function'
+                ? engine.toCanonicalJson({
+                    resultType: resultType.sel.value,
+                    uploaded: advUploaded,
+                    length: advLength.sel.value,
+                    order: advOrder.sel.value,
+                    features: selectedFeatures
+                }, { hideShorts: liveHideShorts })
+                : { resultType: 'all', uploaded: 'any', length: 'any', order: 'relevance', features: [] };
+
             const dMin = numOrNull(durMin.inp.value);
             const dMax = numOrNull(durMax.inp.value);
-            const next = {
+            const legacyDatePreset = rawDatePreset === 'day' ? 'today' : rawDatePreset;
+            const next = Object.assign({
                 enabled: true,
                 sortBy: sortBy.sel.value,
                 sortAscending: sortDir.sel.value === 'asc',
-                datePreset: datePreset.sel.value,
-                publishedAfterMs: datePreset.sel.value === 'custom' ? parseDateInputStartMs(dateFrom.inp.value) : null,
-                publishedBeforeMs: datePreset.sel.value === 'custom' ? parseDateInputEndMs(dateTo.inp.value) : null,
-                shortsMode: shortsMode.sel.value,
+                datePreset: legacyDatePreset,
+                publishedAfterMs: rawDatePreset === 'custom' ? parseDateInputStartMs(dateFrom.inp.value) : null,
+                publishedBeforeMs: rawDatePreset === 'custom' ? parseDateInputEndMs(dateTo.inp.value) : null,
+                shortsMode: liveHideShorts && shortsMode.sel.value === 'only' ? 'all' : shortsMode.sel.value,
                 durationMinSeconds: dMin !== null ? Math.round(dMin * 60) : null,
                 durationMaxSeconds: dMax !== null ? Math.round(dMax * 60) : null,
                 viewsMin: numOrNull(viewsMin.inp.value),
                 viewsMax: numOrNull(viewsMax.inp.value),
                 titleInclude: splitList(titleInclude.inp.value),
                 titleExclude: splitList(titleExclude.inp.value)
-            };
-            sendUpdate(engine.normalize(next));
+            }, canonical);
+            sendUpdate(engine.normalize(next, { hideShorts: liveHideShorts }), canonical.sp || null);
         });
 
         const closePanel = (returnFocus = false) => {
@@ -9377,7 +9595,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             const willOpen = panel.hidden;
             panel.hidden = !willOpen;
             trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-            if (willOpen) sortBy.sel.focus();
+            if (willOpen) resultType.sel.focus();
         });
 
         const emptyHint = document.createElement('p');
@@ -9385,7 +9603,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         emptyHint.className = 'ft-sf-empty-hint';
         emptyHint.textContent = sfText('searchFilters.stateEmpty', 'Set any filter below and select Apply.');
 
-        panel.append(head, emptyHint, sortRow, datePreset.box, customDateRow, shortsMode.box, durRow, viewsRow, titleInclude.box, titleExclude.box, actions);
+        panel.append(head, chipsBar, emptyHint, typeOrderRow, dateLenRow, customDateRow, featuresWrap, moreDetails, actions);
         wrap.append(trigger, panel);
         if (centerAnchor) {
             centerAnchor.appendChild(wrap);
@@ -9407,22 +9625,102 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             : sfText('searchFilters.trigger', 'Search filters');
     }
     const panel = wrap.querySelector('#ft-sf-panel');
-    if (panel && panel.hidden) {
-        const setVal = (id, v) => { const el = panel.querySelector(`#${id}`); if (el) el.value = v; };
-        setVal('ft-sf-sort', current.sortBy || 'relevance');
-        setVal('ft-sf-dir', current.sortAscending ? 'asc' : 'desc');
-        setVal('ft-sf-date-preset', current.datePreset || 'any');
-        setVal('ft-sf-date-from', formatDateInputMs(current.publishedAfterMs));
-        setVal('ft-sf-date-to', formatDateInputMs(current.publishedBeforeMs));
-        const customRow = panel.querySelector('#ft-sf-custom-dates');
-        if (customRow) customRow.hidden = (current.datePreset || 'any') !== 'custom';
-        setVal('ft-sf-shorts', current.shortsMode || 'all');
-        setVal('ft-sf-dur-min', current.durationMinSeconds !== null ? String(Math.round(current.durationMinSeconds / 60)) : '');
-        setVal('ft-sf-dur-max', current.durationMaxSeconds !== null ? String(Math.round(current.durationMaxSeconds / 60)) : '');
-        setVal('ft-sf-views-min', current.viewsMin !== null ? String(current.viewsMin) : '');
-        setVal('ft-sf-views-max', current.viewsMax !== null ? String(current.viewsMax) : '');
-        setVal('ft-sf-title-inc', (current.titleInclude || []).join(', '));
-        setVal('ft-sf-title-exc', (current.titleExclude || []).join(', '));
+    if (panel) {
+        // Content filters always win: withhold Clips ("shorts") when hideAllShorts/hideShorts is active
+        const typeSelect = panel.querySelector('#ft-sf-result-type');
+        const clipsOption = typeSelect?.querySelector('option[value="shorts"]');
+        if (clipsOption) {
+            clipsOption.hidden = hideShorts;
+            clipsOption.disabled = hideShorts;
+        }
+        const shortsOnlyOpt = panel.querySelector('#ft-sf-shorts option[value="only"]');
+        if (shortsOnlyOpt) {
+            shortsOnlyOpt.hidden = hideShorts;
+            shortsOnlyOpt.disabled = hideShorts;
+        }
+
+        // Render removable active advanced filter chips
+        const chipsBar = panel.querySelector('#ft-sf-chips');
+        if (chipsBar) {
+            chipsBar.replaceChildren();
+            const chips = [];
+            if (advancedState.resultType !== 'all') {
+                chips.push({ label: advancedState.resultType, patch: { resultType: 'all' } });
+            }
+            if (advancedState.uploaded !== 'any') {
+                chips.push({ label: advancedState.uploaded, patch: { uploaded: 'any' } });
+            }
+            if (advancedState.length !== 'any') {
+                chips.push({ label: advancedState.length, patch: { length: 'any' } });
+            }
+            if (advancedState.order !== 'relevance') {
+                chips.push({ label: advancedState.order.replace('_', ' '), patch: { order: 'relevance' } });
+            }
+            (advancedState.features || []).forEach(feat => {
+                chips.push({
+                    label: feat.toUpperCase(),
+                    patch: { features: advancedState.features.filter(f => f !== feat) }
+                });
+            });
+            chipsBar.hidden = chips.length === 0;
+            chips.forEach(({ label, patch }) => {
+                const chipBtn = document.createElement('button');
+                chipBtn.type = 'button';
+                chipBtn.className = 'ft-sf-chip';
+                chipBtn.textContent = `${label} ×`;
+                chipBtn.addEventListener('click', () => {
+                    const nextAdv = Object.assign({}, advancedState, patch);
+                    const canonical = engine.toCanonicalJson(nextAdv, { hideShorts });
+                    const merged = engine.normalize(Object.assign({}, current, canonical), { hideShorts });
+                    const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+                    const done = () => applySearchFilterSpToResultsUrl(canonical.sp || null);
+                    if (api?.runtime?.sendMessage) {
+                        api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: merged }, done);
+                    } else {
+                        done();
+                    }
+                });
+                chipsBar.appendChild(chipBtn);
+            });
+        }
+
+        if (panel.hidden) {
+            const setVal = (id, v) => { const el = panel.querySelector(`#${id}`); if (el) el.value = v; };
+            setVal('ft-sf-result-type', advancedState.resultType || 'all');
+            setVal('ft-sf-adv-order', advancedState.order || 'relevance');
+            setVal('ft-sf-length', advancedState.length || 'any');
+            const effectiveDatePreset = current.datePreset === 'custom'
+                ? 'custom'
+                : (advancedState.uploaded !== 'any' ? advancedState.uploaded : (current.datePreset === 'today' ? 'day' : (current.datePreset || 'any')));
+            setVal('ft-sf-date-preset', effectiveDatePreset);
+            setVal('ft-sf-date-from', formatDateInputMs(current.publishedAfterMs));
+            setVal('ft-sf-date-to', formatDateInputMs(current.publishedBeforeMs));
+            const isNonVideo = advancedState.resultType === 'channels' || advancedState.resultType === 'playlists';
+            const customRow = panel.querySelector('#ft-sf-custom-dates');
+            if (customRow) customRow.hidden = isNonVideo || effectiveDatePreset !== 'custom';
+            const dateSel = panel.querySelector('#ft-sf-date-preset');
+            const lenSel = panel.querySelector('#ft-sf-length');
+            if (dateSel) dateSel.disabled = isNonVideo;
+            if (lenSel) lenSel.disabled = isNonVideo;
+            const selectedFeats = new Set(advancedState.features || []);
+            panel.querySelectorAll('#ft-sf-features label[data-ft-feature]').forEach(pill => {
+                pill.classList.toggle('is-disabled', isNonVideo);
+                const cb = pill.querySelector('input[type="checkbox"]');
+                if (cb) {
+                    cb.disabled = isNonVideo;
+                    cb.checked = !isNonVideo && selectedFeats.has(cb.value);
+                }
+            });
+            setVal('ft-sf-sort', current.sortBy || 'relevance');
+            setVal('ft-sf-dir', current.sortAscending ? 'asc' : 'desc');
+            setVal('ft-sf-shorts', hideShorts && current.shortsMode === 'only' ? 'all' : (current.shortsMode || 'all'));
+            setVal('ft-sf-dur-min', current.durationMinSeconds !== null ? String(Math.round(current.durationMinSeconds / 60)) : '');
+            setVal('ft-sf-dur-max', current.durationMaxSeconds !== null ? String(Math.round(current.durationMaxSeconds / 60)) : '');
+            setVal('ft-sf-views-min', current.viewsMin !== null ? String(current.viewsMin) : '');
+            setVal('ft-sf-views-max', current.viewsMax !== null ? String(current.viewsMax) : '');
+            setVal('ft-sf-title-inc', (current.titleInclude || []).join(', '));
+            setVal('ft-sf-title-exc', (current.titleExclude || []).join(', '));
+        }
     }
 }
 

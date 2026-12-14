@@ -231,10 +231,24 @@
         (document.head || root).appendChild(style);
     }
 
+    const AD_VOID_HINT_KEY = 'ftAdVoidHint';
+    function readAdVoidHint() {
+        try { return window.localStorage?.getItem(AD_VOID_HINT_KEY) === '1'; } catch (e) { return false; }
+    }
+    function rememberAdVoidHint(settings) {
+        try {
+            const on = Boolean(settings && settings.enabled !== false && settings.hideSponsoredCards === true);
+            if (on) window.localStorage?.setItem(AD_VOID_HINT_KEY, '1');
+            else window.localStorage?.removeItem(AD_VOID_HINT_KEY);
+        } catch (e) {
+        }
+    }
     function isAdVoidEnabled() {
+        // Before settings arrive, use the last known choice so the first player response of a
+        // fresh page load is cleaned before the player reads it.
+        if (!cachedSettings) return readAdVoidHint();
         return Boolean(
-            cachedSettings
-            && cachedSettings.enabled !== false
+            cachedSettings.enabled !== false
             && cachedSettings.hideSponsoredCards === true
         );
     }
@@ -2596,6 +2610,7 @@
             lastSettingsDispatchRevision = normalizedDispatchRevision;
         }
         seedDebugLog('📥 Settings update received');
+        rememberAdVoidHint(newSettings);
         seedDebugLog('Settings details:', {
             profileType: newSettings.profileType,
             listMode: newSettings.listMode,

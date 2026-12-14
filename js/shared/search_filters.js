@@ -52,7 +52,7 @@
     }
 
     /** Normalizes stored settings. Keys this build does not know are kept. */
-    function normalize(raw) {
+    function normalize(raw, opts) {
         const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
         const out = Object.assign({}, src);
         out.enabled = src.enabled !== false;
@@ -63,13 +63,27 @@
         out.verifiedMode = pick(src.verifiedMode, VERIFIED_MODES, 'either');
         out.sortBy = pick(src.sortBy, SORT_KEYS, 'relevance');
         out.sortAscending = src.sortAscending === true;
+        if (hasAdvancedKeys(src)) {
+            const adv = fromCanonicalJson(src, opts);
+            out.resultType = adv.resultType;
+            out.uploaded = adv.uploaded;
+            out.length = adv.length;
+            out.order = adv.order;
+            out.features = adv.features;
+            if (adv.sp) {
+                out.sp = adv.sp;
+            } else {
+                delete out.sp;
+            }
+        }
         return out;
     }
 
     /** True when any rule or a sort would change the results. */
-    function isActive(raw) {
-        const s = normalize(raw);
+    function isActive(raw, opts) {
+        const s = normalize(raw, opts);
         if (!s.enabled) return false;
+        if (hasAdvancedKeys(s) && isAdvancedActive(s, opts)) return true;
         if (s.datePreset !== 'any' && (s.datePreset !== 'custom' || s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
@@ -234,11 +248,285 @@
         return Number.isFinite(base) ? Math.round(base * scale) : null;
     }
 
+    /* ---- Advanced search filters (exact Android sp protobuf + canonical JSON). ---- */
+
+    const RESULT_TYPES = ['all', 'videos', 'shorts', 'live', 'channels', 'playlists', 'movies'];
+    const UPLOADED_OPTIONS = ['any', 'hour', 'day', 'week', 'month', 'year'];
+    const LENGTH_OPTIONS = ['any', 'short', 'medium', 'long'];
+    const FEATURE_OPTIONS = ['hd', 'captions', 'creative_commons', '3d', 'purchased', '4k', '360', 'location', 'hdr', 'vr180'];
+    const ORDER_OPTIONS = ['relevance', 'rating', 'upload_date', 'views'];
+
+    const UPLOADED_CODES = { any: 0, hour: 1, day: 2, week: 3, month: 4, year: 5 };
+    const UPLOADED_FROM_CODE = { 1: 'hour', 2: 'day', 3: 'week', 4: 'month', 5: 'year' };
+    const RESULT_TYPE_CODES = { videos: 1, shorts: 9, live: 1, channels: 2, playlists: 3, movies: 4 };
+    const RESULT_TYPE_FROM_CODE = { 1: 'videos', 2: 'channels', 3: 'playlists', 4: 'movies', 9: 'shorts' };
+    const LENGTH_CODES = { any: 0, short: 4, medium: 5, long: 2 };
+    const LENGTH_FROM_CODE = { 4: 'short', 5: 'medium', 2: 'long' };
+    const ORDER_CODES = { relevance: 0, rating: 1, upload_date: 2, views: 3 };
+    const ORDER_FROM_CODE = { 1: 'rating', 2: 'upload_date', 3: 'views' };
+    const FEATURE_FIELD_NUMBERS = {
+        hd: 4,
+        captions: 5,
+        creative_commons: 6,
+        '3d': 7,
+        purchased: 9,
+        '4k': 14,
+        '360': 15,
+        location: 23,
+        hdr: 25,
+        vr180: 26
+    };
+    const FEATURE_FROM_FIELD = Object.fromEntries(
+        Object.entries(FEATURE_FIELD_NUMBERS).map(([k, v]) => [v, k])
+    );
+    const ADVANCED_KEYS = ['resultType', 'uploaded', 'length', 'order', 'features', 'sp'];
+
+    function hasAdvancedKeys(src) {
+        return Boolean(src && typeof src === 'object' && ADVANCED_KEYS.some(k => k in src));
+    }
+
+    function encodeVarint(value, out) {
+        let v = value >>> 0;
+        while (v >= 0x80) {
+            out.push((v & 0x7f) | 0x80);
+            v >>>= 7;
+        }
+        out.push(v & 0x7f);
+    }
+
+    function decodeVarint(bytes, offset) {
+        let value = 0;
+        let shift = 0;
+        let pos = offset;
+        while (pos < bytes.length && shift < 35) {
+            const b = bytes[pos++];
+            value |= (b & 0x7f) << shift;
+            if ((b & 0x80) === 0) return { value: value >>> 0, next: pos };
+            shift += 7;
+        }
+        return null;
+    }
+
+    function bytesToBase64(bytes) {
+        if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+            return Buffer.from(bytes).toString('base64');
+        }
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+        if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+            return Array.from(Buffer.from(b64, 'base64'));
+        }
+        const binary = atob(b64);
+        const bytes = new Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+    }
+
+    function normalizeAdvanced(raw, opts) {
+        let src = raw;
+        if (typeof src === 'string') {
+            try { src = JSON.parse(src); } catch (_) { src = {}; }
+        }
+        if (!src || typeof src !== 'object' || Array.isArray(src)) src = {};
+        const hideShorts = Boolean(opts && opts.hideShorts);
+
+        let resultType = pick(src.resultType, RESULT_TYPES, 'all');
+        if (hideShorts && resultType === 'shorts') resultType = 'all';
+
+        const videoOnlyAllowed = resultType !== 'channels' && resultType !== 'playlists';
+        const rawUploaded = src.uploaded === 'today' ? 'day' : src.uploaded;
+        const uploaded = videoOnlyAllowed ? pick(rawUploaded, UPLOADED_OPTIONS, 'any') : 'any';
+        const length = videoOnlyAllowed ? pick(src.length, LENGTH_OPTIONS, 'any') : 'any';
+        const orderVal = pick(src.order, ORDER_OPTIONS, 'relevance');
+
+        const seenFeatures = new Set();
+        const features = [];
+        if (videoOnlyAllowed && Array.isArray(src.features)) {
+            for (const entry of src.features) {
+                if (typeof entry !== 'string') continue;
+                const key = entry.trim().toLowerCase();
+                if (Object.prototype.hasOwnProperty.call(FEATURE_FIELD_NUMBERS, key) && !seenFeatures.has(key)) {
+                    seenFeatures.add(key);
+                    features.push(key);
+                }
+            }
+            features.sort((a, b) => FEATURE_FIELD_NUMBERS[a] - FEATURE_FIELD_NUMBERS[b]);
+        }
+
+        return { resultType, uploaded, length, order: orderVal, features };
+    }
+
+    function encodeSearchParams(raw, opts) {
+        const norm = normalizeAdvanced(raw, opts);
+        const nestedFields = [];
+        if (norm.uploaded !== 'any') {
+            nestedFields.push([1, UPLOADED_CODES[norm.uploaded]]);
+        }
+        if (norm.resultType !== 'all') {
+            nestedFields.push([2, RESULT_TYPE_CODES[norm.resultType]]);
+        }
+        if (norm.length !== 'any') {
+            nestedFields.push([3, LENGTH_CODES[norm.length]]);
+        }
+        if (norm.resultType === 'live') {
+            nestedFields.push([8, 1]);
+        }
+        for (const feat of norm.features) {
+            nestedFields.push([FEATURE_FIELD_NUMBERS[feat], 1]);
+        }
+        nestedFields.sort((a, b) => a[0] - b[0]);
+
+        const nestedBytes = [];
+        for (const [fieldNum, val] of nestedFields) {
+            encodeVarint((fieldNum << 3) | 0, nestedBytes);
+            encodeVarint(val, nestedBytes);
+        }
+
+        const outerBytes = [];
+        const orderCode = ORDER_CODES[norm.order] || 0;
+        if (orderCode !== 0) {
+            encodeVarint((1 << 3) | 0, outerBytes);
+            encodeVarint(orderCode, outerBytes);
+        }
+        if (nestedBytes.length > 0) {
+            encodeVarint((2 << 3) | 2, outerBytes);
+            encodeVarint(nestedBytes.length, outerBytes);
+            for (let i = 0; i < nestedBytes.length; i++) outerBytes.push(nestedBytes[i]);
+        }
+
+        if (outerBytes.length === 0) return null;
+        return encodeURIComponent(bytesToBase64(outerBytes));
+    }
+
+    function decodeSearchParams(sp, opts) {
+        if (typeof sp !== 'string' || !sp.trim()) {
+            return { options: normalizeAdvanced({}, opts), opaque: false };
+        }
+        let bytes;
+        try {
+            const decoded = decodeURIComponent(sp.trim());
+            bytes = base64ToBytes(decoded);
+        } catch (_) {
+            return { options: normalizeAdvanced({}, opts), opaque: true, rawSp: sp };
+        }
+
+        const parsed = { resultType: 'all', uploaded: 'any', length: 'any', order: 'relevance', features: [] };
+        let liveFlag = false;
+        let opaque = false;
+        let pos = 0;
+
+        while (pos < bytes.length) {
+            const tagRes = decodeVarint(bytes, pos);
+            if (!tagRes) { opaque = true; break; }
+            pos = tagRes.next;
+            const fieldNum = tagRes.value >>> 3;
+            const wireType = tagRes.value & 0x7;
+
+            if (fieldNum === 1 && wireType === 0) {
+                const valRes = decodeVarint(bytes, pos);
+                if (!valRes) { opaque = true; break; }
+                pos = valRes.next;
+                if (ORDER_FROM_CODE[valRes.value]) {
+                    parsed.order = ORDER_FROM_CODE[valRes.value];
+                } else if (valRes.value !== 0) {
+                    opaque = true;
+                }
+            } else if (fieldNum === 2 && wireType === 2) {
+                const lenRes = decodeVarint(bytes, pos);
+                if (!lenRes || pos + lenRes.value > bytes.length) { opaque = true; break; }
+                pos = lenRes.next;
+                const end = pos + lenRes.value;
+                while (pos < end) {
+                    const nTag = decodeVarint(bytes, pos);
+                    if (!nTag) { opaque = true; break; }
+                    pos = nTag.next;
+                    const nField = nTag.value >>> 3;
+                    const nWire = nTag.value & 0x7;
+                    if (nWire !== 0) { opaque = true; pos = end; break; }
+                    const nVal = decodeVarint(bytes, pos);
+                    if (!nVal) { opaque = true; break; }
+                    pos = nVal.next;
+                    if (nField === 1 && UPLOADED_FROM_CODE[nVal.value]) {
+                        parsed.uploaded = UPLOADED_FROM_CODE[nVal.value];
+                    } else if (nField === 2 && RESULT_TYPE_FROM_CODE[nVal.value]) {
+                        parsed.resultType = RESULT_TYPE_FROM_CODE[nVal.value];
+                    } else if (nField === 3 && LENGTH_FROM_CODE[nVal.value]) {
+                        parsed.length = LENGTH_FROM_CODE[nVal.value];
+                    } else if (nField === 8 && nVal.value === 1) {
+                        liveFlag = true;
+                    } else if (FEATURE_FROM_FIELD[nField] && nVal.value === 1) {
+                        parsed.features.push(FEATURE_FROM_FIELD[nField]);
+                    } else {
+                        opaque = true;
+                    }
+                }
+            } else {
+                opaque = true;
+                break;
+            }
+        }
+
+        if (liveFlag && (parsed.resultType === 'videos' || parsed.resultType === 'all')) {
+            parsed.resultType = 'live';
+        }
+        return {
+            options: normalizeAdvanced(parsed, opts),
+            opaque,
+            ...(opaque ? { rawSp: sp } : {})
+        };
+    }
+
+    function toCanonicalJson(raw, opts) {
+        const norm = normalizeAdvanced(raw, opts);
+        const sp = encodeSearchParams(norm, opts);
+        const out = {
+            resultType: norm.resultType,
+            uploaded: norm.uploaded,
+            length: norm.length,
+            order: norm.order,
+            features: norm.features
+        };
+        if (sp) out.sp = sp;
+        return out;
+    }
+
+    function fromCanonicalJson(input, opts) {
+        let obj = input;
+        if (typeof obj === 'string') {
+            try { obj = JSON.parse(obj); } catch (_) { obj = {}; }
+        }
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+            return toCanonicalJson({}, opts);
+        }
+        const hasStructured = ['resultType', 'uploaded', 'length', 'order', 'features'].some(k => k in obj);
+        if (!hasStructured && typeof obj.sp === 'string' && obj.sp.trim()) {
+            const decoded = decodeSearchParams(obj.sp, opts);
+            return toCanonicalJson(decoded.options, opts);
+        }
+        return toCanonicalJson(obj, opts);
+    }
+
+    function isAdvancedActive(raw, opts) {
+        const norm = normalizeAdvanced(raw, opts);
+        return norm.resultType !== 'all'
+            || norm.uploaded !== 'any'
+            || norm.length !== 'any'
+            || norm.order !== 'relevance'
+            || norm.features.length > 0;
+    }
+
     const api = {
         SHORTS_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS,
+        RESULT_TYPES, UPLOADED_OPTIONS, LENGTH_OPTIONS, FEATURE_OPTIONS, ORDER_OPTIONS, FEATURE_FIELD_NUMBERS,
         normalize, isActive, matches, rejectReason, order, viewsPerDay,
         needsExactDate, needsLikes, isPending,
-        parseAge, parseClock, parseCount, parseDate
+        parseAge, parseClock, parseCount, parseDate,
+        normalizeAdvanced, encodeSearchParams, decodeSearchParams,
+        toCanonicalJson, fromCanonicalJson, isAdvancedActive
     };
     root.FilterTubeSearchFilters = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -702,6 +702,7 @@
         let appControlsUsageTimer = null;
         let appControlsUsageTarget = '';
         let appControlsAskBusy = false;
+        let appControlsOpenReasonEnabled = true;
 
         function normalizeAppControlsTarget(raw) {
             const cleaned = String(raw || '')
@@ -899,7 +900,8 @@
 
             // "Why are you opening this?" on-device intention prompt (Android FocusOpenReasonStore).
             // Kept strictly on-device in ftFocusOpenReasonsV1; never synced or written into backups.
-            if (!appControlsDecision.quickLockRemainingMinutes) {
+            const showOpenReason = appControlsOpenReasonEnabled && appControlsDecision.openReasonPromptEnabled !== false;
+            if (!appControlsDecision.quickLockRemainingMinutes && showOpenReason) {
                 const reasonBox = doc.createElement('div');
                 reasonBox.style.cssText = 'margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1);text-align:left;';
                 const promptLabel = doc.createElement('div');
@@ -968,6 +970,7 @@
         function applyAppControlsOverlayFromSettings(settings) {
             try {
                 const evaluator = root.FilterTubeAppControlsWeb;
+                appControlsOpenReasonEnabled = settings?.appControls?.focusShield?.openReasonPromptEnabled !== false;
                 if (!evaluator || !settings?.appControls || !win.location?.href) {
                     stopAppControlsUsageHeartbeat();
                     renderAppControlsOverlay(null);

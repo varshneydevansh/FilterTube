@@ -707,6 +707,79 @@ body.ft-extension-surface .ft-dayplan__handle:focus-visible { outline: none !imp
     flex: 1;
     min-width: 0;
 }
+.ft-app-controls-streak {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 8px 0 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--pk-sage, rgba(31, 111, 106, 0.08));
+}
+.ft-app-controls-streak__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.ft-app-controls-streak__title {
+    font-size: 0.92rem;
+}
+.ft-app-controls-streak__badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.ft-app-controls-cap-form {
+    margin-top: 8px;
+    gap: 8px;
+}
+.ft-app-controls-cap-input {
+    max-width: 120px;
+}
+.ft-app-controls-group-row {
+    align-items: flex-start;
+    padding: 8px 0;
+    border-top: 1px solid var(--pk-rule, rgba(0, 0, 0, 0.06));
+}
+.ft-app-controls-group-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+.ft-app-controls-group-title-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.ft-app-controls-group-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--pk-line, rgba(0, 0, 0, 0.12));
+    background: var(--pk-paper, rgba(0, 0, 0, 0.02));
+}
+.ft-app-controls-group-subrow {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.ft-app-controls-group-subrow .text-input {
+    flex: 1;
+    min-width: 110px;
+}
+.ft-app-controls-group-schedule {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
 .ft-ask-inbox__child-summary {
     padding: 10px 12px;
     margin-bottom: 8px;

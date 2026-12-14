@@ -2779,6 +2779,45 @@
         return s && s.includes('.') ? s : '';
     }
 
+    const WEB_SHORT_SURFACES = Object.freeze([
+        { platform: 'YOUTUBE', surface: 'SHORTS' },
+        { platform: 'INSTAGRAM', surface: 'REELS' },
+        { platform: 'FACEBOOK', surface: 'REELS' },
+        { platform: 'TIKTOK', surface: 'REELS' },
+        { platform: 'SNAPCHAT', surface: 'SPOTLIGHT' }
+    ]);
+
+    function isParentLockedAppGroup(group, appControls, role) {
+        if (role === 'parent') return false;
+        const g = object(group);
+        return Boolean(
+            text(object(appControls).setByParentId) ||
+            g.locked === true ||
+            g.setByParent === true ||
+            text(g.setByParentId) ||
+            text(g.source).toLowerCase() === 'parent'
+        );
+    }
+
+    function formatAppGroupModeSummary(group) {
+        const g = object(group);
+        const mode = text(g.mode) || 'block';
+        if (mode === 'dailyMinutes') {
+            const mins = Number(g.dailyLimitMinutes);
+            return t('appControls.groupModeDailySummary', 'Daily limit · {minutes} min', {
+                minutes: Number.isFinite(mins) && mins > 0 ? Math.round(mins) : 30
+            });
+        }
+        if (mode === 'schedule') {
+            const start = Number.isFinite(Number(g.scheduleStartMinute)) ? Number(g.scheduleStartMinute) : 9 * 60;
+            const end = Number.isFinite(Number(g.scheduleEndMinute)) ? Number(g.scheduleEndMinute) : 17 * 60;
+            return t('appControls.groupModeScheduleSummary', 'Schedule · {range}', {
+                range: timeRange(start, end)
+            });
+        }
+        return t('appControls.groupModeBlock', 'Block');
+    }
+
     function appControlsWebCard(study, role, ctx, options = {}) {
         if (role === 'child') return null;
         const editable = options.editable !== false;
@@ -2789,12 +2828,22 @@
         const surfaces = array(current.surfaceRules);
         const focusShield = object(current.focusShield);
         const websiteRules = array(focusShield.websiteRules).filter(r => isObject(r) && text(r.pattern));
+        const focusSurfaceRules = array(focusShield.surfaceRules).filter(isObject);
+        const appGroups = array(focusShield.appGroups).filter(g => isObject(g) && text(g.id));
+        const openReasonEnabled = focusShield.openReasonPromptEnabled !== false;
         const mobileAppsCount = array(current.appRules).length + array(focusShield.appRules).length;
         const schedulesCount = array(focusShield.schedules).filter(s => isObject(s) && s.enabled !== false).length;
         const quickLockUntil = Number(focusShield.quickLockUntilMs);
         const quickLockActive = Number.isFinite(quickLockUntil) && quickLockUntil > Date.now();
         const hasSurface = name => surfaces.some(r => isObject(r) && r.surface === name);
         const whenOf = name => (surfaces.find(r => isObject(r) && r.surface === name)?.appliesIn) || 'always';
+        const hasAnyRules = (nextSurfaces, nextFocus) => {
+            const f = object(nextFocus);
+            return array(nextSurfaces).length > 0 ||
+                array(f.websiteRules).length > 0 ||
+                array(f.appGroups).length > 0 ||
+                array(f.surfaceRules).some(r => isObject(r) && Number.isFinite(Number(r.dailyReelCap)));
+        };
         const savePatch = async nextAppControls => {
             const fn = options.onPatch || (patch => send({ action: 'FilterTube_StudyUpdate', patch }));
             const result = await fn({ appControls: nextAppControls });
@@ -2804,6 +2853,17 @@
             }
             await ctx?.refresh?.();
             return result;
+        };
+        const saveFocusShield = async nextFocus => {
+            const next = {
+                version: Math.max(1, Number(current.version || 1)),
+                ...current,
+                enabled: hasAnyRules(surfaces, nextFocus) ? true : enabled,
+                appRules: array(current.appRules),
+                surfaceRules: surfaces,
+                focusShield: nextFocus
+            };
+            return savePatch(next);
         };
 
         const header = el('div', 'ft-study-row');
@@ -2816,7 +2876,7 @@
         master.type = 'checkbox';
         master.setAttribute('role', 'switch');
         master.setAttribute('aria-label', t('appControls.title', 'App controls (Web)'));
-        master.checked = enabled && (surfaces.length > 0 || websiteRules.length > 0);
+        master.checked = enabled && hasAnyRules(surfaces, focusShield);
         master.disabled = !editable;
         master.addEventListener('change', async () => {
             const next = {
@@ -2846,6 +2906,36 @@
             card.appendChild(el('p', 'ft-study-muted ft-app-controls-meta', metaBits.join(' · ')));
         }
 
+        // ---- Streaks summary ----
+        const streakBox = el('div', 'ft-app-controls-streak');
+        streakBox.setAttribute('data-ft-app-controls-streak', 'true');
+        const renderStreak = streak => {
+            streakBox.replaceChildren();
+            const days = Math.max(0, Math.floor(Number(streak?.currentDays) || 0));
+            const paused = streak?.paused === true;
+            const info = el('div', 'ft-app-controls-streak__copy');
+            info.appendChild(el('strong', 'ft-app-controls-streak__title', t('appControls.streakTitle', 'Focus streak')));
+            info.appendChild(el('span', 'ft-study-muted', days > 0
+                ? plural('appControls.streakDays', days, '{count} day within daily limits', '{count} days within daily limits')
+                : t('appControls.streakEmpty', 'Stay within your daily limits to start a streak.')));
+            streakBox.appendChild(info);
+            const badges = el('div', 'ft-app-controls-streak__badges');
+            if (days > 0) {
+                badges.appendChild(el('span', 'ft-note-chip', plural('appControls.streakChip', days, '{count} day', '{count} days')));
+            }
+            if (paused) {
+                badges.appendChild(el('span', 'ft-note-chip is-locked', t('appControls.streakPaused', 'Paused')));
+            }
+            if (badges.childNodes.length) streakBox.appendChild(badges);
+        };
+        renderStreak(options.streak || null);
+        card.appendChild(streakBox);
+        if (!options.streak && role !== 'parent') {
+            send({ action: 'FilterTube_AskParentAppControlsState', target: '' }).then(res => {
+                if (res?.streak && streakBox.isConnected) renderStreak(res.streak);
+            });
+        }
+
         const defs = [
             { wire: 'youtube.shorts', label: t('appControls.videoShorts', 'Video-app short videos') },
             { wire: 'instagram.reels', label: t('appControls.instagramReels', 'Instagram Reels (web)') },
@@ -2869,7 +2959,7 @@
                     const next = {
                         version: Math.max(1, Number(current.version || 1)),
                         ...current,
-                        enabled: nextSurfaces.length > 0 || websiteRules.length > 0 ? true : enabled,
+                        enabled: hasAnyRules(nextSurfaces, focusShield) ? true : enabled,
                         appRules: array(current.appRules),
                         surfaceRules: nextSurfaces
                     };
@@ -2903,22 +2993,320 @@
             card.appendChild(row);
         }
 
+        // ---- Short-video daily cap ----
+        const capSection = el('div', 'ft-app-controls-websites ft-app-controls-cap');
+        capSection.setAttribute('data-ft-app-controls-reel-cap', 'true');
+        capSection.appendChild(el('h5', 'ft-app-controls-websites__title', t('appControls.shortVideoCapTitle', 'Short-video daily cap')));
+        const existingCapRule = focusSurfaceRules.find(r =>
+            WEB_SHORT_SURFACES.some(def => text(r.platform).toUpperCase() === def.platform && text(r.surface).toUpperCase() === def.surface) &&
+            Number.isFinite(Number(r.dailyReelCap))
+        );
+        const currentCap = existingCapRule ? Math.max(0, Math.floor(Number(existingCapRule.dailyReelCap))) : null;
+        capSection.appendChild(el('p', 'ft-study-muted', currentCap !== null
+            ? t('appControls.shortVideoCapActive', 'Allows {count} short videos per day, then pauses the feed.', { count: currentCap })
+            : t('appControls.shortVideoCapHint', 'Allow a set number of short videos per day, then block the next one.')));
+        const applyDailyReelCap = async nextCap => {
+            const isWebShort = r => WEB_SHORT_SURFACES.some(def =>
+                text(r.platform).toUpperCase() === def.platform && text(r.surface).toUpperCase() === def.surface
+            );
+            const preserved = focusSurfaceRules.filter(r => !isWebShort(r));
+            const updatedWeb = [];
+            if (nextCap !== null) {
+                const capVal = Math.max(0, Math.floor(Number(nextCap)));
+                for (const def of WEB_SHORT_SURFACES) {
+                    const prev = focusSurfaceRules.find(r =>
+                        text(r.platform).toUpperCase() === def.platform && text(r.surface).toUpperCase() === def.surface
+                    );
+                    updatedWeb.push({
+                        ...(prev || { platform: def.platform, surface: def.surface, action: 'ALLOW', appliesIn: ['ALWAYS'] }),
+                        dailyReelCap: capVal
+                    });
+                }
+            } else {
+                for (const prev of focusSurfaceRules.filter(isWebShort)) {
+                    const copyRule = { ...prev };
+                    delete copyRule.dailyReelCap;
+                    if (Number.isFinite(Number(copyRule.dailyMinuteCap)) || (text(copyRule.action).toUpperCase() && text(copyRule.action).toUpperCase() !== 'ALLOW')) {
+                        updatedWeb.push(copyRule);
+                    }
+                }
+            }
+            await saveFocusShield({ ...focusShield, surfaceRules: [...preserved, ...updatedWeb] });
+        };
+        const capForm = el('form', 'ft-study-row ft-app-controls-cap-form');
+        const capInput = el('input', 'text-input ft-app-controls-cap-input');
+        capInput.type = 'number';
+        capInput.min = '0';
+        capInput.max = '500';
+        capInput.step = '1';
+        capInput.placeholder = t('appControls.shortVideoCapPlaceholder', 'Off');
+        capInput.setAttribute('aria-label', t('appControls.shortVideoCapTitle', 'Short-video daily cap'));
+        capInput.value = currentCap !== null ? String(currentCap) : '';
+        capInput.disabled = !editable;
+        const capControls = el('div', 'ft-study-actions');
+        const capSaveBtn = button(t('appControls.save', 'Save'), 'btn-primary', null);
+        capSaveBtn.type = 'submit';
+        capSaveBtn.disabled = !editable;
+        capControls.appendChild(capSaveBtn);
+        if (currentCap !== null && editable) {
+            capControls.appendChild(button(t('appControls.clearCap', 'Turn off'), 'btn-secondary', () => applyDailyReelCap(null)));
+        }
+        capForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!editable) return;
+            const raw = text(capInput.value);
+            if (!raw) {
+                await applyDailyReelCap(null);
+                return;
+            }
+            const parsed = Number(raw);
+            if (!Number.isFinite(parsed) || parsed < 0 || parsed > 500) {
+                notify(options.toastHost || card, t('appControls.shortVideoCapInvalid', 'Enter a whole number between 0 and 500.'), null);
+                return;
+            }
+            await applyDailyReelCap(Math.floor(parsed));
+        });
+        capForm.append(capInput, capControls);
+        capSection.appendChild(capForm);
+        card.appendChild(capSection);
+
+        // ---- Open-reason prompt toggle ----
+        const promptSection = el('div', 'ft-app-controls-websites');
+        promptSection.setAttribute('data-ft-app-controls-open-reason', 'true');
+        promptSection.appendChild(switchRow(
+            t('appControls.openReasonToggle', 'Ask "Why are you opening this?"'),
+            openReasonEnabled,
+            editable,
+            async on => {
+                await saveFocusShield({ ...focusShield, openReasonPromptEnabled: on });
+            }
+        ));
+        promptSection.appendChild(el('p', 'ft-study-muted', t('appControls.openReasonHint', 'Show a quick pause prompt on blocked sites. Answers stay only on this device.')));
+        card.appendChild(promptSection);
+
+        // ---- Site groups (Block, Daily minutes, Schedule) ----
+        const groupsSection = el('div', 'ft-app-controls-websites ft-app-controls-groups');
+        groupsSection.setAttribute('data-ft-app-controls-groups', 'true');
+        const groupsHead = el('div', 'ft-study-row');
+        groupsHead.appendChild(el('h5', 'ft-app-controls-websites__title', t('appControls.groupsTitle', 'Site groups')));
+        const groupFormHost = el('div', 'ft-app-controls-group-editor');
+        const openGroupEditor = (existingGroup = null) => {
+            groupFormHost.replaceChildren();
+            const isEdit = Boolean(existingGroup && text(existingGroup.id));
+            const form = el('form', 'ft-app-controls-group-form');
+            const nameInput = el('input', 'text-input');
+            nameInput.type = 'text';
+            nameInput.maxLength = 60;
+            nameInput.placeholder = t('appControls.groupNamePlaceholder', 'Group name (e.g. Social)');
+            nameInput.setAttribute('aria-label', t('appControls.groupNameLabel', 'Group name'));
+            nameInput.value = isEdit ? text(existingGroup.name) : '';
+
+            const sitesInput = el('input', 'text-input');
+            sitesInput.type = 'text';
+            sitesInput.placeholder = t('appControls.groupSitesPlaceholder', 'reddit.com, instagram.com');
+            sitesInput.setAttribute('aria-label', t('appControls.groupSitesLabel', 'Websites (comma-separated)'));
+            sitesInput.value = isEdit ? array(existingGroup.packages).join(', ') : '';
+
+            const modeSelect = el('select', 'text-input');
+            modeSelect.setAttribute('aria-label', t('appControls.groupModeLabel', 'Rule type'));
+            for (const [val, lbl] of [
+                ['block', t('appControls.groupModeBlock', 'Block')],
+                ['dailyMinutes', t('appControls.groupModeDaily', 'Daily minutes')],
+                ['schedule', t('appControls.groupModeSchedule', 'Schedule')]
+            ]) {
+                const opt = el('option', '', lbl);
+                opt.value = val;
+                if ((isEdit ? text(existingGroup.mode) : 'block') === val) opt.selected = true;
+                modeSelect.appendChild(opt);
+            }
+
+            const scopeSelect = el('select', 'text-input');
+            scopeSelect.setAttribute('aria-label', t('appControls.groupScopeLabel', 'When active'));
+            const initialStudyOnly = isEdit && array(existingGroup.appliesIn).length > 0 && !array(existingGroup.appliesIn).map(s => text(s).toUpperCase()).includes('ALWAYS');
+            for (const [val, lbl] of [
+                ['ALWAYS', t('appControls.always', 'Always')],
+                ['STUDY_PERIOD', t('appControls.duringStudy', 'During study')]
+            ]) {
+                const opt = el('option', '', lbl);
+                opt.value = val;
+                if ((initialStudyOnly ? 'STUDY_PERIOD' : 'ALWAYS') === val) opt.selected = true;
+                scopeSelect.appendChild(opt);
+            }
+
+            const dailyWrap = el('div', 'ft-study-row ft-app-controls-group-subrow');
+            const dailyInput = el('input', 'text-input');
+            dailyInput.type = 'number';
+            dailyInput.min = '1';
+            dailyInput.max = '720';
+            dailyInput.value = String(isEdit && Number.isFinite(Number(existingGroup.dailyLimitMinutes)) ? Number(existingGroup.dailyLimitMinutes) : 30);
+            dailyInput.setAttribute('aria-label', t('appControls.groupDailyMinutesLabel', 'Minutes per day'));
+            dailyWrap.append(el('span', 'ft-study-field__label', t('appControls.groupDailyMinutesLabel', 'Minutes per day')), dailyInput);
+
+            const scheduleWrap = el('div', 'ft-app-controls-group-schedule');
+            const timesRow = el('div', 'ft-study-row ft-app-controls-group-subrow');
+            const startInput = el('input', 'text-input');
+            startInput.type = 'time';
+            startInput.value = hhmm(isEdit && Number.isFinite(Number(existingGroup.scheduleStartMinute)) ? Number(existingGroup.scheduleStartMinute) : 9 * 60);
+            startInput.setAttribute('aria-label', t('study.startLabel', 'Start'));
+            const endInput = el('input', 'text-input');
+            endInput.type = 'time';
+            endInput.value = hhmm(isEdit && Number.isFinite(Number(existingGroup.scheduleEndMinute)) ? Number(existingGroup.scheduleEndMinute) : 17 * 60);
+            endInput.setAttribute('aria-label', t('study.endLabel', 'End'));
+            timesRow.append(
+                el('span', 'ft-study-field__label', t('study.startLabel', 'Start')), startInput,
+                el('span', 'ft-study-field__label', t('study.endLabel', 'End')), endInput
+            );
+            const selectedDays = new Set(
+                isEdit && array(existingGroup.scheduleDaysOfWeek).length
+                    ? array(existingGroup.scheduleDaysOfWeek).map(Number).filter(d => d >= 1 && d <= 7)
+                    : [1, 2, 3, 4, 5, 6, 7]
+            );
+            const daysRow = el('div', 'ft-plan-days');
+            const dayNames = dayLabels();
+            DAY_KEYS.forEach((_, idx) => {
+                const iso = idx + 1;
+                const on = selectedDays.has(iso);
+                const chip = button(dayNames[idx], `ft-plan-day${on ? ' is-on' : ''}`, () => {
+                    if (selectedDays.has(iso)) {
+                        if (selectedDays.size > 1) selectedDays.delete(iso);
+                    } else {
+                        selectedDays.add(iso);
+                    }
+                    const nowOn = selectedDays.has(iso);
+                    chip.classList.toggle('is-on', nowOn);
+                    chip.setAttribute('aria-pressed', nowOn ? 'true' : 'false');
+                });
+                chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+                daysRow.appendChild(chip);
+            });
+            scheduleWrap.append(timesRow, daysRow);
+
+            const syncModeFields = () => {
+                dailyWrap.hidden = modeSelect.value !== 'dailyMinutes';
+                scheduleWrap.hidden = modeSelect.value !== 'schedule';
+            };
+            modeSelect.addEventListener('change', syncModeFields);
+            syncModeFields();
+
+            const formActions = el('div', 'ft-study-actions');
+            const saveGroupBtn = button(isEdit ? t('appControls.saveGroup', 'Save group') : t('appControls.createGroup', 'Create group'), 'btn-primary', null);
+            saveGroupBtn.type = 'submit';
+            const cancelBtn = button(t('popup.modal.cancel', 'Cancel'), 'btn-secondary', () => groupFormHost.replaceChildren());
+            formActions.append(saveGroupBtn, cancelBtn);
+
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const groupName = text(nameInput.value);
+                if (!groupName) {
+                    notify(options.toastHost || card, t('appControls.groupNameRequired', 'Enter a name for this group.'), null);
+                    return;
+                }
+                const rawEntries = String(sitesInput.value || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+                const packages = [];
+                for (const entry of rawEntries) {
+                    const norm = normalizeWebsiteRulePattern(entry);
+                    const val = norm || (entry.includes('.') ? entry.toLowerCase() : '');
+                    if (val && !packages.includes(val)) packages.push(val);
+                }
+                if (!packages.length) {
+                    notify(options.toastHost || card, t('appControls.groupSitesRequired', 'Add at least one website, like reddit.com.'), null);
+                    return;
+                }
+                const mode = modeSelect.value;
+                const nextGroup = {
+                    ...(isEdit ? existingGroup : {}),
+                    id: isEdit ? existingGroup.id : `group_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                    name: groupName,
+                    packages,
+                    mode,
+                    appliesIn: [scopeSelect.value === 'STUDY_PERIOD' ? 'STUDY_PERIOD' : 'ALWAYS'],
+                    enabled: true
+                };
+                if (role === 'parent') nextGroup.setByParent = true;
+                if (mode === 'dailyMinutes') {
+                    const mins = Math.floor(Number(dailyInput.value));
+                    if (!Number.isFinite(mins) || mins < 1 || mins > 720) {
+                        notify(options.toastHost || card, t('appControls.groupDailyInvalid', 'Enter daily minutes between 1 and 720.'), null);
+                        return;
+                    }
+                    nextGroup.dailyLimitMinutes = mins;
+                    delete nextGroup.scheduleStartMinute;
+                    delete nextGroup.scheduleEndMinute;
+                    delete nextGroup.scheduleDaysOfWeek;
+                } else if (mode === 'schedule') {
+                    const startMin = minuteOf(startInput.value);
+                    const endMin = minuteOf(endInput.value);
+                    if (startMin === null || endMin === null || startMin === endMin) {
+                        notify(options.toastHost || card, t('appControls.groupScheduleInvalid', 'Choose different start and end times.'), null);
+                        return;
+                    }
+                    nextGroup.scheduleStartMinute = startMin;
+                    nextGroup.scheduleEndMinute = endMin;
+                    nextGroup.scheduleDaysOfWeek = Array.from(selectedDays).sort((a, b) => a - b);
+                    delete nextGroup.dailyLimitMinutes;
+                } else {
+                    delete nextGroup.dailyLimitMinutes;
+                    delete nextGroup.scheduleStartMinute;
+                    delete nextGroup.scheduleEndMinute;
+                    delete nextGroup.scheduleDaysOfWeek;
+                }
+                const nextGroups = isEdit
+                    ? appGroups.map(g => g.id === nextGroup.id ? nextGroup : g)
+                    : [...appGroups, nextGroup];
+                groupFormHost.replaceChildren();
+                await saveFocusShield({ ...focusShield, appGroups: nextGroups });
+            });
+
+            const modeRow = el('div', 'ft-study-row ft-app-controls-group-subrow');
+            modeRow.append(modeSelect, scopeSelect);
+            form.append(nameInput, sitesInput, modeRow, dailyWrap, scheduleWrap, formActions);
+            groupFormHost.appendChild(form);
+            try { nameInput.focus(); } catch (e) { }
+        };
+        if (editable) {
+            groupsHead.appendChild(button(t('appControls.newGroup', 'New group'), 'btn-secondary', () => openGroupEditor(null)));
+        }
+        groupsSection.appendChild(groupsHead);
+        if (appGroups.length) {
+            for (const group of appGroups) {
+                const locked = isParentLockedAppGroup(group, current, role);
+                const row = el('div', 'ft-study-row ft-app-controls-group-row');
+                const info = el('div', 'ft-app-controls-group-info');
+                const titleLine = el('div', 'ft-app-controls-group-title-line');
+                titleLine.appendChild(el('strong', '', text(group.name) || group.id));
+                titleLine.appendChild(el('span', 'ft-study-chip', formatAppGroupModeSummary(group)));
+                if (locked) {
+                    titleLine.appendChild(el('span', 'ft-note-chip is-locked', t('appControls.parentLockedBadge', 'Locked by parent')));
+                }
+                info.appendChild(titleLine);
+                const sitesLine = array(group.packages).join(', ');
+                if (sitesLine) {
+                    info.appendChild(el('span', 'ft-study-muted ft-app-controls-website-pattern', sitesLine));
+                }
+                row.appendChild(info);
+                if (editable && !locked) {
+                    const controls = el('div', 'ft-study-actions');
+                    controls.appendChild(button(t('appControls.editGroup', 'Edit'), 'btn-secondary', () => openGroupEditor(group)));
+                    controls.appendChild(button(t('appControls.removeSite', 'Remove'), 'btn-secondary', async () => {
+                        await saveFocusShield({ ...focusShield, appGroups: appGroups.filter(g => g.id !== group.id) });
+                    }));
+                    row.appendChild(controls);
+                }
+                groupsSection.appendChild(row);
+            }
+        } else {
+            groupsSection.appendChild(el('p', 'ft-study-muted', t('appControls.groupsEmpty', 'No site groups yet. Group websites together under one block, daily limit, or schedule.')));
+        }
+        groupsSection.appendChild(groupFormHost);
+        card.appendChild(groupsSection);
+
         const sitesSection = el('div', 'ft-app-controls-websites');
         sitesSection.appendChild(el('h5', 'ft-app-controls-websites__title', t('appControls.websitesTitle', 'Blocked websites')));
         const updateWebsites = async nextRules => {
-            const nextFocus = {
+            await saveFocusShield({
                 ...focusShield,
                 websiteRules: nextRules
-            };
-            const next = {
-                version: Math.max(1, Number(current.version || 1)),
-                ...current,
-                enabled: nextRules.length > 0 || surfaces.length > 0 ? true : enabled,
-                appRules: array(current.appRules),
-                surfaceRules: surfaces,
-                focusShield: nextFocus
-            };
-            await savePatch(next);
+            });
         };
         if (websiteRules.length) {
             for (const rule of websiteRules) {
