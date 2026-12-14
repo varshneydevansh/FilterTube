@@ -265,7 +265,8 @@ test('content script addFilteredChannel and Nanah scoped apply lack future autho
   assert.doesNotMatch(secondaryToggle, /isTrustedUiSender|allowedYoutubeContentScript|ruleMutationAuthority|mutationReport/);
 
   assert.match(nanah, /await io\.saveProfilesV4\(/);
-  assert.match(nanah, /activeProfileId/);
+  assert.match(nanah, /Target profile is required for sync updates\./);
+  assert.doesNotMatch(nanah, /activeProfileId/);
   assert.match(nanah, /targetProfileId/);
   assert.doesNotMatch(nanah, /ruleMutationAuthority|mutationReport|settingsRevision|lockAuthority|isProfileSessionAuthorized/);
 });

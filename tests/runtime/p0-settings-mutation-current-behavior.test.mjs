@@ -225,8 +225,8 @@ test('rule_mutation_report_exists_for_nanah_scoped_apply is not satisfied today'
     'function generateId'
   );
 
-  assert.match(block, /const activeId = normalizeString\(profilesV4\.activeProfileId\) \|\| 'default'/);
-  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\) \|\| activeId/);
+  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\);/);
+  assert.match(block, /Target profile is required for sync updates\./);
   assert.match(block, /await io\.saveProfilesV4\(/);
   assert.match(block, /return \{\s*ok: true,\s*scope,\s*profileId: resolvedTargetProfileId,\s*strategy:/);
   assert.doesNotMatch(block, /ruleMutationAuthority|mutationReport|settingsRevision|lockAuthority|previewConfirmed|broadcast|refresh/);

@@ -1588,8 +1588,10 @@
         }
 
         const profilesV4 = safeObject(await io.loadProfilesV4());
-        const activeId = normalizeString(profilesV4.activeProfileId) || 'default';
-        const resolvedTargetProfileId = normalizeString(targetProfileId) || activeId;
+        const resolvedTargetProfileId = normalizeString(targetProfileId);
+        if (!resolvedTargetProfileId) {
+            throw new Error('Target profile is required for sync updates.');
+        }
         const profiles = {
             ...safeObject(profilesV4.profiles)
         };
@@ -2441,6 +2443,9 @@
         }
         const binding = { ...safeObject(safeObject(auth).localManagedApplyBinding) };
         const requestedTargetId = normalizeString(targetProfileId);
+        if (effectiveScope !== 'full' && !requestedTargetId) {
+            throw new Error('Target profile is required for sync updates.');
+        }
         async function beforeProfileWrite(actualTargetProfileId) {
             if (typeof io.loadProfilesV4 !== 'function') {
                 if (Object.keys(binding).length) throw new Error('Protected-profile authorization cannot be checked.');
@@ -2448,27 +2453,23 @@
             }
             const latest = safeObject(await io.loadProfilesV4());
             const profiles = safeObject(latest.profiles);
-            const actualTargetId = normalizeString(actualTargetProfileId)
-                || requestedTargetId || normalizeString(latest.activeProfileId) || 'default';
+            const actualTargetId = normalizeString(actualTargetProfileId) || requestedTargetId;
+            if (effectiveScope !== 'full' && !actualTargetId) {
+                throw new Error('Target profile is required for sync updates.');
+            }
             const target = safeObject(profiles[actualTargetId]);
             const targetType = normalizeString(target.type).toLowerCase();
             const protectedTarget = targetType === 'child'
                 || (targetType !== 'account' && !!normalizeString(target.parentProfileId));
             if (!protectedTarget && !Object.keys(binding).length) return;
-            const actorId = normalizeString(latest.activeProfileId) || 'default';
             const ownerId = normalizeString(binding.localParentProfileId);
             const owner = safeObject(profiles[ownerId]);
             const ownerType = normalizeString(owner.type).toLowerCase();
-            const actor = safeObject(profiles[actorId]);
-            const actorType = normalizeString(actor.type).toLowerCase();
-            const actorIsChild = actorType === 'child' || (actorType !== 'account' && !!normalizeString(actor.parentProfileId));
             if (!protectedTarget || actualTargetId !== normalizeString(binding.targetProfileId)
                 || (requestedTargetId && actualTargetId !== requestedTargetId)
                 || normalizeString(target.parentProfileId) !== ownerId
                 || !Object.keys(owner).length || ownerType === 'child'
-                || (ownerType !== 'account' && normalizeString(owner.parentProfileId))
-                || actorId !== normalizeString(binding.actorProfileId)
-                || (actorIsChild ? actorId !== actualTargetId : actorId !== 'default' && actorId !== ownerId)) {
+                || (ownerType !== 'account' && normalizeString(owner.parentProfileId))) {
                 throw new Error('Parent approval is required or the protected profile changed. Review the update again.');
             }
         }

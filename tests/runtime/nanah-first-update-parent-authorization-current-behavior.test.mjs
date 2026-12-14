@@ -162,17 +162,19 @@ test('conflicting sender and locally approved targets fail closed', async () => 
   assert.equal(f.calls.writes, 0);
 });
 
-for (const mutate of [
-  root => { root.profiles['child-a'].parentProfileId = 'parent-b'; },
-  root => { root.activeProfileId = 'parent-b'; }
-]) {
-  test('real active-profile import refuses authority changes during its awaited work', async () => {
-    const f = fixture({ realImport: true, importMutation: mutate });
-    await assert.rejects(f.run('active'), /Parent approval.*protected profile changed/);
-    assert.equal(f.calls.writes, 0);
-    assert.deepEqual(f.stored.profiles['child-a'].main.keywords, []);
-  });
-}
+test('real active-profile import refuses authority changes during its awaited work', async () => {
+  const f = fixture({ realImport: true, importMutation: root => { root.profiles['child-a'].parentProfileId = 'parent-b'; } });
+  await assert.rejects(f.run('active'), /Parent approval.*protected profile changed/);
+  assert.equal(f.calls.writes, 0);
+  assert.deepEqual(f.stored.profiles['child-a'].main.keywords, []);
+});
+
+test('switching the active profile during the import does not change the bound target authority', async () => {
+  const f = fixture({ realImport: true, importMutation: root => { root.activeProfileId = 'parent-b'; } });
+  await f.run('active');
+  assert.equal(f.calls.writes, 1);
+  assert.equal(f.stored.profiles['child-a'].main.keywords[0].word, 'synthetic-rule');
+});
 
 test('ordinary personal account copy does not request parent approval', async () => {
   const f = fixture({ active: 'parent-a', target: 'parent-a' });

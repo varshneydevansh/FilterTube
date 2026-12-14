@@ -127,7 +127,8 @@ test('nanah_apply_requires_target_profile_authority is not satisfied inside scop
     'function generateId'
   );
 
-  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\) \|\| activeId/);
+  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\);/);
+  assert.match(block, /Target profile is required for sync updates\./);
   assert.match(block, /profiles\[resolvedTargetProfileId\] =/);
   assert.match(block, /await io\.saveProfilesV4\(\{/);
   assert.match(block, /return \{\s*ok: true,/);

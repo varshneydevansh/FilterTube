@@ -39,7 +39,7 @@ test('a keyword merges once whatever the other device writes for comments', asyn
     { word: 'gambling', exact: true },
     { word: 'prank ', comments: false },
     { word: 'spoiler', comments: true }
-  ]), { strategy: 'merge' });
+  ]), { strategy: 'merge', targetProfileId: 'default' });
   const rows = f.words();
   assert.deepEqual(rows.map(row => `${row.word.trim().toLowerCase()}|${row.exact === true}`).sort(),
     ['clickbait|false', 'gambling|true', 'prank|false', 'spoiler|false']);
@@ -50,14 +50,14 @@ test('a keyword merges once whatever the other device writes for comments', asyn
 
 test('missing incoming comments keeps an explicit local value', async () => {
   const f = fixture([{ word: 'prank', comments: true, source: 'user' }]);
-  await f.adapter.applyIncomingEnvelope(envelope([{ word: 'PRANK' }]), { strategy: 'merge' });
+  await f.adapter.applyIncomingEnvelope(envelope([{ word: 'PRANK' }]), { strategy: 'merge', targetProfileId: 'default' });
   assert.equal(f.words().length, 1);
   assert.equal(f.words()[0].comments, true);
 });
 
 test('whitespace is collapsed and the packed |label= source is not identity', async () => {
   const f = fixture([{ word: 'result  live', source: 'channel:uc_abc|label=@one' }]);
-  await f.adapter.applyIncomingEnvelope(envelope([{ word: ' Result live ', source: 'channel:uc_abc|label=@two' }]), { strategy: 'merge' });
+  await f.adapter.applyIncomingEnvelope(envelope([{ word: ' Result live ', source: 'channel:uc_abc|label=@two' }]), { strategy: 'merge', targetProfileId: 'default' });
   assert.equal(f.words().length, 1);
 });
 
@@ -69,6 +69,6 @@ test('exact, semantic, regex and regex flags still make separate rules', async (
     { word: 'click.*bait', matchMode: 'regex', regexFlags: 'i' },
     { word: 'click.*bait', matchMode: 'regex', regexFlags: '' },
     { word: 'click.*bait' }
-  ]), { strategy: 'merge' });
+  ]), { strategy: 'merge', targetProfileId: 'default' });
   assert.equal(f.words().length, 6);
 });

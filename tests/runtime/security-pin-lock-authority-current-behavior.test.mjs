@@ -247,7 +247,8 @@ test('Nanah scoped apply currently writes profiles directly without an internal 
     'function generateId'
   );
 
-  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\) \|\| activeId/);
+  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\);/);
+  assert.match(block, /Target profile is required for sync updates\./);
   assert.match(block, /await io\.saveProfilesV4\(\{/);
   assert.doesNotMatch(block, /isUiLocked|ensureAdminUnlocked|ensureProfileUnlocked|Security|Pin|PIN|isProfileSessionAuthorized/);
 });

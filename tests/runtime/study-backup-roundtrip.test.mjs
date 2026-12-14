@@ -144,7 +144,7 @@ test('Nanah Copy once and Merge send lock: null; Move account carries the lock',
 
   const phone = await device(profileRoot(study({ lock: null, progress: { phone: { '2026-11-15': 3 } } })));
   const envelope = scope => ({ t: 'app_sync', scope, payload: JSON.stringify((scope === 'full' ? full : active).portable) });
-  await phone.adapter.applyIncomingEnvelope(envelope('active'), { strategy: 'merge' });
+  await phone.adapter.applyIncomingEnvelope(envelope('active'), { strategy: 'merge', targetProfileId: 'default' });
   assert.equal(phone.study().lock, null, 'Copy once / Merge never bring a lock');
   await phone.adapter.applyIncomingEnvelope(envelope('full'), { strategy: 'replace' });
   assert.equal(phone.study().lock.sessionId, 'session-here', 'Move account carries everything');
@@ -155,6 +155,6 @@ test('Main-only and Kids-only sends leave study alone', async () => {
   const laptop = await device(profileRoot(study({ activePackIds: ['in_ssc'] })));
   const main = await laptop.adapter.buildPortablePayload({ scope: 'main' });
   const phone = await device(profileRoot(study()));
-  await phone.adapter.applyIncomingEnvelope({ t: 'app_sync', scope: 'main', payload: JSON.stringify(main.portable) }, { strategy: 'replace' });
+  await phone.adapter.applyIncomingEnvelope({ t: 'app_sync', scope: 'main', payload: JSON.stringify(main.portable) }, { strategy: 'replace', targetProfileId: 'default' });
   assert.deepEqual(clone(phone.study()), study());
 });

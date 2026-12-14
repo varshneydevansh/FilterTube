@@ -112,9 +112,9 @@ test('Nanah whole-tree sync carries avatars; a profile-scoped send keeps this de
   const main = await laptop.adapter.buildPortablePayload({ scope: 'main' });
 
   const phone = await device(tree({ defaultAvatar: 'doodle:arrow' }));
-  await phone.adapter.applyIncomingEnvelope({ t: 'app_sync', scope: 'active', payload: JSON.stringify(active.portable) }, { strategy: 'merge' });
+  await phone.adapter.applyIncomingEnvelope({ t: 'app_sync', scope: 'active', payload: JSON.stringify(active.portable) }, { strategy: 'merge', targetProfileId: 'default' });
   assert.equal(phone.avatar('default'), 'doodle:arrow', 'Copy once into this profile keeps its own avatar, like its name');
-  await phone.adapter.applyIncomingEnvelope({ t: 'app_sync', scope: 'main', payload: JSON.stringify(main.portable) }, { strategy: 'replace' });
+  await phone.adapter.applyIncomingEnvelope({ t: 'app_sync', scope: 'main', payload: JSON.stringify(main.portable) }, { strategy: 'replace', targetProfileId: 'default' });
   assert.equal(phone.avatar('default'), 'doodle:arrow', 'Main-only sends carry rules, not identity');
   await phone.adapter.applyIncomingEnvelope({ t: 'app_sync', scope: 'full', payload: JSON.stringify(full.portable) }, { strategy: 'replace' });
   assert.equal(phone.avatar('default'), 'doodle:note', 'Move account carries the whole tree');

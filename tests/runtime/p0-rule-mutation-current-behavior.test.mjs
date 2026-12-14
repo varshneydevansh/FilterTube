@@ -209,7 +209,8 @@ test('rule_mutation_report_exists_for_nanah_scoped_apply is not satisfied today'
     'function generateId'
   );
 
-  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\) \|\| activeId/);
+  assert.match(block, /const resolvedTargetProfileId = normalizeString\(targetProfileId\);/);
+  assert.match(block, /Target profile is required for sync updates\./);
   assert.match(block, /const incomingChannels = Array\.isArray\(data\.channels\) \? data\.channels : data\.blockedChannels/);
   assert.match(block, /mergeChannelLists\(currentMain\.channels, incomingChannels\)/);
   assert.match(block, /mergeChannelLists\(currentKids\.blockedChannels, data\.blockedChannels\)/);
