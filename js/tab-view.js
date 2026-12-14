@@ -7122,6 +7122,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         return !!extractProfilePinVerifier(profilesV4, profileId);
     }
 
+    function getProfileLockScope(profilesV4, profileId) {
+        if (!isProfileLocked(profilesV4, profileId)) return 'everything';
+        const root = safeObject(profilesV4);
+        const profiles = safeObject(root.profiles);
+        const profile = safeObject(profiles[profileId]);
+        const security = safeObject(profile.security);
+        if (security.lockScope === 'settings_only' || security.lockSettingsOnly === true) {
+            return 'settings_only';
+        }
+        return 'everything';
+    }
+
+    function requiresPinToSwitch(profilesV4, profileId) {
+        return isProfileLocked(profilesV4, profileId) && getProfileLockScope(profilesV4, profileId) !== 'settings_only';
+    }
+
     function getProfileName(profilesV4, profileId) {
         const root = safeObject(profilesV4);
         const profiles = safeObject(root.profiles);
@@ -9749,6 +9765,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             ftClearMasterPinBtn.disabled = isChild || scopedProtectedEdit;
             ftClearMasterPinBtn.title = isChild ? childTitle : (scopedProtectedEdit ? scopedTitle : '');
         }
+        syncMasterLockScopeControl(isChild, scopedProtectedEdit, childTitle, scopedTitle);
         if (ftLockAdminSessionBtn) {
             ftLockAdminSessionBtn.disabled = isChild || scopedProtectedEdit;
             ftLockAdminSessionBtn.title = isChild
@@ -29688,8 +29705,72 @@ document.addEventListener('DOMContentLoaded', async () => {
                     UIComponents.showToast(tabViewUiText('dashboard.toast.profilePinRemoved', 'Profile switching PIN removed'), 'success');
                 });
 
+                const lockScopeSelect = document.createElement('select');
+                lockScopeSelect.className = 'btn-secondary ft-lock-scope-select';
+                lockScopeSelect.setAttribute('aria-label', tabViewUiText('profileLock.scopeLabel', 'What the PIN locks'));
+                const optEverything = document.createElement('option');
+                optEverything.value = 'everything';
+                optEverything.textContent = tabViewUiText('profileLock.scopeEverything', 'Lock everything');
+                const optSettingsOnly = document.createElement('option');
+                optSettingsOnly.value = 'settings_only';
+                optSettingsOnly.textContent = tabViewUiText('profileLock.scopeSettingsOnly', 'Lock settings only');
+                lockScopeSelect.append(optEverything, optSettingsOnly);
+                lockScopeSelect.value = getProfileLockScope(profilesV4, profileId);
+                lockScopeSelect.disabled = !isProfileLocked(profilesV4, profileId) || childAdminRestricted;
+                lockScopeSelect.title = childAdminRestricted
+                    ? childAdminTitle
+                    : tabViewUiText('profileLock.scopeHelp', 'Lock settings only lets you watch and switch to this profile without a PIN while keeping settings, filters, sync, backups, and App controls locked.');
+                lockScopeSelect.addEventListener('change', async () => {
+                    const desiredScope = lockScopeSelect.value === 'settings_only' ? 'settings_only' : 'everything';
+                    const prevScope = getProfileLockScope(profilesV4Cache || profilesV4, profileId);
+                    if (childAdminRestricted) {
+                        lockScopeSelect.value = prevScope;
+                        return;
+                    }
+                    const io = window.FilterTubeIO || {};
+                    if (typeof io.loadProfilesV4 !== 'function' || typeof io.saveProfilesV4 !== 'function') {
+                        lockScopeSelect.value = prevScope;
+                        return;
+                    }
+                    const fresh = await io.loadProfilesV4();
+                    const currentActive = normalizeString(fresh?.activeProfileId) || 'default';
+                    if (!canActiveProfileManageProfile(fresh, profileId)) {
+                        lockScopeSelect.value = prevScope;
+                        UIComponents.showToast(tabViewUiText('family.profileManager.switchParentToManagePin', 'Switch to the parent/account profile to manage this profile PIN'), 'error');
+                        return;
+                    }
+                    const mutationAuthority = captureProfileMutationAuthorization(fresh, profileId, currentActive);
+                    if (!(await ensureProfileUnlocked(fresh, currentActive, { sensitiveAction: true, everyTime: true }))) {
+                        lockScopeSelect.value = prevScope;
+                        return;
+                    }
+                    const latest = await loadAuthorizedProfileMutationRoot(io, mutationAuthority);
+                    if (!latest) {
+                        lockScopeSelect.value = prevScope;
+                        return;
+                    }
+                    const profiles = { ...safeObject(latest.profiles) };
+                    const profile = safeObject(profiles[profileId]);
+                    const security = safeObject(profile.security);
+                    profiles[profileId] = {
+                        ...profile,
+                        security: {
+                            ...security,
+                            lockScope: desiredScope
+                        }
+                    };
+                    await io.saveProfilesV4({
+                        ...latest,
+                        schemaVersion: 4,
+                        profiles
+                    });
+                    await refreshProfilesUI();
+                    UIComponents.showToast(tabViewUiText('profileLock.scopeUpdated', 'Lock mode updated'), 'success');
+                });
+
                 maintenanceActions.appendChild(pinBtn);
                 maintenanceActions.appendChild(clearPinBtn);
+                maintenanceActions.appendChild(lockScopeSelect);
             }
 
             body.appendChild(actions);
@@ -29814,7 +29895,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!endAndSwitch) return false;
             const io = window.FilterTubeIO || {};
             const profilesV4 = typeof io.loadProfilesV4 === 'function' ? await io.loadProfilesV4() : null;
-            if (!profilesV4 || !(await ensureProfileUnlocked(profilesV4, targetId))) return false;
+            if (!profilesV4) return false;
+            if (requiresPinToSwitch(profilesV4, targetId) && !(await ensureProfileUnlocked(profilesV4, targetId))) return false;
             const ending = await sendRuntimeMessage({ action: 'FilterTube_StudyEndGentleThenSwitch', targetProfileId: targetId });
             UIComponents.showToast(ending?.ok
                 ? tabViewUiText('study.switch.ending', 'Your session ends in 30 seconds. The profile switches then.')
@@ -29855,10 +29937,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
 
-            const ok = await ensureProfileUnlocked(profilesV4, targetId);
-            if (!ok) {
-                await refreshProfilesUI();
-                return;
+            if (requiresPinToSwitch(profilesV4, targetId)) {
+                const ok = await ensureProfileUnlocked(profilesV4, targetId);
+                if (!ok) {
+                    await refreshProfilesUI();
+                    return;
+                }
             }
 
             await io.saveProfilesV4({
@@ -32369,6 +32453,86 @@ document.addEventListener('DOMContentLoaded', async () => {
             await refreshProfilesUI();
             UIComponents.showToast(tabViewUiText('dashboard.toast.masterPinUpdated', 'Master PIN updated'), 'success');
         });
+    }
+
+    var ftMasterLockScopeSelect = null;
+    function ensureMasterLockScopeControl() {
+        if (ftMasterLockScopeSelect && ftMasterLockScopeSelect.isConnected) return ftMasterLockScopeSelect;
+        const anchor = ftClearMasterPinBtn || ftSetMasterPinBtn;
+        if (!anchor || !anchor.parentNode) return null;
+        const select = document.createElement('select');
+        select.id = 'ftMasterLockScopeSelect';
+        select.className = 'btn-secondary ft-lock-scope-select';
+        select.setAttribute('aria-label', tabViewUiText('profileLock.scopeLabel', 'What the PIN locks'));
+        const optEverything = document.createElement('option');
+        optEverything.value = 'everything';
+        optEverything.textContent = tabViewUiText('profileLock.scopeEverything', 'Lock everything');
+        const optSettingsOnly = document.createElement('option');
+        optSettingsOnly.value = 'settings_only';
+        optSettingsOnly.textContent = tabViewUiText('profileLock.scopeSettingsOnly', 'Lock settings only');
+        select.append(optEverything, optSettingsOnly);
+        select.addEventListener('change', async () => {
+            const desiredScope = select.value === 'settings_only' ? 'settings_only' : 'everything';
+            const prevScope = getProfileLockScope(profilesV4Cache, 'default');
+            if (!ensureNonChildAdminAction('Protected profiles cannot manage the Master PIN here.')) {
+                select.value = prevScope;
+                return;
+            }
+            if (!ensureNotScopedProtectedEditForGlobalAdmin('Master PIN controls')) {
+                select.value = prevScope;
+                return;
+            }
+            const io = window.FilterTubeIO || {};
+            if (typeof io.loadProfilesV4 !== 'function' || typeof io.saveProfilesV4 !== 'function') {
+                select.value = prevScope;
+                return;
+            }
+            const profilesV4 = await io.loadProfilesV4();
+            if (normalizeString(profilesV4?.activeProfileId) !== 'default' || !extractMasterPinVerifier(profilesV4)) {
+                select.value = prevScope;
+                return;
+            }
+            const okAdmin = await ensureProfileUnlocked(profilesV4, 'default', { sensitiveAction: true, everyTime: true });
+            if (!okAdmin) {
+                select.value = prevScope;
+                return;
+            }
+            const latest = await io.loadProfilesV4();
+            const profiles = { ...safeObject(latest?.profiles) };
+            const master = safeObject(profiles.default);
+            const security = safeObject(master.security);
+            profiles.default = {
+                ...master,
+                security: {
+                    ...security,
+                    lockScope: desiredScope
+                }
+            };
+            await io.saveProfilesV4({
+                ...latest,
+                schemaVersion: 4,
+                profiles
+            });
+            await refreshProfilesUI();
+            UIComponents.showToast(tabViewUiText('profileLock.scopeUpdated', 'Lock mode updated'), 'success');
+        });
+        anchor.parentNode.insertBefore(select, anchor.nextSibling);
+        ftMasterLockScopeSelect = select;
+        return select;
+    }
+
+    function syncMasterLockScopeControl(isChild, scopedProtectedEdit, childTitle, scopedTitle) {
+        const select = ensureMasterLockScopeControl();
+        if (!select) return;
+        const hasMasterPin = !!extractMasterPinVerifier(profilesV4Cache);
+        const activeIsDefault = normalizeString(profilesV4Cache?.activeProfileId || activeProfileId) === 'default';
+        select.value = getProfileLockScope(profilesV4Cache, 'default');
+        select.disabled = !hasMasterPin || !activeIsDefault || isChild || scopedProtectedEdit;
+        select.title = isChild
+            ? childTitle
+            : (scopedProtectedEdit
+                ? scopedTitle
+                : tabViewUiText('profileLock.scopeHelp', 'Lock settings only lets you watch and switch to this profile without a PIN while keeping settings, filters, sync, backups, and App controls locked.'));
     }
 
     if (ftClearMasterPinBtn) {

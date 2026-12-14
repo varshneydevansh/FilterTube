@@ -15242,3 +15242,75 @@ window.addEventListener('message', handleMainWorldMessages, false);
 setTimeout(() => initialize(), 50);
 
 // Duplicate function removed - using the version at line 105
+
+const FT_SEARCH_SUBS_CACHE_KEY = 'ftSearchSubscribedChannelsCache';
+const FT_SEARCH_SUBS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+let ftSearchSubsFetchInFlight = null;
+
+function publishSearchSubscribedChannelIds(ids) {
+    const clean = Array.from(new Set(
+        (Array.isArray(ids) ? ids : [])
+            .map(v => (typeof v === 'string' ? v.trim().toLowerCase() : ''))
+            .filter(v => /^uc[a-z0-9_-]{22}$/.test(v))
+    ));
+    window.__filtertubeSubscribedChannelIds = new Set(clean);
+    if (currentSettings && typeof currentSettings === 'object') {
+        currentSettings.subscribedChannelIds = clean;
+    }
+    try {
+        window.postMessage({
+            type: 'FilterTube_UpdateSettings',
+            payload: { ...(currentSettings || {}), subscribedChannelIds: clean },
+            source: 'content_bridge'
+        }, '*');
+    } catch (_) { }
+    return clean;
+}
+
+async function ensureSearchSubscribedChannelsCached({ forceRefresh = false } = {}) {
+    if (!forceRefresh && window.__filtertubeSubscribedChannelIds instanceof Set && window.__filtertubeSubscribedChannelIds.size > 0) {
+        return window.__filtertubeSubscribedChannelIds;
+    }
+    if (ftSearchSubsFetchInFlight) return ftSearchSubsFetchInFlight;
+
+    ftSearchSubsFetchInFlight = (async () => {
+        const storageLocal = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local;
+        if (!forceRefresh && storageLocal) {
+            try {
+                const stored = await storageLocal.get([FT_SEARCH_SUBS_CACHE_KEY]);
+                const entry = stored?.[FT_SEARCH_SUBS_CACHE_KEY];
+                if (entry && Array.isArray(entry.channelIds) && entry.channelIds.length > 0
+                    && Number.isFinite(entry.fetchedAt) && (Date.now() - entry.fetchedAt) < FT_SEARCH_SUBS_CACHE_TTL_MS) {
+                    publishSearchSubscribedChannelIds(entry.channelIds);
+                    return window.__filtertubeSubscribedChannelIds;
+                }
+            } catch (_) { }
+        }
+
+        try {
+            await ensureMainWorldRuntimeForBridgeRequest();
+            const res = await requestSubscribedChannelsFromMainWorld({ maxChannels: 5000, timeoutMs: 45000 });
+            if (res?.success && Array.isArray(res.channels)) {
+                const ids = res.channels
+                    .map(ch => (typeof ch?.id === 'string' ? ch.id.trim().toLowerCase() : ''))
+                    .filter(id => /^uc[a-z0-9_-]{22}$/.test(id));
+                const clean = publishSearchSubscribedChannelIds(ids);
+                if (storageLocal && clean.length > 0) {
+                    try {
+                        await storageLocal.set({
+                            [FT_SEARCH_SUBS_CACHE_KEY]: { channelIds: clean, fetchedAt: Date.now() }
+                        });
+                    } catch (_) { }
+                }
+                return window.__filtertubeSubscribedChannelIds;
+            }
+        } catch (_) { }
+        return window.__filtertubeSubscribedChannelIds || new Set();
+    })().finally(() => {
+        ftSearchSubsFetchInFlight = null;
+    });
+
+    return ftSearchSubsFetchInFlight;
+}
+
+window.FilterTubeEnsureSearchSubscriptions = ensureSearchSubscribedChannelsCached;

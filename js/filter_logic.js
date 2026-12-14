@@ -3909,6 +3909,34 @@
             try { return document.location?.pathname === '/results'; } catch (e) { return false; }
         }
 
+        _extractWatchedPercent(item) {
+            if (!item || typeof item !== 'object') return null;
+            const overlays = Array.isArray(item.thumbnailOverlays) ? item.thumbnailOverlays : [];
+            for (const ov of overlays) {
+                const pct = ov?.thumbnailOverlayResumePlaybackRenderer?.percentDurationWatched;
+                if (typeof pct === 'number' && Number.isFinite(pct) && pct >= 0) return pct;
+            }
+            const vmOverlays = item?.contentImage?.thumbnailViewModel?.overlays;
+            if (Array.isArray(vmOverlays)) {
+                for (const ov of vmOverlays) {
+                    const pct = ov?.thumbnailBottomOverlayViewModel?.progressBar?.thumbnailOverlayProgressBarViewModel?.startPercent;
+                    if (typeof pct === 'number' && Number.isFinite(pct) && pct >= 0) return pct;
+                }
+            }
+            return null;
+        }
+
+        _isChannelSubscribed(channelId) {
+            const rawList = this.settings?.subscribedChannelIds || (typeof window !== 'undefined' ? window.__filtertubeSubscribedChannelIds : null);
+            if (!rawList) return null;
+            const hasEntries = rawList instanceof Set ? rawList.size > 0 : (Array.isArray(rawList) && rawList.length > 0);
+            if (!hasEntries) return null;
+            const id = typeof channelId === 'string' ? channelId.trim().toLowerCase() : '';
+            if (!id) return null;
+            if (rawList instanceof Set) return rawList.has(id);
+            return rawList.some(v => typeof v === 'string' && v.trim().toLowerCase() === id);
+        }
+
         _searchFilterRecord(item, rules, rendererType, candidate) {
             const engine = window.FilterTubeSearchFilters;
             const isShort = SEARCH_SHORT_RENDERERS.has(rendererType)
@@ -3920,6 +3948,8 @@
             const meta = videoId && this.settings.videoMetaMap ? this.settings.videoMetaMap[videoId] : null;
             const exactPublished = meta ? engine.parseDate(String(meta.publishDate || meta.uploadDate || '')) : null;
             const metaLikes = meta && meta.likeCount !== undefined ? engine.parseCount(meta.likeCount) : null;
+            const percentDurationWatched = this._extractWatchedPercent(item);
+            const channelId = candidate?.channel?.id || '';
             return {
                 title: candidate?.title || '',
                 description: candidate?.description || null,
@@ -3931,6 +3961,9 @@
                 publishedExact: exactPublished !== null,
                 likeCount: metaLikes,
                 isShort,
+                percentDurationWatched,
+                watched: percentDurationWatched !== null ? percentDurationWatched > 0 : null,
+                isSubscribed: this._isChannelSubscribed(channelId),
                 verified: badges.length ? badges.some(b => /VERIFIED/.test(b?.metadataBadgeRenderer?.style || '')) : null,
                 subscriberCount: null,
                 _engine: engine

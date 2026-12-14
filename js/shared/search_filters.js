@@ -17,6 +17,7 @@
     'use strict';
 
     const SHORTS_MODES = ['all', 'hide', 'only'];
+    const WATCHED_MODES = ['all', 'unwatched', 'hide_watched'];
     const VERIFIED_MODES = ['either', 'only', 'hide'];
     const DATE_PRESETS = ['any', 'hour', 'today', 'week', 'month', 'year', '5years', '10years', 'custom'];
     const SORT_KEYS = ['relevance', 'date', 'views', 'viewsPerDay', 'likes', 'subscribers', 'duration'];
@@ -68,6 +69,8 @@
         for (const key of NUMBER_KEYS) out[key] = num(src[key]);
         for (const key of LIST_KEYS) out[key] = terms(src[key]);
         out.shortsMode = pick(src.shortsMode, SHORTS_MODES, 'all');
+        out.watchedMode = pick(src.watchedMode, WATCHED_MODES, 'all');
+        out.subscriptionsOnly = src.subscriptionsOnly === true;
         out.verifiedMode = pick(src.verifiedMode, VERIFIED_MODES, 'either');
         out.sortBy = pick(src.sortBy, SORT_KEYS, 'relevance');
         out.sortAscending = src.sortAscending === true;
@@ -95,7 +98,7 @@
         if (s.datePreset !== 'any' && (s.datePreset !== 'custom' || s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
-        return s.shortsMode !== 'all' || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
+        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
     }
 
     /** Date, views-per-day or a date/views-per-day sort is on. */
@@ -144,6 +147,12 @@
         const isShort = record.isShort === true;
         if (s.shortsMode === 'hide' && isShort) return 'shorts';
         if (s.shortsMode === 'only' && !isShort) return 'shorts';
+        if (s.watchedMode !== 'all') {
+            const pct = num(record.percentDurationWatched);
+            if (s.watchedMode === 'unwatched' && (pct !== null ? pct > 0 : record.watched === true)) return 'watched';
+            if (s.watchedMode === 'hide_watched' && (pct !== null ? pct >= 80 : record.watched === true)) return 'watched';
+        }
+        if (s.subscriptionsOnly && record.isSubscribed === false) return 'subscriptions';
 
         // An approximate date ("3 days ago") never hides a result on its own.
         const published = record.publishedExact === false ? null : num(record.publishedAtMs);
@@ -644,7 +653,9 @@
         if (s.descriptionInclude.length > 0) videos += 1;
         if (s.descriptionExclude.length > 0) videos += 1;
         if (s.shortsMode !== 'all') videos += 1;
+        if (s.watchedMode !== 'all') videos += 1;
         if (s.sortBy !== 'relevance') videos += 1;
+        if (s.subscriptionsOnly) channels += 1;
         if (s.excludeChannelKeywords.length > 0) channels += 1;
         if (s.verifiedMode !== 'either') channels += 1;
         return { total: videos + channels, videos, channels };
@@ -657,7 +668,7 @@
         if (s.datePreset === 'custom' && (s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
-        return s.shortsMode !== 'all' || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
+        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
     }
 
     function clearMoreFilters(raw, opts) {
@@ -694,7 +705,7 @@
     }
 
     const api = {
-        SHORTS_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS,
+        SHORTS_MODES, WATCHED_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS,
         RESULT_TYPES, UPLOADED_OPTIONS, LENGTH_OPTIONS, FEATURE_OPTIONS, ORDER_OPTIONS, FEATURE_FIELD_NUMBERS,
         normalize, isActive, matches, rejectReason, order, viewsPerDay,
         needsExactDate, needsLikes, isPending,

@@ -1655,6 +1655,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         return !!extractProfilePinVerifier(profilesV4, profileId);
     }
 
+    function getProfileLockScope(profilesV4, profileId) {
+        if (!isProfileLocked(profilesV4, profileId)) return 'everything';
+        const root = safeObject(profilesV4);
+        const profiles = safeObject(root.profiles);
+        const profile = safeObject(profiles[profileId]);
+        const security = safeObject(profile.security);
+        if (security.lockScope === 'settings_only' || security.lockSettingsOnly === true) {
+            return 'settings_only';
+        }
+        return 'everything';
+    }
+
+    function requiresPinToSwitch(profilesV4, profileId) {
+        return isProfileLocked(profilesV4, profileId) && getProfileLockScope(profilesV4, profileId) !== 'settings_only';
+    }
+
     function getProfileName(profilesV4, profileId) {
         const root = safeObject(profilesV4);
         const profiles = safeObject(root.profiles);
@@ -2012,9 +2028,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         return Security.verifyPin(pin, verifier);
     }
 
-    async function ensureProfileUnlocked(profilesV4, profileId) {
+    async function ensureProfileUnlocked(profilesV4, profileId, options = {}) {
         if (!isProfileLocked(profilesV4, profileId)) return true;
-        if (unlockedProfiles.has(profileId)) return true;
+        if (options.everyTime !== true && unlockedProfiles.has(profileId)) return true;
 
         const verifier = profileId === 'default'
             ? extractMasterPinVerifier(profilesV4)
@@ -2056,6 +2072,90 @@ document.addEventListener('DOMContentLoaded', async () => {
         unlockedProfiles.add(profileId);
         if (!auth) await notifyBackgroundUnlocked(profileId, normalized);
         return true;
+    }
+
+    let popupLockScopeBarEl = null;
+    function renderPopupLockScopeBar(profilesV4, activeProfileId, hidden) {
+        const shouldShow = !hidden
+            && !!profilesV4
+            && getProfileType(profilesV4, activeProfileId) !== 'child'
+            && isProfileLocked(profilesV4, activeProfileId);
+        if (!shouldShow) {
+            if (popupLockScopeBarEl) {
+                try { popupLockScopeBarEl.remove(); } catch (e) {}
+                popupLockScopeBarEl = null;
+            }
+            return;
+        }
+        const appContent = document.querySelector('.app-content');
+        if (!appContent) return;
+        let bar = popupLockScopeBarEl;
+        if (!bar || !bar.isConnected) {
+            bar = document.createElement('div');
+            bar.className = 'ft-popup-lock-scope-bar';
+            bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin:0 0 8px;border-radius:10px;border:1px solid var(--border-color,rgba(128,128,128,0.25));font-size:12px;';
+            const label = document.createElement('span');
+            label.className = 'ft-popup-lock-scope-label';
+            label.style.fontWeight = '600';
+            const select = document.createElement('select');
+            select.className = 'ft-popup-lock-scope-select';
+            select.style.cssText = 'font-size:12px;padding:3px 8px;border-radius:8px;border:1px solid var(--border-color,rgba(128,128,128,0.35));background:transparent;color:inherit;';
+            const optAll = document.createElement('option');
+            optAll.value = 'everything';
+            const optSettings = document.createElement('option');
+            optSettings.value = 'settings_only';
+            select.append(optAll, optSettings);
+            select.addEventListener('change', async () => {
+                const desiredScope = select.value === 'settings_only' ? 'settings_only' : 'everything';
+                const io = window.FilterTubeIO || {};
+                const prevScope = getProfileLockScope(profilesV4Cache, activeProfileId);
+                if (typeof io.loadProfilesV4 !== 'function' || typeof io.saveProfilesV4 !== 'function') {
+                    select.value = prevScope;
+                    return;
+                }
+                const fresh = await io.loadProfilesV4();
+                const currentId = normalizeString(fresh?.activeProfileId) || 'default';
+                if (!isProfileLocked(fresh, currentId)) {
+                    select.value = prevScope;
+                    return;
+                }
+                const ok = await ensureProfileUnlocked(fresh, currentId, { everyTime: true });
+                if (!ok) {
+                    select.value = prevScope;
+                    return;
+                }
+                const latest = await io.loadProfilesV4();
+                const profiles = { ...safeObject(latest?.profiles) };
+                const profile = safeObject(profiles[currentId]);
+                const security = safeObject(profile.security);
+                profiles[currentId] = {
+                    ...profile,
+                    security: {
+                        ...security,
+                        lockScope: desiredScope
+                    }
+                };
+                await io.saveProfilesV4({
+                    ...latest,
+                    schemaVersion: 4,
+                    profiles
+                });
+                await refreshProfilesUI();
+                UIComponents.showToast(popupUiText('profileLock.scopeUpdated', 'Lock mode updated'), 'success');
+            });
+            bar.append(label, select);
+            appContent.insertBefore(bar, appContent.firstChild);
+            popupLockScopeBarEl = bar;
+        }
+        const labelEl = bar.querySelector('.ft-popup-lock-scope-label');
+        const selectEl = bar.querySelector('.ft-popup-lock-scope-select');
+        if (labelEl) labelEl.textContent = popupUiText('profileLock.scopeLabel', 'What the PIN locks');
+        if (selectEl) {
+            selectEl.setAttribute('aria-label', popupUiText('profileLock.scopeLabel', 'What the PIN locks'));
+            if (selectEl.options[0]) selectEl.options[0].textContent = popupUiText('profileLock.scopeEverything', 'Lock everything');
+            if (selectEl.options[1]) selectEl.options[1].textContent = popupUiText('profileLock.scopeSettingsOnly', 'Lock settings only');
+            selectEl.value = getProfileLockScope(profilesV4, activeProfileId);
+        }
     }
 
     function isUiLocked() {
@@ -2103,9 +2203,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 lockGateEl = null;
             }
+            renderPopupLockScopeBar(profilesV4, activeProfileId, selfControlLocked);
             return;
         }
 
+        renderPopupLockScopeBar(null, activeProfileId, true);
         appContent.hidden = true;
         if (lockGateEl && lockGateEl.isConnected) return;
 
@@ -2119,10 +2221,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         cardHeader.className = 'card-header';
         const copy = getProfileAccessCopy(profilesV4, activeProfileId);
         const activeIsChild = getProfileType(profilesV4, activeProfileId) === 'child';
+        const settingsOnlyMode = !activeIsChild && getProfileLockScope(profilesV4, activeProfileId) === 'settings_only';
         const h3 = document.createElement('h3');
         if (selfControlLocked) {
             h3.setAttribute('data-ft-popup-self-control-title', 'true');
             h3.textContent = popupUiText('popup.selfControlSessionActive', 'Self-Control Session Active');
+        } else if (settingsOnlyMode) {
+            h3.textContent = popupUiText('profileLock.settingsLockedTitle', 'Settings locked');
         } else {
             h3.textContent = activeIsChild
                 ? popupUiText('popup.profile.managedChildTitle', 'Managed Protected Profile')
@@ -2144,6 +2249,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else if (activeIsChild) {
             hint.textContent = popupUiText('popup.profile.managedChildHint',
                 'This protected profile can use its own viewing rules, but FilterTube settings and rule editing stay parent-managed. Switch to the parent profile to make changes.');
+        } else if (settingsOnlyMode) {
+            hint.textContent = popupUiText('profileLock.settingsLockedHint',
+                'Watching and switching profiles need no PIN. Enter your PIN to open Controls or change settings.');
         } else {
             hint.textContent = copy.gateMessage;
         }
@@ -2177,6 +2285,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             });
             actions.appendChild(unlockBtn);
+            if (settingsOnlyMode) {
+                const switchBtn = document.createElement('button');
+                switchBtn.className = 'btn-secondary';
+                switchBtn.type = 'button';
+                switchBtn.textContent = popupUiText('popup.profile.switchAction', 'Switch Profile');
+                switchBtn.addEventListener('click', () => toggleProfileDropdown());
+                actions.appendChild(switchBtn);
+            }
         }
         body.appendChild(actions);
         card.appendChild(cardHeader);
@@ -2510,7 +2626,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (endAndSwitch !== true) return false;
             const io = window.FilterTubeIO || {};
             const profilesV4 = typeof io.loadProfilesV4 === 'function' ? await io.loadProfilesV4() : null;
-            if (!profilesV4 || !(await ensureProfileUnlocked(profilesV4, targetId))) return false;
+            if (!profilesV4) return false;
+            if (requiresPinToSwitch(profilesV4, targetId) && !(await ensureProfileUnlocked(profilesV4, targetId))) return false;
             const ending = await sendRuntimeMessage({ action: 'FilterTube_StudyEndGentleThenSwitch', targetProfileId: targetId });
             UIComponents.showToast(ending?.ok
                 ? popupUiText('study.switch.ending', 'Your session ends in 30 seconds. The profile switches then.')
@@ -2550,10 +2667,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
 
-            const ok = await ensureProfileUnlocked(profilesV4, targetId);
-            if (!ok) {
-                await refreshProfilesUI();
-                return;
+            if (requiresPinToSwitch(profilesV4, targetId)) {
+                const ok = await ensureProfileUnlocked(profilesV4, targetId);
+                if (!ok) {
+                    await refreshProfilesUI();
+                    return;
+                }
             }
 
             await io.saveProfilesV4({

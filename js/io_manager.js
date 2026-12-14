@@ -1129,8 +1129,18 @@
                 }
             }
 
+            const rawSecurity = safeObject(profile.security);
+            const hasLockScope = typeof rawSecurity.lockScope === 'string' || typeof rawSecurity.lockSettingsOnly === 'boolean';
+            const normalizedLockScope = (rawSecurity.lockScope === 'settings_only' || rawSecurity.lockSettingsOnly === true)
+                ? 'settings_only'
+                : 'everything';
+            const nextSecurity = hasLockScope
+                ? { ...rawSecurity, lockScope: normalizedLockScope }
+                : profile.security;
+
             outProfiles[profileId] = {
                 ...withSanitizedProfileAvatar(profile),
+                ...(nextSecurity !== undefined ? { security: nextSecurity } : {}),
                 type: isDefault ? 'account' : resolvedType,
                 parentProfileId: isDefault ? null : resolvedParentProfileId,
                 name: normalizeString(profile.name) || 'Profile',
@@ -3121,9 +3131,20 @@
                 ? mergedStudyFields(targetProfile, incomingProfileForImport, strategy === 'replace' ? 'replace' : 'merge',
                     carryStudyLock === true && effectiveScope === 'full')
                 : (safeObject(targetProfile).study ? { study: targetProfile.study } : {});
+            const incomingSec = safeObject(incomingProfileForImport?.security);
+            const hasIncomingLockScope = typeof incomingSec.lockScope === 'string' || typeof incomingSec.lockSettingsOnly === 'boolean';
+            const mergedSecurity = hasIncomingLockScope
+                ? {
+                    ...safeObject(targetProfile.security),
+                    lockScope: (incomingSec.lockScope === 'settings_only' || incomingSec.lockSettingsOnly === true)
+                        ? 'settings_only'
+                        : 'everything'
+                }
+                : targetProfile.security;
             profiles[targetProfileId] = {
                 ...withoutStudyField(targetProfile),
                 ...targetStudyFields,
+                ...(mergedSecurity !== undefined ? { security: mergedSecurity } : {}),
                 type: typeof targetProfile.type === 'string'
                     ? targetProfile.type
                     : (targetProfileId === DEFAULT_PROFILE_ID ? 'account' : 'child'),

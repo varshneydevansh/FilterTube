@@ -8814,7 +8814,7 @@ function installFilterTubeRoutineConsoleGate() {
 // requested; a card waits as pending and is never hidden before its data lands.
 const SEARCH_FILTER_PENDING_ATTR = 'data-filtertube-pending-search-meta';
 const SEARCH_FILTER_HIDDEN_ATTR = 'data-filtertube-search-filter-hidden';
-const SEARCH_FILTER_EXACT_KEYS = ['enabled', 'datePreset', 'publishedAfterMs', 'publishedBeforeMs', 'viewsPerDayMin', 'viewsPerDayMax', 'likesMin', 'likesMax'];
+const SEARCH_FILTER_EXACT_KEYS = ['enabled', 'datePreset', 'publishedAfterMs', 'publishedBeforeMs', 'viewsPerDayMin', 'viewsPerDayMax', 'likesMin', 'likesMax', 'watchedMode', 'subscriptionsOnly'];
 
 const FT_SEARCH_SCAN_DEFAULT_LIMIT = 8;
 let ftSearchScanUrl = '';
@@ -8871,6 +8871,41 @@ function triggerNextSearchScanPage() {
     return false;
 }
 
+function extractDomWatchedPercent(card) {
+    if (!card || typeof card.querySelector !== 'function') return null;
+    try {
+        const bar = card.querySelector('ytd-thumbnail-overlay-resume-playback-renderer #progress, .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment');
+        if (!bar) return null;
+        const rawWidth = String(bar.style?.width || bar.getAttribute?.('style') || '');
+        const m = rawWidth.match(/(\d+(?:\.\d+)?)%/);
+        if (m) {
+            const pct = Number(m[1]);
+            return Number.isFinite(pct) && pct >= 0 ? pct : null;
+        }
+        return 1;
+    } catch (_) {
+        return null;
+    }
+}
+
+function extractDomCardChannelId(card, settings) {
+    if (!card) return '';
+    try {
+        const stamped = card.getAttribute?.('data-filtertube-channel-id') || '';
+        if (/^UC[a-zA-Z0-9_-]{22}$/.test(stamped)) return stamped;
+        const chLink = card.querySelector?.('a[href*="/channel/UC"], ytd-channel-name a[href], #channel-info a[href]');
+        const href = chLink?.getAttribute?.('href') || '';
+        const ucMatch = href.match(/\/channel\/(UC[a-zA-Z0-9_-]{22})/);
+        if (ucMatch) return ucMatch[1];
+        const handleMatch = href.match(/\/(@[^/?#]+)/);
+        if (handleMatch && settings?.channelMap) {
+            const mapped = settings.channelMap[handleMatch[1].toLowerCase()];
+            if (typeof mapped === 'string' && /^UC[a-zA-Z0-9_-]{22}$/.test(mapped)) return mapped;
+        }
+    } catch (_) { }
+    return '';
+}
+
 function applySearchFilterExactData(settings) {
     const engine = window.FilterTubeSearchFilters;
     const path = document.location?.pathname || '';
@@ -8881,7 +8916,24 @@ function applySearchFilterExactData(settings) {
     const cards = document.querySelectorAll(`ytd-search ytd-video-renderer, [${SEARCH_FILTER_PENDING_ATTR}], [${SEARCH_FILTER_HIDDEN_ATTR}]`);
     const hasAdvanced = !!engine && path === '/results' && typeof engine.hasMoreFilters === 'function' && engine.hasMoreFilters(raw);
     const scanStats = hasAdvanced ? readJsonSearchScanStats() : { checked: 0, matched: 0, hidden: 0, pages: 0 };
-    const active = !!engine && path === '/results' && (engine.needsExactDate(raw) || engine.needsLikes(raw));
+    const normFilters = engine ? engine.normalize(raw) : null;
+    const needsWatched = Boolean(normFilters?.enabled && normFilters.watchedMode && normFilters.watchedMode !== 'all');
+    const needsSubs = Boolean(normFilters?.enabled && normFilters.subscriptionsOnly === true);
+    if (needsSubs && path === '/results') {
+        const hasSubs = window.__filtertubeSubscribedChannelIds instanceof Set && window.__filtertubeSubscribedChannelIds.size > 0;
+        if (!hasSubs && typeof window.FilterTubeEnsureSearchSubscriptions === 'function' && !window.__filtertubeSubsLoadQueued) {
+            window.__filtertubeSubsLoadQueued = true;
+            window.FilterTubeEnsureSearchSubscriptions()
+                .then(() => {
+                    window.__filtertubeSubsLoadQueued = false;
+                    applySearchFilterExactData(window.currentSettings || settings);
+                })
+                .catch(() => {
+                    window.__filtertubeSubsLoadQueued = false;
+                });
+        }
+    }
+    const active = !!engine && path === '/results' && (engine.needsExactDate(raw) || engine.needsLikes(raw) || needsWatched || needsSubs);
     if (!active) {
         cards.forEach(card => {
             card.removeAttribute(SEARCH_FILTER_PENDING_ATTR);
@@ -8906,9 +8958,12 @@ function applySearchFilterExactData(settings) {
         });
         return;
     }
-    // Only the rules that need fetched data are judged here; the JSON pass handles the rest.
+    // Only the rules that need fetched/DOM data are judged here; the JSON pass handles the rest.
     const exactRules = {};
     SEARCH_FILTER_EXACT_KEYS.forEach(key => { if (raw && key in raw) exactRules[key] = raw[key]; });
+    const subsSet = (window.__filtertubeSubscribedChannelIds instanceof Set && window.__filtertubeSubscribedChannelIds.size > 0)
+        ? window.__filtertubeSubscribedChannelIds
+        : null;
     const margin = (window.innerHeight || 800) * 1.5;
     const now = Date.now();
     let pendingCount = 0;
@@ -8933,11 +8988,20 @@ function applySearchFilterExactData(settings) {
             }
         }
         const viewCount = meta && /^\d+$/.test(String(meta.viewCount || '')) ? Number(meta.viewCount) : null;
+        const domWatchedPct = needsWatched ? extractDomWatchedPercent(card) : null;
+        let isSubscribed = null;
+        if (needsSubs && subsSet) {
+            const chId = extractDomCardChannelId(card, settings) || settings?.videoChannelMap?.[videoId] || '';
+            if (chId) isSubscribed = subsSet.has(chId.toLowerCase());
+        }
         const record = {
             publishedAtMs: exactPublished,
             publishedExact: exactPublished !== null,
             viewCount,
-            likeCount: meta && meta.likeCount !== undefined ? engine.parseCount(meta.likeCount) : null
+            likeCount: meta && meta.likeCount !== undefined ? engine.parseCount(meta.likeCount) : null,
+            percentDurationWatched: domWatchedPct,
+            watched: domWatchedPct !== null ? domWatchedPct > 0 : null,
+            isSubscribed
         };
         if (engine.isPending(record, raw)) {
             pendingCount += 1;
@@ -9076,6 +9140,16 @@ function updateSearchFiltersStatusBanner({
                 triggerNextSearchScanPage();
             });
             btnGroup.appendChild(keepBtn);
+        }
+        if (settings?.searchFilters?.subscriptionsOnly === true) {
+            const subsFeedBtn = document.createElement('button');
+            subsFeedBtn.type = 'button';
+            subsFeedBtn.className = 'ft-sf-btn';
+            subsFeedBtn.textContent = sfText('searchFilters.searchSubsFeed', 'Search my subscriptions feed');
+            subsFeedBtn.addEventListener('click', () => {
+                window.location.href = '/feed/subscriptions';
+            });
+            btnGroup.appendChild(subsFeedBtn);
         }
         const clearBtn = document.createElement('button');
         clearBtn.type = 'button';
@@ -10204,20 +10278,31 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         vpdError.hidden = true;
         vpdWrap.append(vpdRow, vpdError);
 
+        // Watched status (read directly from card progress bars — zero extra network calls)
+        const watchedSeg = makeSegmented('ft-sf-watched', sfText('searchFilters.watched', 'Watched'), [
+            ['all', sfText('searchFilters.segAll', 'All')],
+            ['unwatched', sfText('searchFilters.watchedUnwatched', 'Unwatched only')],
+            ['hide_watched', sfText('searchFilters.watchedHide', 'Hide watched')]
+        ]);
+
         // Chip-based word lists
         const titleInclude = makeWordChipInput('ft-sf-title-inc', sfText('searchFilters.titleInclude', 'Title must include'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
         const titleExclude = makeWordChipInput('ft-sf-title-exc', sfText('searchFilters.titleExclude', 'Title must exclude'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
 
-        videosPanel.append(sortRow, shortsSeg.box, durWrap, viewsWrap, vpdWrap, titleInclude.box, titleExclude.box);
+        videosPanel.append(sortRow, shortsSeg.box, watchedSeg.box, durWrap, viewsWrap, vpdWrap, titleInclude.box, titleExclude.box);
 
         // Channels tab controls
+        const subsSeg = makeSegmented('ft-sf-subs', sfText('searchFilters.subscriptions', 'Subscriptions'), [
+            ['all', sfText('searchFilters.segAll', 'All')],
+            ['only', sfText('searchFilters.subscriptionsOnly', 'Only my subscriptions')]
+        ]);
         const verifiedSeg = makeSegmented('ft-sf-verified', sfText('searchFilters.verified', 'Verified'), [
             ['either', sfText('searchFilters.segAll', 'All')],
             ['hide', sfText('searchFilters.segHide', 'Hide')],
             ['only', sfText('searchFilters.segOnly', 'Only')]
         ]);
         const excludeChannels = makeWordChipInput('ft-sf-channel-exc', sfText('searchFilters.excludeChannels', 'Exclude channels by name'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
-        channelsPanel.append(verifiedSeg.box, excludeChannels.box);
+        channelsPanel.append(subsSeg.box, verifiedSeg.box, excludeChannels.box);
 
         advSection.append(advHead, tabBar, videosPanel, channelsPanel);
 
@@ -10230,9 +10315,11 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             if (titleInclude.box.querySelectorAll('.ft-sf-word-chip').length > 0) vCount += 1;
             if (titleExclude.box.querySelectorAll('.ft-sf-word-chip').length > 0) vCount += 1;
             if (shortsSeg.getValue() !== 'all') vCount += 1;
+            if (watchedSeg.getValue() !== 'all') vCount += 1;
             if (sortBy.sel.value !== 'relevance') vCount += 1;
 
             let cCount = 0;
+            if (subsSeg.getValue() === 'only') cCount += 1;
             if (verifiedSeg.getValue() !== 'either') cCount += 1;
             if (excludeChannels.box.querySelectorAll('.ft-sf-word-chip').length > 0) cCount += 1;
 
@@ -10478,6 +10565,8 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
                 publishedAfterMs: afterMs,
                 publishedBeforeMs: beforeMs,
                 shortsMode: liveHideShorts && chosenShorts === 'only' ? 'all' : chosenShorts,
+                watchedMode: watchedSeg.getValue(),
+                subscriptionsOnly: subsSeg.getValue() === 'only',
                 verifiedMode: verifiedSeg.getValue(),
                 durationMinSeconds: dMin,
                 durationMaxSeconds: dMax,
@@ -10559,7 +10648,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         panel._ftRefs = {
             resultType, advLength, advOrder, featuresGrid,
             setSelectedDatePreset, dateFrom, dateTo, dateError,
-            sortBy, sortDir, shortsSeg, verifiedSeg,
+            sortBy, sortDir, shortsSeg, watchedSeg, subsSeg, verifiedSeg,
             durMin, durMax, durError, viewsMin, viewsMax, viewsError, vpdMin, vpdMax, vpdError,
             titleInclude, titleExclude, excludeChannels,
             syncVideoOnlyControls, updateLiveTabBadges
@@ -10656,6 +10745,14 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
                 advPatch: { features: advancedState.features.filter(f => f !== feat) }
             });
         });
+        if (current.subscriptionsOnly) {
+            chips.push({ label: sfText('searchFilters.subscriptionsOnly', 'Only my subscriptions'), localPatch: { subscriptionsOnly: false } });
+        }
+        if (current.watchedMode === 'unwatched') {
+            chips.push({ label: sfText('searchFilters.watchedUnwatched', 'Unwatched only'), localPatch: { watchedMode: 'all' } });
+        } else if (current.watchedMode === 'hide_watched') {
+            chips.push({ label: sfText('searchFilters.watchedHide', 'Hide watched'), localPatch: { watchedMode: 'all' } });
+        }
 
         const populateChips = container => {
             if (!container) return;
@@ -10708,6 +10805,8 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             refs.sortBy.sel.value = current.sortBy || 'relevance';
             refs.sortDir.sel.value = current.sortAscending ? 'asc' : 'desc';
             refs.shortsSeg.setValue(hideShorts && current.shortsMode === 'only' ? 'all' : (current.shortsMode || 'all'));
+            refs.watchedSeg.setValue(current.watchedMode || 'all');
+            refs.subsSeg.setValue(current.subscriptionsOnly ? 'only' : 'all');
             refs.verifiedSeg.setValue(current.verifiedMode || 'either');
             const fmtDur = typeof engine.formatDurationInput === 'function' ? engine.formatDurationInput : (s => (s !== null ? String(Math.round(s / 60)) : ''));
             const fmtNum = typeof engine.formatCompactNumber === 'function' ? engine.formatCompactNumber : (n => (n !== null ? String(n) : ''));
