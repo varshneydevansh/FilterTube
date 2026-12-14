@@ -8816,28 +8816,71 @@ const SEARCH_FILTER_PENDING_ATTR = 'data-filtertube-pending-search-meta';
 const SEARCH_FILTER_HIDDEN_ATTR = 'data-filtertube-search-filter-hidden';
 const SEARCH_FILTER_EXACT_KEYS = ['enabled', 'datePreset', 'publishedAfterMs', 'publishedBeforeMs', 'viewsPerDayMin', 'viewsPerDayMax', 'likesMin', 'likesMax'];
 
-function readJsonMoreFiltersHiddenCount() {
+const FT_SEARCH_SCAN_DEFAULT_LIMIT = 8;
+let ftSearchScanUrl = '';
+let ftSearchScanPageLimit = FT_SEARCH_SCAN_DEFAULT_LIMIT;
+let ftSearchScanAutoTimer = null;
+
+function readJsonSearchScanStats() {
     try {
         const rootEl = document.documentElement;
-        if (!rootEl) return 0;
+        if (!rootEl) return { checked: 0, matched: 0, hidden: 0, pages: 0 };
         const recordedUrl = rootEl.getAttribute('data-ft-search-more-hidden-url') || '';
         const currentUrl = document.location?.href || '';
-        if (!recordedUrl || recordedUrl !== currentUrl) return 0;
-        const n = Number(rootEl.getAttribute('data-ft-search-more-hidden'));
-        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+        if (!recordedUrl || recordedUrl !== currentUrl) {
+            return { checked: 0, matched: 0, hidden: 0, pages: 0 };
+        }
+        const intAttr = name => {
+            const n = Number(rootEl.getAttribute(name));
+            return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+        };
+        return {
+            checked: intAttr('data-ft-search-checked'),
+            matched: intAttr('data-ft-search-matched'),
+            hidden: intAttr('data-ft-search-more-hidden'),
+            pages: intAttr('data-ft-search-pages')
+        };
     } catch (_) {
-        return 0;
+        return { checked: 0, matched: 0, hidden: 0, pages: 0 };
     }
+}
+
+function resetSearchScanStateForUrl(href) {
+    if (ftSearchScanUrl === href) return;
+    ftSearchScanUrl = href || '';
+    ftSearchScanPageLimit = FT_SEARCH_SCAN_DEFAULT_LIMIT;
+    if (ftSearchScanAutoTimer) {
+        clearTimeout(ftSearchScanAutoTimer);
+        ftSearchScanAutoTimer = null;
+    }
+}
+
+function triggerNextSearchScanPage() {
+    try {
+        const cont = document.querySelector('ytd-search ytd-continuation-item-renderer, ytd-section-list-renderer ytd-continuation-item-renderer');
+        if (cont && typeof cont.scrollIntoView === 'function') {
+            cont.scrollIntoView({ behavior: 'auto', block: 'center' });
+            return true;
+        }
+        const docEl = document.documentElement;
+        if (docEl && typeof window.scrollTo === 'function') {
+            window.scrollTo(0, docEl.scrollHeight);
+            return true;
+        }
+    } catch (_) { }
+    return false;
 }
 
 function applySearchFilterExactData(settings) {
     const engine = window.FilterTubeSearchFilters;
     const path = document.location?.pathname || '';
+    const href = document.location?.href || '';
+    resetSearchScanStateForUrl(href);
     const raw = settings?.searchFilters;
     ensureSearchFiltersUi(settings, path === '/results');
     const cards = document.querySelectorAll(`ytd-search ytd-video-renderer, [${SEARCH_FILTER_PENDING_ATTR}], [${SEARCH_FILTER_HIDDEN_ATTR}]`);
-    const hasMore = !!engine && path === '/results' && typeof engine.hasMoreFilters === 'function' && engine.hasMoreFilters(raw);
-    const jsonHiddenCount = hasMore ? readJsonMoreFiltersHiddenCount() : 0;
+    const hasAdvanced = !!engine && path === '/results' && typeof engine.hasMoreFilters === 'function' && engine.hasMoreFilters(raw);
+    const scanStats = hasAdvanced ? readJsonSearchScanStats() : { checked: 0, matched: 0, hidden: 0, pages: 0 };
     const active = !!engine && path === '/results' && (engine.needsExactDate(raw) || engine.needsLikes(raw));
     if (!active) {
         cards.forEach(card => {
@@ -8847,13 +8890,18 @@ function applySearchFilterExactData(settings) {
                 toggleVisibility(card, false, 'search-filter');
             }
         });
+        const visibleDomCards = Array.from(cards).filter(c => c.style.display !== 'none' && !c.hidden).length;
         updateSearchFiltersStatusBanner({
             active: !!engine && path === '/results' && engine.isActive(raw),
+            hasAdvanced,
             pendingCount: 0,
-            totalCards: 0,
-            visibleCards: 0,
-            moreHiddenCount: jsonHiddenCount,
-            jsonHiddenCount,
+            totalCards: cards.length,
+            visibleCards: visibleDomCards,
+            moreHiddenCount: scanStats.hidden,
+            jsonHiddenCount: scanStats.hidden,
+            checkedCount: Math.max(scanStats.checked, cards.length),
+            matchedCount: scanStats.checked > 0 ? Math.min(scanStats.matched, visibleDomCards || scanStats.matched) : visibleDomCards,
+            pagesScanned: scanStats.pages,
             settings
         });
         return;
@@ -8916,22 +8964,70 @@ function applySearchFilterExactData(settings) {
             if (card.style.display !== 'none' && !card.hidden) visibleCards += 1;
         }
     });
+    const checkedCount = Math.max(scanStats.checked, totalCards + scanStats.hidden);
+    const matchedCount = visibleCards;
     updateSearchFiltersStatusBanner({
         active: engine.isActive(raw),
+        hasAdvanced,
         pendingCount,
         totalCards,
         visibleCards,
-        moreHiddenCount: domHiddenCount + jsonHiddenCount,
-        jsonHiddenCount,
+        moreHiddenCount: domHiddenCount + scanStats.hidden,
+        jsonHiddenCount: scanStats.hidden,
+        checkedCount,
+        matchedCount,
+        pagesScanned: Math.max(scanStats.pages, totalCards > 0 ? 1 : 0),
         settings
     });
 }
 
 const FT_SEARCH_FILTERS_BANNER_ID = 'ft-search-filters-status-banner';
 
-function updateSearchFiltersStatusBanner({ active, pendingCount, totalCards, visibleCards, moreHiddenCount = 0, jsonHiddenCount = 0, settings = null }) {
+function clearSearchFiltersAdvancedAction(settings, jsonHiddenCount) {
+    const engine = window.FilterTubeSearchFilters;
+    const liveSettings = settings || window.currentSettings || null;
+    const liveHideShorts = Boolean(liveSettings?.hideAllShorts || liveSettings?.hideShorts);
+    const nextFilters = typeof engine?.clearMoreFilters === 'function'
+        ? engine.clearMoreFilters(liveSettings?.searchFilters, { hideShorts: liveHideShorts })
+        : null;
+    try {
+        const rootEl = document.documentElement;
+        ['data-ft-search-more-hidden', 'data-ft-search-more-hidden-url', 'data-ft-search-checked', 'data-ft-search-matched', 'data-ft-search-pages']
+            .forEach(attr => rootEl?.removeAttribute(attr));
+    } catch (_) { }
+    const nextSp = nextFilters && typeof engine?.effectiveRequestSp === 'function'
+        ? engine.effectiveRequestSp(nextFilters, { hideShorts: liveHideShorts })
+        : (nextFilters?.sp || null);
+    const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+    const finish = () => {
+        const prevUrl = document.location?.href || '';
+        applySearchFilterSpToResultsUrl(nextSp);
+        if (jsonHiddenCount > 0 && (document.location?.href || '') === prevUrl) {
+            window.location.reload();
+        }
+    };
+    if (api?.runtime?.sendMessage) {
+        api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, finish);
+    } else {
+        finish();
+    }
+}
+
+function updateSearchFiltersStatusBanner({
+    active,
+    hasAdvanced = false,
+    pendingCount = 0,
+    totalCards = 0,
+    visibleCards = 0,
+    moreHiddenCount = 0,
+    jsonHiddenCount = 0,
+    checkedCount = 0,
+    matchedCount = 0,
+    pagesScanned = 0,
+    settings = null
+}) {
     const existing = document.getElementById(FT_SEARCH_FILTERS_BANNER_ID);
-    const showNoResults = totalCards > 0 && visibleCards === 0;
+    const showNoResults = (totalCards > 0 || checkedCount > 0) && visibleCards === 0;
     if (!active || (pendingCount === 0 && !showNoResults && moreHiddenCount === 0)) {
         if (existing) existing.remove();
         return;
@@ -8946,44 +9042,59 @@ function updateSearchFiltersStatusBanner({ active, pendingCount, totalCards, vis
     const docDir = document.documentElement?.getAttribute('dir') || document.dir || 'ltr';
     banner.setAttribute('dir', docDir);
     banner.replaceChildren();
+
     const msg = document.createElement('span');
+    const btnGroup = document.createElement('div');
+    btnGroup.className = 'ft-sf-banner-actions';
+
+    const hasContinuation = Boolean(document.querySelector('ytd-search ytd-continuation-item-renderer, ytd-section-list-renderer ytd-continuation-item-renderer'));
+    const canKeepLooking = hasAdvanced && showNoResults && hasContinuation;
+    const atPageCap = pagesScanned >= ftSearchScanPageLimit;
+
+    if (canKeepLooking && !atPageCap && pendingCount === 0 && !ftSearchScanAutoTimer) {
+        ftSearchScanAutoTimer = setTimeout(() => {
+            ftSearchScanAutoTimer = null;
+            triggerNextSearchScanPage();
+        }, 450);
+    }
+
     if (pendingCount > 0) {
         msg.textContent = sfText('searchFilters.stateLoading', 'Loading exact dates… ({count} left)', { count: pendingCount });
         banner.appendChild(msg);
+    } else if (hasAdvanced && showNoResults) {
+        msg.textContent = sfText('searchFilters.scanProgress', 'Checked {checked} results · {matched} match', {
+            checked: checkedCount,
+            matched: matchedCount
+        });
+        if (canKeepLooking && atPageCap) {
+            const keepBtn = document.createElement('button');
+            keepBtn.type = 'button';
+            keepBtn.className = 'ft-sf-btn ft-sf-btn--primary';
+            keepBtn.textContent = sfText('searchFilters.keepLooking', 'Keep looking');
+            keepBtn.addEventListener('click', () => {
+                ftSearchScanPageLimit += FT_SEARCH_SCAN_DEFAULT_LIMIT;
+                triggerNextSearchScanPage();
+            });
+            btnGroup.appendChild(keepBtn);
+        }
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'ft-sf-btn';
+        clearBtn.textContent = sfText('searchFilters.clearMoreFilters', 'Clear advanced filters');
+        clearBtn.addEventListener('click', () => clearSearchFiltersAdvancedAction(settings, jsonHiddenCount));
+        btnGroup.appendChild(clearBtn);
+        banner.append(msg, btnGroup);
     } else if (moreHiddenCount > 0) {
         msg.textContent = moreHiddenCount === 1
-            ? sfText('searchFilters.moreHiddenOne', 'More filters hid {count} result.', { count: moreHiddenCount })
-            : sfText('searchFilters.moreHiddenOther', 'More filters hid {count} results.', { count: moreHiddenCount });
+            ? sfText('searchFilters.moreHiddenOne', 'Advanced filters hid {count} result.', { count: moreHiddenCount })
+            : sfText('searchFilters.moreHiddenOther', 'Advanced filters hid {count} results.', { count: moreHiddenCount });
         const clearMoreBtn = document.createElement('button');
         clearMoreBtn.type = 'button';
         clearMoreBtn.className = 'ft-sf-btn';
-        clearMoreBtn.textContent = sfText('searchFilters.clearMoreFilters', 'Clear more filters');
-        clearMoreBtn.addEventListener('click', () => {
-            const engine = window.FilterTubeSearchFilters;
-            const liveSettings = settings || window.currentSettings || null;
-            const liveHideShorts = Boolean(liveSettings?.hideAllShorts || liveSettings?.hideShorts);
-            const nextFilters = typeof engine?.clearMoreFilters === 'function'
-                ? engine.clearMoreFilters(liveSettings?.searchFilters, { hideShorts: liveHideShorts })
-                : null;
-            try {
-                document.documentElement?.removeAttribute('data-ft-search-more-hidden');
-                document.documentElement?.removeAttribute('data-ft-search-more-hidden-url');
-            } catch (_) {
-                // ignore
-            }
-            const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
-            const finish = () => {
-                if (jsonHiddenCount > 0) {
-                    window.location.reload();
-                }
-            };
-            if (api?.runtime?.sendMessage) {
-                api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, finish);
-            } else {
-                finish();
-            }
-        });
-        banner.append(msg, clearMoreBtn);
+        clearMoreBtn.textContent = sfText('searchFilters.clearMoreFilters', 'Clear advanced filters');
+        clearMoreBtn.addEventListener('click', () => clearSearchFiltersAdvancedAction(settings, jsonHiddenCount));
+        btnGroup.appendChild(clearMoreBtn);
+        banner.append(msg, btnGroup);
     } else {
         msg.textContent = sfText('searchFilters.stateNoResults', 'No search results match your filters.');
         const resetBtn = document.createElement('button');
@@ -8994,7 +9105,8 @@ function updateSearchFiltersStatusBanner({ active, pendingCount, totalCards, vis
             const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
             api?.runtime?.sendMessage?.({ action: 'FilterTube_UpdateSearchFilters', searchFilters: null });
         });
-        banner.append(msg, resetBtn);
+        btnGroup.appendChild(resetBtn);
+        banner.append(msg, btnGroup);
     }
     if (!existing) host.prepend(banner);
 }
@@ -9032,152 +9144,325 @@ function injectSearchFiltersUiStyles() {
     const style = document.createElement('style');
     style.id = FT_SEARCH_FILTERS_STYLE_ID;
     style.textContent = `
+        #${FT_SEARCH_FILTERS_WRAP_ID},
+        #${FT_SEARCH_FILTERS_BANNER_ID} {
+            --ft-sf-paper: #fffdfa;
+            --ft-sf-wash: #f7f5f1;
+            --ft-sf-line: #ddd5ca;
+            --ft-sf-ink: #2b2622;
+            --ft-sf-muted: #625f58;
+            --ft-sf-brick: #a93e31;
+            --ft-sf-brick-soft: rgba(169, 62, 49, 0.12);
+            --ft-sf-error: #b91c1c;
+            font-family: Outfit, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            text-align: start;
+        }
+        html[dark] #${FT_SEARCH_FILTERS_WRAP_ID},
+        ytd-app[dark] #${FT_SEARCH_FILTERS_WRAP_ID},
+        html[dark] #${FT_SEARCH_FILTERS_BANNER_ID},
+        ytd-app[dark] #${FT_SEARCH_FILTERS_BANNER_ID} {
+            --ft-sf-paper: #151c24;
+            --ft-sf-wash: #1b232c;
+            --ft-sf-line: #2a3440;
+            --ft-sf-ink: #eef2f5;
+            --ft-sf-muted: #b8c3ce;
+            --ft-sf-brick: #e0796b;
+            --ft-sf-brick-soft: rgba(224, 121, 107, 0.16);
+            --ft-sf-error: #f87171;
+        }
         #${FT_SEARCH_FILTERS_WRAP_ID} {
             position: relative;
             display: inline-flex;
             align-items: center;
             margin-inline-start: 8px;
             z-index: 2050;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            text-align: start;
         }
         .ft-sf-trigger {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             height: 36px;
-            padding: 0 12px;
-            border-radius: 18px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            background: rgba(255, 255, 255, 0.92);
-            color: #1c1917;
+            padding: 0 14px;
+            border-radius: 999px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-paper);
+            color: var(--ft-sf-ink);
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
             white-space: nowrap;
         }
-        html[dark] .ft-sf-trigger, ytd-app[dark] .ft-sf-trigger {
-            background: rgba(39, 39, 42, 0.92);
-            color: #f4f4f5;
-            border-color: rgba(255, 255, 255, 0.22);
-        }
+        .ft-sf-trigger:hover { border-color: var(--ft-sf-brick); }
         .ft-sf-trigger.is-active {
-            border-color: #c2410c;
-            box-shadow: 0 0 0 1px #c2410c inset;
+            border-color: var(--ft-sf-brick);
+            background: var(--ft-sf-brick);
+            color: #ffffff;
         }
         .ft-sf-panel {
             position: absolute;
             top: 44px;
             inset-inline-end: 0;
-            width: 360px;
-            max-width: calc(100vw - 24px);
-            max-height: min(78vh, 640px);
+            width: min(440px, calc(100vw - 24px));
+            max-height: min(82vh, 720px);
             overflow-y: auto;
-            padding: 14px 16px;
-            border-radius: 14px;
-            border: 1px solid rgba(128, 128, 128, 0.3);
-            background: #ffffff;
-            color: #1c1917;
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
-            display: grid;
-            gap: 10px;
-            font-size: 13px;
-            text-align: start;
-            z-index: 2100;
-        }
-        html[dark] .ft-sf-panel, ytd-app[dark] .ft-sf-panel {
-            background: #1f1f23;
-            color: #f4f4f5;
-            border-color: rgba(255, 255, 255, 0.16);
-        }
-        .ft-sf-empty-hint {
-            margin: 0;
-            font-size: 12px;
-            opacity: 0.72;
-        }
-        .ft-sf-chips {
+            padding: 16px;
+            border-radius: 18px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-paper);
+            color: var(--ft-sf-ink);
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
             display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .ft-sf-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 3px 9px;
-            border-radius: 999px;
-            border: 1px solid rgba(194, 65, 12, 0.45);
-            background: rgba(194, 65, 12, 0.1);
-            color: inherit;
-            font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .ft-sf-features {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .ft-sf-feature-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 4px 8px;
-            border-radius: 999px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            font-size: 12px;
-            cursor: pointer;
-            user-select: none;
-        }
-        .ft-sf-feature-pill.is-disabled {
-            opacity: 0.45;
-            pointer-events: none;
-        }
-        .ft-sf-more {
-            border-top: 1px solid rgba(128, 128, 128, 0.22);
-            padding-top: 8px;
-        }
-        .ft-sf-more > summary {
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: 600;
-            opacity: 0.82;
-            margin-bottom: 6px;
-        }
-        .ft-sf-more-body {
-            display: grid;
-            gap: 8px;
-        }
-        .ft-sf-banner {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+            flex-direction: column;
             gap: 12px;
-            margin: 8px 0 12px;
-            padding: 10px 14px;
-            border-radius: 12px;
-            border: 1px solid rgba(128, 128, 128, 0.3);
-            background: rgba(255, 255, 255, 0.92);
-            color: #1c1917;
             font-size: 13px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        html[dark] .ft-sf-banner, ytd-app[dark] .ft-sf-banner {
-            background: rgba(39, 39, 42, 0.92);
-            color: #f4f4f5;
-            border-color: rgba(255, 255, 255, 0.18);
+            z-index: 2100;
         }
         .ft-sf-panel[hidden] { display: none; }
         .ft-sf-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 8px;
             font-weight: 700;
-            font-size: 14px;
+            font-size: 15px;
+        }
+        .ft-sf-empty-hint {
+            margin: 0;
+            font-size: 12px;
+            color: var(--ft-sf-muted);
+        }
+        .ft-sf-empty-hint[hidden] { display: none; }
+        .ft-sf-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .ft-sf-chips[hidden] { display: none; }
+        .ft-sf-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--ft-sf-brick);
+            background: var(--ft-sf-brick-soft);
+            color: var(--ft-sf-ink);
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ft-sf-chip:hover {
+            background: var(--ft-sf-brick);
+            color: #ffffff;
+        }
+        .ft-sf-pill-row, .ft-sf-features {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .ft-sf-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-wash);
+            color: var(--ft-sf-ink);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ft-sf-pill.is-selected {
+            border-color: var(--ft-sf-brick);
+            background: var(--ft-sf-brick);
+            color: #ffffff;
+        }
+        .ft-sf-pill:disabled, .ft-sf-pill.is-disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .ft-sf-feature-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-wash);
+            color: var(--ft-sf-ink);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+        }
+        .ft-sf-feature-pill input {
+            margin: 0;
+            accent-color: var(--ft-sf-brick);
+        }
+        .ft-sf-feature-pill.is-disabled {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+        .ft-sf-section-card {
+            border-radius: 14px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-wash);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .ft-sf-section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .ft-sf-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            padding: 3px;
+            border-radius: 999px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-paper);
+        }
+        .ft-sf-tab {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: var(--ft-sf-muted);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ft-sf-tab.is-active {
+            background: var(--ft-sf-brick);
+            color: #ffffff;
+        }
+        .ft-sf-tab-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.14);
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .ft-sf-tab.is-active .ft-sf-tab-badge {
+            background: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+        }
+        .ft-sf-tab-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .ft-sf-tab-panel[hidden] { display: none; }
+        .ft-sf-segmented {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            padding: 3px;
+            border-radius: 999px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-paper);
+        }
+        .ft-sf-seg-btn {
+            padding: 5px 8px;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: var(--ft-sf-ink);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ft-sf-seg-btn.is-selected {
+            background: var(--ft-sf-brick);
+            color: #ffffff;
+        }
+        .ft-sf-seg-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .ft-sf-wordbox {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 8px;
+            border-radius: 10px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-paper);
+        }
+        .ft-sf-wordbox input {
+            flex: 1 1 110px;
+            min-width: 90px;
+            border: none;
+            background: transparent;
+            color: var(--ft-sf-ink);
+            font-size: 12.5px;
+            padding: 3px 2px;
+            outline: none;
+        }
+        .ft-sf-word-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--ft-sf-line);
+            background: var(--ft-sf-wash);
+            color: var(--ft-sf-ink);
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ft-sf-word-chip:hover { border-color: var(--ft-sf-brick); }
+        .ft-sf-error {
+            margin: 0;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--ft-sf-error);
+        }
+        .ft-sf-error[hidden] { display: none; }
+        .ft-sf-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 8px 0 14px;
+            padding: 11px 16px;
+            border-radius: 14px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-paper);
+            color: var(--ft-sf-ink);
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .ft-sf-banner-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
         }
         .ft-sf-row {
-            display: grid;
-            gap: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
         }
         .ft-sf-grid2 {
             display: grid;
@@ -9186,17 +9471,17 @@ function injectSearchFiltersUiStyles() {
         }
         .ft-sf-label {
             font-size: 12px;
-            opacity: 0.78;
+            color: var(--ft-sf-muted);
             font-weight: 600;
         }
         .ft-sf-input, .ft-sf-select {
             width: 100%;
             box-sizing: border-box;
-            padding: 6px 8px;
-            border-radius: 8px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            background: transparent;
-            color: inherit;
+            padding: 7px 10px;
+            border-radius: 10px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-paper);
+            color: var(--ft-sf-ink);
             font-size: 13px;
         }
         .ft-sf-input:disabled, .ft-sf-select:disabled {
@@ -9207,21 +9492,22 @@ function injectSearchFiltersUiStyles() {
             display: flex;
             justify-content: flex-end;
             gap: 8px;
-            margin-top: 4px;
+            margin-top: 2px;
         }
         .ft-sf-btn {
             padding: 7px 14px;
             border-radius: 999px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
+            border: 1.5px solid var(--ft-sf-line);
             background: transparent;
-            color: inherit;
+            color: var(--ft-sf-ink);
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
         }
+        .ft-sf-btn:hover { border-color: var(--ft-sf-brick); }
         .ft-sf-btn--primary {
-            background: #c2410c;
-            border-color: #c2410c;
+            background: var(--ft-sf-brick);
+            border-color: var(--ft-sf-brick);
             color: #ffffff;
         }
         .ft-sf-inline-chips {
@@ -9233,7 +9519,7 @@ function injectSearchFiltersUiStyles() {
             max-width: min(360px, 34vw);
         }
         .ft-sf-transfer {
-            border-top: 1px solid rgba(128, 128, 128, 0.2);
+            border-top: 1px solid var(--ft-sf-line);
             padding-top: 8px;
             display: flex;
             flex-direction: column;
@@ -9253,32 +9539,36 @@ function injectSearchFiltersUiStyles() {
         .ft-sf-textarea {
             width: 100%;
             min-height: 76px;
-            padding: 6px 8px;
-            border-radius: 6px;
-            border: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.35));
-            background: var(--yt-spec-general-background-a, transparent);
-            color: inherit;
+            padding: 7px 9px;
+            border-radius: 10px;
+            border: 1.5px solid var(--ft-sf-line);
+            background: var(--ft-sf-wash);
+            color: var(--ft-sf-ink);
             font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
             box-sizing: border-box;
             resize: vertical;
         }
         .ft-sf-transfer-status {
-            font-size: 11px;
-            opacity: 0.85;
+            font-size: 11.5px;
+            color: var(--ft-sf-muted);
             min-height: 14px;
         }
         .ft-sf-trigger:focus-visible,
         .ft-sf-btn:focus-visible,
         .ft-sf-chip:focus-visible,
+        .ft-sf-pill:focus-visible,
+        .ft-sf-tab:focus-visible,
+        .ft-sf-seg-btn:focus-visible,
+        .ft-sf-word-chip:focus-visible,
         .ft-sf-select:focus-visible,
         .ft-sf-input:focus-visible,
-        .ft-sf-textarea:focus-visible,
-        .ft-sf-more > summary:focus-visible {
-            outline: 2px solid #c2410c;
+        .ft-sf-textarea:focus-visible {
+            outline: 2px solid var(--ft-sf-brick);
             outline-offset: 2px;
         }
-        .ft-sf-feature-pill:has(input:focus-visible) {
-            outline: 2px solid #c2410c;
+        .ft-sf-feature-pill:has(input:focus-visible),
+        .ft-sf-wordbox:has(input:focus-visible) {
+            outline: 2px solid var(--ft-sf-brick);
             outline-offset: 2px;
         }
     `;
@@ -9402,15 +9692,22 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
     })();
     const storedRaw = settings?.searchFilters || {};
     const current = engine.normalize(storedRaw, { hideShorts });
+    const hasStoredAdv = 'resultType' in storedRaw || 'uploaded' in storedRaw || 'length' in storedRaw || 'order' in storedRaw || 'features' in storedRaw || 'sp' in storedRaw;
     const advancedState = typeof engine.normalizeAdvanced === 'function'
         ? (
-            ('resultType' in storedRaw || 'uploaded' in storedRaw || 'length' in storedRaw || 'order' in storedRaw || 'features' in storedRaw || 'sp' in storedRaw)
+            hasStoredAdv
                 ? engine.normalizeAdvanced(storedRaw, { hideShorts })
                 : (urlSp && typeof engine.decodeSearchParams === 'function'
                     ? engine.decodeSearchParams(urlSp, { hideShorts }).options
                     : engine.normalizeAdvanced({}, { hideShorts }))
         )
         : { resultType: 'all', uploaded: 'any', length: 'any', order: 'relevance', features: [] };
+
+    // Never leak a synthetic covering upload-date chip (e.g. "This week") when a custom range is active.
+    if (current.datePreset === 'custom' && (!hasStoredAdv || !storedRaw.uploaded || storedRaw.uploaded === 'any')) {
+        advancedState.uploaded = 'any';
+    }
+
     const active = engine.isActive(current, { hideShorts })
         || (typeof engine.isAdvancedActive === 'function' && engine.isAdvancedActive(advancedState, { hideShorts }));
 
@@ -9471,7 +9768,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             return { box, sel };
         };
 
-        const makeInput = (id, labelText, type, placeholder = '') => {
+        const makeInput = (id, labelText, type, placeholder) => {
             const box = document.createElement('label');
             box.className = 'ft-sf-row';
             const lbl = document.createElement('span');
@@ -9479,14 +9776,147 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             lbl.textContent = labelText;
             const inp = document.createElement('input');
             inp.id = id;
-            inp.type = type;
             inp.className = 'ft-sf-input';
+            inp.type = type;
             if (placeholder) inp.placeholder = placeholder;
             box.append(lbl, inp);
             return { box, inp };
         };
 
-        // Android sheet order: Type, Duration, Upload date, Prioritize, Features, then More filters
+        const makeSegmented = (id, labelText, options) => {
+            const box = document.createElement('div');
+            box.className = 'ft-sf-row';
+            const lbl = document.createElement('span');
+            lbl.className = 'ft-sf-label';
+            lbl.textContent = labelText;
+            const group = document.createElement('div');
+            group.id = id;
+            group.className = 'ft-sf-segmented';
+            group.setAttribute('role', 'radiogroup');
+            group.setAttribute('aria-label', labelText);
+            let value = options[0][0];
+            const buttons = new Map();
+            const setValue = nextVal => {
+                value = nextVal;
+                buttons.forEach((btn, key) => {
+                    const selected = key === value;
+                    btn.classList.toggle('is-selected', selected);
+                    btn.setAttribute('aria-checked', selected ? 'true' : 'false');
+                });
+            };
+            options.forEach(([val, text]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ft-sf-seg-btn';
+                btn.dataset.ftSegVal = val;
+                btn.setAttribute('role', 'radio');
+                btn.textContent = text;
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    setValue(val);
+                    updateLiveTabBadges();
+                });
+                buttons.set(val, btn);
+                group.appendChild(btn);
+            });
+            setValue(value);
+            box.append(lbl, group);
+            return { box, group, buttons, getValue: () => value, setValue };
+        };
+
+        const makeWordChipInput = (id, labelText, placeholder) => {
+            const box = document.createElement('div');
+            box.className = 'ft-sf-row';
+            const lbl = document.createElement('label');
+            lbl.className = 'ft-sf-label';
+            lbl.htmlFor = id;
+            lbl.textContent = labelText;
+            const host = document.createElement('div');
+            host.className = 'ft-sf-wordbox';
+            const inp = document.createElement('input');
+            inp.id = id;
+            inp.type = 'text';
+            inp.placeholder = placeholder;
+            let words = [];
+
+            const renderWords = () => {
+                host.querySelectorAll('.ft-sf-word-chip').forEach(el => el.remove());
+                words.forEach(word => {
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'ft-sf-word-chip';
+                    chip.textContent = `${word} ×`;
+                    chip.setAttribute('aria-label', `${word} ×`);
+                    chip.addEventListener('click', () => {
+                        words = words.filter(w => w !== word);
+                        renderWords();
+                        updateLiveTabBadges();
+                    });
+                    host.insertBefore(chip, inp);
+                });
+            };
+
+            const addWord = rawText => {
+                const parts = String(rawText || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+                let changed = false;
+                parts.forEach(term => {
+                    if (!words.includes(term)) {
+                        words.push(term);
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    renderWords();
+                    updateLiveTabBadges();
+                }
+            };
+
+            inp.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ',') {
+                    const val = inp.value.trim();
+                    if (val) {
+                        event.preventDefault();
+                        addWord(val);
+                        inp.value = '';
+                    } else if (event.key === ',') {
+                        event.preventDefault();
+                    }
+                } else if (event.key === 'Backspace' && !inp.value && words.length > 0) {
+                    words.pop();
+                    renderWords();
+                    updateLiveTabBadges();
+                }
+            });
+            inp.addEventListener('blur', () => {
+                if (inp.value.trim()) {
+                    addWord(inp.value);
+                    inp.value = '';
+                }
+            });
+            host.addEventListener('click', event => {
+                if (event.target === host) inp.focus();
+            });
+            host.appendChild(inp);
+            box.append(lbl, host);
+            return {
+                box,
+                inp,
+                getWords: () => {
+                    if (inp.value.trim()) {
+                        addWord(inp.value);
+                        inp.value = '';
+                    }
+                    return words.slice();
+                },
+                setWords: nextWords => {
+                    words = Array.isArray(nextWords) ? nextWords.map(w => String(w).trim().toLowerCase()).filter(Boolean) : [];
+                    inp.value = '';
+                    renderWords();
+                }
+            };
+        };
+
+        // 1 & 2: Type and Duration (matching Android sheet order)
         const typeDurRow = document.createElement('div');
         typeDurRow.className = 'ft-sf-grid2';
         const resultType = makeSelect('ft-sf-result-type', sfText('searchFilters.typeLabel', 'Type'), [
@@ -9506,32 +9936,79 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         ]);
         typeDurRow.append(resultType.box, advLength.box);
 
-        const datePrioRow = document.createElement('div');
-        datePrioRow.className = 'ft-sf-grid2';
-        const datePreset = makeSelect('ft-sf-date-preset', sfText('searchFilters.uploadDate', 'Upload date'), [
+        // 3: Upload date preset chips (Today .. Last 10 years, Custom…) + From/To range picker
+        const dateWrap = document.createElement('div');
+        dateWrap.className = 'ft-sf-row';
+        const dateLbl = document.createElement('span');
+        dateLbl.className = 'ft-sf-label';
+        dateLbl.textContent = sfText('searchFilters.uploadDate', 'Upload date');
+        const dateChipsRow = document.createElement('div');
+        dateChipsRow.id = 'ft-sf-date-chips';
+        dateChipsRow.className = 'ft-sf-pill-row';
+        const datePresetOptions = [
             ['any', sfText('searchFilters.dateAny', 'Any time')],
             ['hour', sfText('searchFilters.dateHour', 'Last hour')],
             ['day', sfText('searchFilters.dateToday', 'Today')],
             ['week', sfText('searchFilters.dateWeek', 'This week')],
             ['month', sfText('searchFilters.dateMonth', 'This month')],
             ['year', sfText('searchFilters.dateYear', 'This year')],
-            ['custom', sfText('searchFilters.dateCustom', 'Custom dates')]
-        ]);
+            ['5years', sfText('searchFilters.date5Years', 'Last 5 years')],
+            ['10years', sfText('searchFilters.date10Years', 'Last 10 years')],
+            ['custom', sfText('searchFilters.dateCustom', 'Custom…')]
+        ];
+        let selectedDatePreset = 'any';
+        const datePresetButtons = new Map();
+
+        const customDateRow = document.createElement('div');
+        customDateRow.className = 'ft-sf-grid2';
+        customDateRow.id = 'ft-sf-custom-dates';
+        customDateRow.hidden = true;
+        const dateFrom = makeInput('ft-sf-date-from', sfText('searchFilters.fromDate', 'From date'), 'date');
+        const dateTo = makeInput('ft-sf-date-to', sfText('searchFilters.toDate', 'To date'), 'date');
+        customDateRow.append(dateFrom.box, dateTo.box);
+
+        const dateError = document.createElement('p');
+        dateError.id = 'ft-sf-date-error';
+        dateError.className = 'ft-sf-error';
+        dateError.hidden = true;
+
+        const setSelectedDatePreset = nextVal => {
+            selectedDatePreset = nextVal || 'any';
+            datePresetButtons.forEach((btn, key) => {
+                const selected = key === selectedDatePreset;
+                btn.classList.toggle('is-selected', selected);
+                btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            });
+            const isNonVideo = resultType.sel.value === 'channels' || resultType.sel.value === 'playlists';
+            customDateRow.hidden = isNonVideo || selectedDatePreset !== 'custom';
+            if (selectedDatePreset !== 'custom') dateError.hidden = true;
+            updateLiveTabBadges();
+        };
+
+        datePresetOptions.forEach(([val, label]) => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'ft-sf-pill';
+            pill.dataset.ftDatePreset = val;
+            pill.textContent = label;
+            pill.addEventListener('click', () => {
+                if (pill.disabled) return;
+                setSelectedDatePreset(val);
+            });
+            datePresetButtons.set(val, pill);
+            dateChipsRow.appendChild(pill);
+        });
+        dateWrap.append(dateLbl, dateChipsRow, customDateRow, dateError);
+
+        // 4: Prioritize
         const advOrder = makeSelect('ft-sf-adv-order', sfText('searchFilters.prioritize', 'Prioritize'), [
             ['relevance', sfText('searchFilters.sortRelevance', 'Relevance')],
             ['rating', sfText('searchFilters.sortRating', 'Rating')],
             ['upload_date', sfText('searchFilters.sortDate', 'Upload date')],
             ['views', sfText('searchFilters.sortViews', 'View count')]
         ]);
-        datePrioRow.append(datePreset.box, advOrder.box);
 
-        const customDateRow = document.createElement('div');
-        customDateRow.className = 'ft-sf-grid2';
-        customDateRow.id = 'ft-sf-custom-dates';
-        const dateFrom = makeInput('ft-sf-date-from', sfText('searchFilters.fromDate', 'From date'), 'date');
-        const dateTo = makeInput('ft-sf-date-to', sfText('searchFilters.toDate', 'To date'), 'date');
-        customDateRow.append(dateFrom.box, dateTo.box);
-
+        // 5: Features
         const featuresWrap = document.createElement('div');
         featuresWrap.className = 'ft-sf-row';
         const featuresLbl = document.createElement('span');
@@ -9555,40 +10032,75 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         });
         featuresWrap.append(featuresLbl, featuresGrid);
 
-        const syncVideoOnlyControls = () => {
-            const isNonVideo = resultType.sel.value === 'channels' || resultType.sel.value === 'playlists';
-            datePreset.sel.disabled = isNonVideo;
-            advLength.sel.disabled = isNonVideo;
-            if (isNonVideo) {
-                datePreset.sel.value = 'any';
-                advLength.sel.value = 'any';
-                customDateRow.hidden = true;
-            } else {
-                customDateRow.hidden = datePreset.sel.value !== 'custom';
-            }
-            featuresGrid.querySelectorAll('label[data-ft-feature]').forEach(pill => {
-                pill.classList.toggle('is-disabled', isNonVideo);
-                const cb = pill.querySelector('input[type="checkbox"]');
-                if (cb) {
-                    cb.disabled = isNonVideo;
-                    if (isNonVideo) cb.checked = false;
-                }
-            });
+        // 6: Advanced filters section — Videos & Channels tabs with active-filter counts
+        const advSection = document.createElement('div');
+        advSection.className = 'ft-sf-section-card';
+        const advHead = document.createElement('div');
+        advHead.className = 'ft-sf-section-head';
+        const advTitle = document.createElement('span');
+        advTitle.textContent = sfText('searchFilters.moreFilters', 'Advanced filters');
+        advHead.appendChild(advTitle);
+
+        const tabBar = document.createElement('div');
+        tabBar.className = 'ft-sf-tabs';
+        tabBar.setAttribute('role', 'tablist');
+        const videosTabBtn = document.createElement('button');
+        videosTabBtn.type = 'button';
+        videosTabBtn.id = 'ft-sf-tab-videos';
+        videosTabBtn.className = 'ft-sf-tab is-active';
+        videosTabBtn.setAttribute('role', 'tab');
+        videosTabBtn.setAttribute('aria-selected', 'true');
+        videosTabBtn.setAttribute('aria-controls', 'ft-sf-panel-videos');
+        const videosTabLabel = document.createElement('span');
+        videosTabLabel.textContent = sfText('searchFilters.tabVideos', 'Videos');
+        const videosTabBadge = document.createElement('span');
+        videosTabBadge.id = 'ft-sf-badge-videos';
+        videosTabBadge.className = 'ft-sf-tab-badge';
+        videosTabBadge.hidden = true;
+        videosTabBtn.append(videosTabLabel, videosTabBadge);
+
+        const channelsTabBtn = document.createElement('button');
+        channelsTabBtn.type = 'button';
+        channelsTabBtn.id = 'ft-sf-tab-channels';
+        channelsTabBtn.className = 'ft-sf-tab';
+        channelsTabBtn.setAttribute('role', 'tab');
+        channelsTabBtn.setAttribute('aria-selected', 'false');
+        channelsTabBtn.setAttribute('aria-controls', 'ft-sf-panel-channels');
+        const channelsTabLabel = document.createElement('span');
+        channelsTabLabel.textContent = sfText('searchFilters.tabChannels', 'Channels');
+        const channelsTabBadge = document.createElement('span');
+        channelsTabBadge.id = 'ft-sf-badge-channels';
+        channelsTabBadge.className = 'ft-sf-tab-badge';
+        channelsTabBadge.hidden = true;
+        channelsTabBtn.append(channelsTabLabel, channelsTabBadge);
+        tabBar.append(videosTabBtn, channelsTabBtn);
+
+        const videosPanel = document.createElement('div');
+        videosPanel.id = 'ft-sf-panel-videos';
+        videosPanel.className = 'ft-sf-tab-panel';
+        videosPanel.setAttribute('role', 'tabpanel');
+        videosPanel.setAttribute('aria-labelledby', 'ft-sf-tab-videos');
+
+        const channelsPanel = document.createElement('div');
+        channelsPanel.id = 'ft-sf-panel-channels';
+        channelsPanel.className = 'ft-sf-tab-panel';
+        channelsPanel.setAttribute('role', 'tabpanel');
+        channelsPanel.setAttribute('aria-labelledby', 'ft-sf-tab-channels');
+        channelsPanel.hidden = true;
+
+        const selectTab = tabName => {
+            const isVideos = tabName !== 'channels';
+            videosTabBtn.classList.toggle('is-active', isVideos);
+            videosTabBtn.setAttribute('aria-selected', isVideos ? 'true' : 'false');
+            channelsTabBtn.classList.toggle('is-active', !isVideos);
+            channelsTabBtn.setAttribute('aria-selected', !isVideos ? 'true' : 'false');
+            videosPanel.hidden = !isVideos;
+            channelsPanel.hidden = isVideos;
         };
+        videosTabBtn.addEventListener('click', () => selectTab('videos'));
+        channelsTabBtn.addEventListener('click', () => selectTab('channels'));
 
-        resultType.sel.addEventListener('change', syncVideoOnlyControls);
-        datePreset.sel.addEventListener('change', () => {
-            customDateRow.hidden = datePreset.sel.value !== 'custom';
-        });
-
-        // Client-side refine filters (collapsible)
-        const moreDetails = document.createElement('details');
-        moreDetails.className = 'ft-sf-more';
-        const moreSummary = document.createElement('summary');
-        moreSummary.textContent = sfText('searchFilters.moreFilters', 'More filters');
-        const moreBody = document.createElement('div');
-        moreBody.className = 'ft-sf-more-body';
-
+        // Videos tab controls
         const sortRow = document.createElement('div');
         sortRow.className = 'ft-sf-grid2';
         const sortBy = makeSelect('ft-sf-sort', sfText('searchFilters.sortTheseResults', 'Sort these results'), [
@@ -9606,105 +10118,161 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         ]);
         sortRow.append(sortBy.box, sortDir.box);
 
-        const shortsMode = makeSelect('ft-sf-shorts', sfText('searchFilters.shortVideos', 'Short videos'), [
-            ['all', sfText('searchFilters.shortVideosAll', 'Show all')],
-            ['hide', sfText('searchFilters.shortVideosHide', 'Hide short videos')],
-            ['only', sfText('searchFilters.shortVideosOnly', 'Only short videos')]
+        const shortsSeg = makeSegmented('ft-sf-shorts', sfText('searchFilters.shortVideos', 'Short videos'), [
+            ['all', sfText('searchFilters.segAll', 'All')],
+            ['hide', sfText('searchFilters.segHide', 'Hide')],
+            ['only', sfText('searchFilters.segOnly', 'Only')]
         ]);
 
+        // Duration Min/Max with h:m:s / 90m support + quick chips + inline error
+        const durWrap = document.createElement('div');
+        durWrap.className = 'ft-sf-row';
         const durRow = document.createElement('div');
         durRow.className = 'ft-sf-grid2';
-        const durMin = makeInput('ft-sf-dur-min', sfText('searchFilters.minLengthMin', 'Min length (min)'), 'number', '0');
-        const durMax = makeInput('ft-sf-dur-max', sfText('searchFilters.maxLengthMin', 'Max length (min)'), 'number', '60');
+        const durMin = makeInput('ft-sf-dur-min', sfText('searchFilters.durationMin', 'Min duration'), 'text', '4m / 1:30:00');
+        const durMax = makeInput('ft-sf-dur-max', sfText('searchFilters.durationMax', 'Max duration'), 'text', '20m / 1:30:00');
         durRow.append(durMin.box, durMax.box);
+        const durQuickRow = document.createElement('div');
+        durQuickRow.className = 'ft-sf-pill-row';
+        [
+            [sfText('searchFilters.durQuickUnder4', 'Under 4m'), '', '4m'],
+            [sfText('searchFilters.durQuick4to20', '4–20m'), '4m', '20m'],
+            [sfText('searchFilters.durQuickOver20', 'Over 20m'), '20m', '']
+        ].forEach(([label, lo, hi]) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ft-sf-pill';
+            btn.textContent = label;
+            btn.addEventListener('click', () => {
+                durMin.inp.value = lo;
+                durMax.inp.value = hi;
+                durError.hidden = true;
+                updateLiveTabBadges();
+            });
+            durQuickRow.appendChild(btn);
+        });
+        const durError = document.createElement('p');
+        durError.id = 'ft-sf-dur-error';
+        durError.className = 'ft-sf-error';
+        durError.hidden = true;
+        durWrap.append(durRow, durQuickRow, durError);
 
+        // Views Min/Max with 1.2K / 3M support + quick chips + inline error
+        const viewsWrap = document.createElement('div');
+        viewsWrap.className = 'ft-sf-row';
         const viewsRow = document.createElement('div');
         viewsRow.className = 'ft-sf-grid2';
-        const viewsMin = makeInput('ft-sf-views-min', sfText('searchFilters.minViews', 'Min views'), 'number', '1000');
-        const viewsMax = makeInput('ft-sf-views-max', sfText('searchFilters.maxViews', 'Max views'), 'number', '');
+        const viewsMin = makeInput('ft-sf-views-min', sfText('searchFilters.minViews', 'Min views'), 'text', '1K');
+        const viewsMax = makeInput('ft-sf-views-max', sfText('searchFilters.maxViews', 'Max views'), 'text', '1M');
         viewsRow.append(viewsMin.box, viewsMax.box);
+        const viewsQuickRow = document.createElement('div');
+        viewsQuickRow.className = 'ft-sf-pill-row';
+        [
+            [sfText('searchFilters.viewsQuickUnder1k', 'Under 1K'), '', '1K'],
+            [sfText('searchFilters.viewsQuick1kTo100k', '1K–100K'), '1K', '100K'],
+            [sfText('searchFilters.viewsQuickOver1m', 'Over 1M'), '1M', '']
+        ].forEach(([label, lo, hi]) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ft-sf-pill';
+            btn.textContent = label;
+            btn.addEventListener('click', () => {
+                viewsMin.inp.value = lo;
+                viewsMax.inp.value = hi;
+                viewsError.hidden = true;
+                updateLiveTabBadges();
+            });
+            viewsQuickRow.appendChild(btn);
+        });
+        const viewsError = document.createElement('p');
+        viewsError.id = 'ft-sf-views-error';
+        viewsError.className = 'ft-sf-error';
+        viewsError.hidden = true;
+        viewsWrap.append(viewsRow, viewsQuickRow, viewsError);
 
-        const titleInclude = makeInput('ft-sf-title-inc', sfText('searchFilters.titleInclude', 'Title must include'), 'text', sfText('searchFilters.wordsPlaceholder', 'comma-separated words'));
-        const titleExclude = makeInput('ft-sf-title-exc', sfText('searchFilters.titleExclude', 'Title must exclude'), 'text', sfText('searchFilters.wordsPlaceholder', 'comma-separated words'));
+        // Views per day Min/Max + inline error
+        const vpdWrap = document.createElement('div');
+        vpdWrap.className = 'ft-sf-row';
+        const vpdRow = document.createElement('div');
+        vpdRow.className = 'ft-sf-grid2';
+        const vpdMin = makeInput('ft-sf-vpd-min', sfText('searchFilters.minViewsPerDay', 'Min views/day'), 'text', '500');
+        const vpdMax = makeInput('ft-sf-vpd-max', sfText('searchFilters.maxViewsPerDay', 'Max views/day'), 'text', '10K');
+        vpdRow.append(vpdMin.box, vpdMax.box);
+        const vpdError = document.createElement('p');
+        vpdError.id = 'ft-sf-vpd-error';
+        vpdError.className = 'ft-sf-error';
+        vpdError.hidden = true;
+        vpdWrap.append(vpdRow, vpdError);
 
-        moreBody.append(sortRow, shortsMode.box, durRow, viewsRow, titleInclude.box, titleExclude.box);
-        moreDetails.append(moreSummary, moreBody);
+        // Chip-based word lists
+        const titleInclude = makeWordChipInput('ft-sf-title-inc', sfText('searchFilters.titleInclude', 'Title must include'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
+        const titleExclude = makeWordChipInput('ft-sf-title-exc', sfText('searchFilters.titleExclude', 'Title must exclude'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
 
-        const actions = document.createElement('div');
-        actions.className = 'ft-sf-actions';
-        const resetBtn = document.createElement('button');
-        resetBtn.type = 'button';
-        resetBtn.className = 'ft-sf-btn';
-        resetBtn.textContent = sfText('searchFilters.reset', 'Reset');
-        const applyBtn = document.createElement('button');
-        applyBtn.type = 'submit';
-        applyBtn.className = 'ft-sf-btn ft-sf-btn--primary';
-        applyBtn.textContent = sfText('searchFilters.apply', 'Apply');
-        actions.append(resetBtn, applyBtn);
+        videosPanel.append(sortRow, shortsSeg.box, durWrap, viewsWrap, vpdWrap, titleInclude.box, titleExclude.box);
 
-        const sendUpdate = (nextFilters, nextSp) => {
-            const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
-            const finish = () => {
-                panel.hidden = true;
-                trigger.setAttribute('aria-expanded', 'false');
-                applySearchFilterSpToResultsUrl(nextSp);
-            };
-            if (!api?.runtime?.sendMessage) {
-                finish();
-                return;
+        // Channels tab controls
+        const verifiedSeg = makeSegmented('ft-sf-verified', sfText('searchFilters.verified', 'Verified'), [
+            ['either', sfText('searchFilters.segAll', 'All')],
+            ['hide', sfText('searchFilters.segHide', 'Hide')],
+            ['only', sfText('searchFilters.segOnly', 'Only')]
+        ]);
+        const excludeChannels = makeWordChipInput('ft-sf-channel-exc', sfText('searchFilters.excludeChannels', 'Exclude channels by name'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
+        channelsPanel.append(verifiedSeg.box, excludeChannels.box);
+
+        advSection.append(advHead, tabBar, videosPanel, channelsPanel);
+
+        function updateLiveTabBadges() {
+            let vCount = 0;
+            if (selectedDatePreset === '5years' || selectedDatePreset === '10years' || (selectedDatePreset === 'custom' && (dateFrom.inp.value || dateTo.inp.value))) vCount += 1;
+            if (durMin.inp.value.trim() || durMax.inp.value.trim()) vCount += 1;
+            if (viewsMin.inp.value.trim() || viewsMax.inp.value.trim()) vCount += 1;
+            if (vpdMin.inp.value.trim() || vpdMax.inp.value.trim()) vCount += 1;
+            if (titleInclude.box.querySelectorAll('.ft-sf-word-chip').length > 0) vCount += 1;
+            if (titleExclude.box.querySelectorAll('.ft-sf-word-chip').length > 0) vCount += 1;
+            if (shortsSeg.getValue() !== 'all') vCount += 1;
+            if (sortBy.sel.value !== 'relevance') vCount += 1;
+
+            let cCount = 0;
+            if (verifiedSeg.getValue() !== 'either') cCount += 1;
+            if (excludeChannels.box.querySelectorAll('.ft-sf-word-chip').length > 0) cCount += 1;
+
+            videosTabBadge.textContent = String(vCount);
+            videosTabBadge.hidden = vCount === 0;
+            channelsTabBadge.textContent = String(cCount);
+            channelsTabBadge.hidden = cCount === 0;
+        }
+
+        [sortBy.sel, durMin.inp, durMax.inp, viewsMin.inp, viewsMax.inp, vpdMin.inp, vpdMax.inp, dateFrom.inp, dateTo.inp].forEach(el => {
+            el.addEventListener('input', updateLiveTabBadges);
+            el.addEventListener('change', updateLiveTabBadges);
+        });
+
+        const syncVideoOnlyControls = () => {
+            const isNonVideo = resultType.sel.value === 'channels' || resultType.sel.value === 'playlists';
+            advLength.sel.disabled = isNonVideo;
+            datePresetButtons.forEach(btn => {
+                btn.disabled = isNonVideo;
+                btn.classList.toggle('is-disabled', isNonVideo);
+            });
+            if (isNonVideo) {
+                advLength.sel.value = 'any';
+                setSelectedDatePreset('any');
+                customDateRow.hidden = true;
+            } else {
+                customDateRow.hidden = selectedDatePreset !== 'custom';
             }
-            api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, finish);
+            featuresGrid.querySelectorAll('label[data-ft-feature]').forEach(pill => {
+                pill.classList.toggle('is-disabled', isNonVideo);
+                const cb = pill.querySelector('input[type="checkbox"]');
+                if (cb) {
+                    cb.disabled = isNonVideo;
+                    if (isNonVideo) cb.checked = false;
+                }
+            });
         };
+        resultType.sel.addEventListener('change', syncVideoOnlyControls);
 
-        resetBtn.addEventListener('click', () => {
-            sendUpdate(null, null);
-        });
-
-        panel.addEventListener('submit', event => {
-            event.preventDefault();
-            const liveHideShorts = Boolean(window.currentSettings?.hideAllShorts || window.currentSettings?.hideShorts);
-            const splitList = rawText => String(rawText || '').split(',').map(s => s.trim()).filter(Boolean);
-            const numOrNull = val => {
-                const s = String(val || '').trim();
-                if (!s) return null;
-                const n = Number(s);
-                return Number.isFinite(n) && n >= 0 ? n : null;
-            };
-            const selectedFeatures = Array.from(featuresGrid.querySelectorAll('input[type="checkbox"]:checked'))
-                .map(cb => cb.value);
-            const rawDatePreset = datePreset.sel.value;
-            const advUploaded = rawDatePreset === 'custom' ? 'any' : rawDatePreset;
-            const canonical = typeof engine.toCanonicalJson === 'function'
-                ? engine.toCanonicalJson({
-                    resultType: resultType.sel.value,
-                    uploaded: advUploaded,
-                    length: advLength.sel.value,
-                    order: advOrder.sel.value,
-                    features: selectedFeatures
-                }, { hideShorts: liveHideShorts })
-                : { resultType: 'all', uploaded: 'any', length: 'any', order: 'relevance', features: [] };
-
-            const dMin = numOrNull(durMin.inp.value);
-            const dMax = numOrNull(durMax.inp.value);
-            const legacyDatePreset = rawDatePreset === 'day' ? 'today' : rawDatePreset;
-            const next = Object.assign({
-                enabled: true,
-                sortBy: sortBy.sel.value,
-                sortAscending: sortDir.sel.value === 'asc',
-                datePreset: legacyDatePreset,
-                publishedAfterMs: rawDatePreset === 'custom' ? parseDateInputStartMs(dateFrom.inp.value) : null,
-                publishedBeforeMs: rawDatePreset === 'custom' ? parseDateInputEndMs(dateTo.inp.value) : null,
-                shortsMode: liveHideShorts && shortsMode.sel.value === 'only' ? 'all' : shortsMode.sel.value,
-                durationMinSeconds: dMin !== null ? Math.round(dMin * 60) : null,
-                durationMaxSeconds: dMax !== null ? Math.round(dMax * 60) : null,
-                viewsMin: numOrNull(viewsMin.inp.value),
-                viewsMax: numOrNull(viewsMax.inp.value),
-                titleInclude: splitList(titleInclude.inp.value),
-                titleExclude: splitList(titleExclude.inp.value)
-            }, canonical);
-            sendUpdate(engine.normalize(next, { hideShorts: liveHideShorts }), canonical.sp || null);
-        });
-
+        // Saved search Export / Import
         const transferWrap = document.createElement('div');
         transferWrap.className = 'ft-sf-transfer';
         const transferRow = document.createElement('div');
@@ -9743,15 +10311,42 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         transferBox.append(transferArea, importLoadBtn);
         transferWrap.append(transferRow, transferBox);
 
+        // Footer actions
+        const actions = document.createElement('div');
+        actions.className = 'ft-sf-actions';
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'ft-sf-btn';
+        resetBtn.textContent = sfText('searchFilters.reset', 'Reset');
+        const applyBtn = document.createElement('button');
+        applyBtn.type = 'submit';
+        applyBtn.className = 'ft-sf-btn ft-sf-btn--primary';
+        applyBtn.textContent = sfText('searchFilters.showResults', 'Show results');
+        actions.append(resetBtn, applyBtn);
+
+        const sendUpdate = (nextFilters, nextSp) => {
+            const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+            const finish = () => {
+                panel.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+                applySearchFilterSpToResultsUrl(nextSp);
+            };
+            if (!api?.runtime?.sendMessage) {
+                finish();
+                return;
+            }
+            api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, finish);
+        };
+
         exportBtn.addEventListener('click', () => {
             const liveHideShorts = Boolean(window.currentSettings?.hideAllShorts || window.currentSettings?.hideShorts);
             const selectedFeatures = Array.from(featuresGrid.querySelectorAll('input[type="checkbox"]:checked'))
                 .map(cb => cb.value);
-            const rawDatePreset = datePreset.sel.value;
+            const advUploaded = ['hour', 'day', 'week', 'month', 'year'].includes(selectedDatePreset) ? selectedDatePreset : 'any';
             const exported = typeof engine.exportSavedSearch === 'function'
                 ? engine.exportSavedSearch({
                     resultType: resultType.sel.value,
-                    uploaded: rawDatePreset === 'custom' ? 'any' : rawDatePreset,
+                    uploaded: advUploaded,
                     length: advLength.sel.value,
                     order: advOrder.sel.value,
                     features: selectedFeatures
@@ -9774,9 +10369,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         importToggleBtn.addEventListener('click', () => {
             transferBox.hidden = !transferBox.hidden;
             transferStatus.textContent = '';
-            if (!transferBox.hidden) {
-                transferArea.focus();
-            }
+            if (!transferBox.hidden) transferArea.focus();
         });
 
         importLoadBtn.addEventListener('click', () => {
@@ -9790,11 +10383,122 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             }
             transferStatus.textContent = '';
             transferBox.hidden = true;
-            sendUpdate(parsed.searchFilters, parsed.canonical?.sp || null);
+            const reqSp = typeof engine.effectiveRequestSp === 'function'
+                ? engine.effectiveRequestSp(parsed.searchFilters, { hideShorts: liveHideShorts })
+                : (parsed.canonical?.sp || null);
+            sendUpdate(parsed.searchFilters, reqSp);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            sendUpdate(null, null);
+        });
+
+        panel.addEventListener('submit', event => {
+            event.preventDefault();
+            const liveHideShorts = Boolean(window.currentSettings?.hideAllShorts || window.currentSettings?.hideShorts);
+
+            // Clear prior inline errors
+            [dateError, durError, viewsError, vpdError].forEach(el => {
+                el.hidden = true;
+                el.textContent = '';
+            });
+
+            const parseDur = val => typeof engine.parseDurationInput === 'function' ? engine.parseDurationInput(val) : null;
+            const parseNum = val => typeof engine.parseNumberInput === 'function' ? engine.parseNumberInput(val) : null;
+
+            const dMin = parseDur(durMin.inp.value);
+            const dMax = parseDur(durMax.inp.value);
+            const vMin = parseNum(viewsMin.inp.value);
+            const vMax = parseNum(viewsMax.inp.value);
+            const pMin = parseNum(vpdMin.inp.value);
+            const pMax = parseNum(vpdMax.inp.value);
+            const afterMs = selectedDatePreset === 'custom' ? parseDateInputStartMs(dateFrom.inp.value) : null;
+            const beforeMs = selectedDatePreset === 'custom' ? parseDateInputEndMs(dateTo.inp.value) : null;
+
+            let firstInvalid = null;
+            if (selectedDatePreset === 'custom' && afterMs !== null && beforeMs !== null && beforeMs < afterMs) {
+                dateError.textContent = sfText('searchFilters.rangeErrorDate', 'End date must be on or after start date.');
+                dateError.hidden = false;
+                firstInvalid = firstInvalid || dateTo.inp;
+            }
+            if (Number.isNaN(dMin) || Number.isNaN(dMax)) {
+                durError.textContent = sfText('searchFilters.rangeErrorDurationFormat', 'Use formats like 1:30:00, 90m, or 45s.');
+                durError.hidden = false;
+                firstInvalid = firstInvalid || (Number.isNaN(dMin) ? durMin.inp : durMax.inp);
+            } else if (dMin !== null && dMax !== null && dMax < dMin) {
+                durError.textContent = sfText('searchFilters.rangeErrorMaxBelowMin', 'Max must be greater than or equal to Min.');
+                durError.hidden = false;
+                firstInvalid = firstInvalid || durMax.inp;
+            }
+            if (Number.isNaN(vMin) || Number.isNaN(vMax)) {
+                viewsError.textContent = sfText('searchFilters.rangeErrorNumberFormat', 'Use numbers like 500, 1.2K, or 3M.');
+                viewsError.hidden = false;
+                firstInvalid = firstInvalid || (Number.isNaN(vMin) ? viewsMin.inp : viewsMax.inp);
+            } else if (vMin !== null && vMax !== null && vMax < vMin) {
+                viewsError.textContent = sfText('searchFilters.rangeErrorMaxBelowMin', 'Max must be greater than or equal to Min.');
+                viewsError.hidden = false;
+                firstInvalid = firstInvalid || viewsMax.inp;
+            }
+            if (Number.isNaN(pMin) || Number.isNaN(pMax)) {
+                vpdError.textContent = sfText('searchFilters.rangeErrorNumberFormat', 'Use numbers like 500, 1.2K, or 3M.');
+                vpdError.hidden = false;
+                firstInvalid = firstInvalid || (Number.isNaN(pMin) ? vpdMin.inp : vpdMax.inp);
+            } else if (pMin !== null && pMax !== null && pMax < pMin) {
+                vpdError.textContent = sfText('searchFilters.rangeErrorMaxBelowMin', 'Max must be greater than or equal to Min.');
+                vpdError.hidden = false;
+                firstInvalid = firstInvalid || vpdMax.inp;
+            }
+            if (firstInvalid) {
+                if (firstInvalid !== dateTo.inp) selectTab('videos');
+                firstInvalid.focus();
+                return;
+            }
+
+            const selectedFeatures = Array.from(featuresGrid.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => cb.value);
+            const isProviderUploadPreset = ['hour', 'day', 'week', 'month', 'year'].includes(selectedDatePreset);
+            const advUploaded = isProviderUploadPreset ? selectedDatePreset : 'any';
+            const canonical = typeof engine.toCanonicalJson === 'function'
+                ? engine.toCanonicalJson({
+                    resultType: resultType.sel.value,
+                    uploaded: advUploaded,
+                    length: advLength.sel.value,
+                    order: advOrder.sel.value,
+                    features: selectedFeatures
+                }, { hideShorts: liveHideShorts })
+                : { resultType: 'all', uploaded: 'any', length: 'any', order: 'relevance', features: [] };
+
+            const legacyDatePreset = selectedDatePreset === 'day' ? 'today' : selectedDatePreset;
+            const chosenShorts = shortsSeg.getValue();
+            const next = Object.assign({
+                enabled: true,
+                sortBy: sortBy.sel.value,
+                sortAscending: sortDir.sel.value === 'asc',
+                datePreset: legacyDatePreset,
+                publishedAfterMs: afterMs,
+                publishedBeforeMs: beforeMs,
+                shortsMode: liveHideShorts && chosenShorts === 'only' ? 'all' : chosenShorts,
+                verifiedMode: verifiedSeg.getValue(),
+                durationMinSeconds: dMin,
+                durationMaxSeconds: dMax,
+                viewsMin: vMin,
+                viewsMax: vMax,
+                viewsPerDayMin: pMin,
+                viewsPerDayMax: pMax,
+                titleInclude: titleInclude.getWords(),
+                titleExclude: titleExclude.getWords(),
+                excludeChannelKeywords: excludeChannels.getWords()
+            }, canonical);
+
+            const normalized = engine.normalize(next, { hideShorts: liveHideShorts });
+            const requestSp = typeof engine.effectiveRequestSp === 'function'
+                ? engine.effectiveRequestSp(normalized, { hideShorts: liveHideShorts })
+                : (canonical.sp || null);
+            sendUpdate(normalized, requestSp);
         });
 
         const getPanelFocusables = () => Array.from(
-            panel.querySelectorAll('button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')
+            panel.querySelectorAll('button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
         ).filter(el => !el.hidden && el.offsetParent !== null);
 
         const closePanel = (returnFocus = false) => {
@@ -9850,9 +10554,18 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         const emptyHint = document.createElement('p');
         emptyHint.id = 'ft-sf-empty-hint';
         emptyHint.className = 'ft-sf-empty-hint';
-        emptyHint.textContent = sfText('searchFilters.stateEmpty', 'Set any filter below and select Apply.');
+        emptyHint.textContent = sfText('searchFilters.stateEmpty', 'Set any filter below and select Show results.');
 
-        panel.append(head, chipsBar, emptyHint, typeDurRow, datePrioRow, customDateRow, featuresWrap, moreDetails, transferWrap, actions);
+        panel._ftRefs = {
+            resultType, advLength, advOrder, featuresGrid,
+            setSelectedDatePreset, dateFrom, dateTo, dateError,
+            sortBy, sortDir, shortsSeg, verifiedSeg,
+            durMin, durMax, durError, viewsMin, viewsMax, viewsError, vpdMin, vpdMax, vpdError,
+            titleInclude, titleExclude, excludeChannels,
+            syncVideoOnlyControls, updateLiveTabBadges
+        };
+
+        panel.append(head, chipsBar, emptyHint, typeDurRow, dateWrap, advOrder.box, featuresWrap, advSection, transferWrap, actions);
         wrap.append(trigger, inlineChips, panel);
         if (centerAnchor) {
             centerAnchor.appendChild(wrap);
@@ -9873,22 +10586,22 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             ? sfText('searchFilters.triggerActive', 'Search filters · On')
             : sfText('searchFilters.trigger', 'Search filters');
     }
+
     const panel = wrap.querySelector('#ft-sf-panel');
-    if (panel) {
+    if (panel && panel._ftRefs) {
+        const refs = panel._ftRefs;
         // Content filters always win: withhold Clips ("shorts") when hideAllShorts/hideShorts is active
-        const typeSelect = panel.querySelector('#ft-sf-result-type');
-        const clipsOption = typeSelect?.querySelector('option[value="shorts"]');
+        const clipsOption = refs.resultType.sel.querySelector('option[value="shorts"]');
         if (clipsOption) {
             clipsOption.hidden = hideShorts;
             clipsOption.disabled = hideShorts;
         }
-        const shortsOnlyOpt = panel.querySelector('#ft-sf-shorts option[value="only"]');
-        if (shortsOnlyOpt) {
-            shortsOnlyOpt.hidden = hideShorts;
-            shortsOnlyOpt.disabled = hideShorts;
+        const shortsOnlyBtn = refs.shortsSeg.buttons.get('only');
+        if (shortsOnlyBtn) {
+            shortsOnlyBtn.disabled = hideShorts;
         }
 
-        // Render localized removable active advanced filter chips (both inline and inside panel)
+        // Render localized removable active chips (never leaking synthetic covering upload windows)
         const typeLabels = {
             videos: sfText('searchFilters.typeVideos', 'Videos'),
             shorts: sfText('searchFilters.typeClips', 'Clips'),
@@ -9917,39 +10630,52 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         const featureLabelMap = Object.fromEntries(getSearchFiltersFeatureSpecs());
         const chips = [];
         if (advancedState.resultType !== 'all') {
-            chips.push({ label: typeLabels[advancedState.resultType] || advancedState.resultType, patch: { resultType: 'all' } });
+            chips.push({ label: typeLabels[advancedState.resultType] || advancedState.resultType, advPatch: { resultType: 'all' } });
         }
-        if (advancedState.uploaded !== 'any') {
-            chips.push({ label: uploadedLabels[advancedState.uploaded] || advancedState.uploaded, patch: { uploaded: 'any' } });
+        if (current.datePreset === 'custom' && (current.publishedAfterMs !== null || current.publishedBeforeMs !== null)) {
+            const fromTxt = formatDateInputMs(current.publishedAfterMs);
+            const toTxt = formatDateInputMs(current.publishedBeforeMs);
+            const rangeLbl = fromTxt && toTxt ? `${fromTxt} – ${toTxt}` : (fromTxt ? `≥ ${fromTxt}` : `≤ ${toTxt}`);
+            chips.push({ label: rangeLbl, advPatch: { uploaded: 'any' }, localPatch: { datePreset: 'any', publishedAfterMs: null, publishedBeforeMs: null } });
+        } else if (current.datePreset === '5years') {
+            chips.push({ label: sfText('searchFilters.date5Years', 'Last 5 years'), localPatch: { datePreset: 'any' } });
+        } else if (current.datePreset === '10years') {
+            chips.push({ label: sfText('searchFilters.date10Years', 'Last 10 years'), localPatch: { datePreset: 'any' } });
+        } else if (advancedState.uploaded !== 'any') {
+            chips.push({ label: uploadedLabels[advancedState.uploaded] || advancedState.uploaded, advPatch: { uploaded: 'any' }, localPatch: { datePreset: 'any' } });
         }
         if (advancedState.length !== 'any') {
-            chips.push({ label: lengthLabels[advancedState.length] || advancedState.length, patch: { length: 'any' } });
+            chips.push({ label: lengthLabels[advancedState.length] || advancedState.length, advPatch: { length: 'any' } });
         }
         if (advancedState.order !== 'relevance') {
-            chips.push({ label: orderLabels[advancedState.order] || advancedState.order, patch: { order: 'relevance' } });
+            chips.push({ label: orderLabels[advancedState.order] || advancedState.order, advPatch: { order: 'relevance' } });
         }
         (advancedState.features || []).forEach(feat => {
             chips.push({
                 label: featureLabelMap[feat] || feat.toUpperCase(),
-                patch: { features: advancedState.features.filter(f => f !== feat) }
+                advPatch: { features: advancedState.features.filter(f => f !== feat) }
             });
         });
+
         const populateChips = container => {
             if (!container) return;
             container.replaceChildren();
             container.hidden = chips.length === 0;
-            chips.forEach(({ label, patch }) => {
+            chips.forEach(({ label, advPatch, localPatch }) => {
                 const chipBtn = document.createElement('button');
                 chipBtn.type = 'button';
                 chipBtn.className = 'ft-sf-chip';
                 chipBtn.textContent = `${label} ×`;
                 chipBtn.setAttribute('aria-label', `${label} ×`);
                 chipBtn.addEventListener('click', () => {
-                    const nextAdv = Object.assign({}, advancedState, patch);
+                    const nextAdv = Object.assign({}, advancedState, advPatch || {});
                     const canonical = engine.toCanonicalJson(nextAdv, { hideShorts });
-                    const merged = engine.normalize(Object.assign({}, current, canonical), { hideShorts });
+                    const merged = engine.normalize(Object.assign({}, current, localPatch || {}, canonical), { hideShorts });
+                    const reqSp = typeof engine.effectiveRequestSp === 'function'
+                        ? engine.effectiveRequestSp(merged, { hideShorts })
+                        : (canonical.sp || null);
                     const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
-                    const done = () => applySearchFilterSpToResultsUrl(canonical.sp || null);
+                    const done = () => applySearchFilterSpToResultsUrl(reqSp);
                     if (api?.runtime?.sendMessage) {
                         api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: merged }, done);
                     } else {
@@ -9963,41 +10689,39 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         populateChips(wrap.querySelector('#ft-sf-inline-chips'));
 
         if (panel.hidden) {
-            const setVal = (id, v) => { const el = panel.querySelector(`#${id}`); if (el) el.value = v; };
-            setVal('ft-sf-result-type', advancedState.resultType || 'all');
-            setVal('ft-sf-adv-order', advancedState.order || 'relevance');
-            setVal('ft-sf-length', advancedState.length || 'any');
-            const effectiveDatePreset = current.datePreset === 'custom'
-                ? 'custom'
+            refs.resultType.sel.value = advancedState.resultType || 'all';
+            refs.advLength.sel.value = advancedState.length || 'any';
+            refs.advOrder.sel.value = advancedState.order || 'relevance';
+            const effectiveDatePreset = (current.datePreset === 'custom' || current.datePreset === '5years' || current.datePreset === '10years')
+                ? current.datePreset
                 : (advancedState.uploaded !== 'any' ? advancedState.uploaded : (current.datePreset === 'today' ? 'day' : (current.datePreset || 'any')));
-            setVal('ft-sf-date-preset', effectiveDatePreset);
-            setVal('ft-sf-date-from', formatDateInputMs(current.publishedAfterMs));
-            setVal('ft-sf-date-to', formatDateInputMs(current.publishedBeforeMs));
+            refs.dateFrom.inp.value = formatDateInputMs(current.publishedAfterMs);
+            refs.dateTo.inp.value = formatDateInputMs(current.publishedBeforeMs);
+            refs.setSelectedDatePreset(effectiveDatePreset);
+            refs.syncVideoOnlyControls();
             const isNonVideo = advancedState.resultType === 'channels' || advancedState.resultType === 'playlists';
-            const customRow = panel.querySelector('#ft-sf-custom-dates');
-            if (customRow) customRow.hidden = isNonVideo || effectiveDatePreset !== 'custom';
-            const dateSel = panel.querySelector('#ft-sf-date-preset');
-            const lenSel = panel.querySelector('#ft-sf-length');
-            if (dateSel) dateSel.disabled = isNonVideo;
-            if (lenSel) lenSel.disabled = isNonVideo;
             const selectedFeats = new Set(advancedState.features || []);
-            panel.querySelectorAll('#ft-sf-features label[data-ft-feature]').forEach(pill => {
-                pill.classList.toggle('is-disabled', isNonVideo);
+            refs.featuresGrid.querySelectorAll('label[data-ft-feature]').forEach(pill => {
                 const cb = pill.querySelector('input[type="checkbox"]');
-                if (cb) {
-                    cb.disabled = isNonVideo;
-                    cb.checked = !isNonVideo && selectedFeats.has(cb.value);
-                }
+                if (cb) cb.checked = !isNonVideo && selectedFeats.has(cb.value);
             });
-            setVal('ft-sf-sort', current.sortBy || 'relevance');
-            setVal('ft-sf-dir', current.sortAscending ? 'asc' : 'desc');
-            setVal('ft-sf-shorts', hideShorts && current.shortsMode === 'only' ? 'all' : (current.shortsMode || 'all'));
-            setVal('ft-sf-dur-min', current.durationMinSeconds !== null ? String(Math.round(current.durationMinSeconds / 60)) : '');
-            setVal('ft-sf-dur-max', current.durationMaxSeconds !== null ? String(Math.round(current.durationMaxSeconds / 60)) : '');
-            setVal('ft-sf-views-min', current.viewsMin !== null ? String(current.viewsMin) : '');
-            setVal('ft-sf-views-max', current.viewsMax !== null ? String(current.viewsMax) : '');
-            setVal('ft-sf-title-inc', (current.titleInclude || []).join(', '));
-            setVal('ft-sf-title-exc', (current.titleExclude || []).join(', '));
+            refs.sortBy.sel.value = current.sortBy || 'relevance';
+            refs.sortDir.sel.value = current.sortAscending ? 'asc' : 'desc';
+            refs.shortsSeg.setValue(hideShorts && current.shortsMode === 'only' ? 'all' : (current.shortsMode || 'all'));
+            refs.verifiedSeg.setValue(current.verifiedMode || 'either');
+            const fmtDur = typeof engine.formatDurationInput === 'function' ? engine.formatDurationInput : (s => (s !== null ? String(Math.round(s / 60)) : ''));
+            const fmtNum = typeof engine.formatCompactNumber === 'function' ? engine.formatCompactNumber : (n => (n !== null ? String(n) : ''));
+            refs.durMin.inp.value = current.durationMinSeconds !== null ? fmtDur(current.durationMinSeconds) : '';
+            refs.durMax.inp.value = current.durationMaxSeconds !== null ? fmtDur(current.durationMaxSeconds) : '';
+            refs.viewsMin.inp.value = current.viewsMin !== null ? fmtNum(current.viewsMin) : '';
+            refs.viewsMax.inp.value = current.viewsMax !== null ? fmtNum(current.viewsMax) : '';
+            refs.vpdMin.inp.value = current.viewsPerDayMin !== null ? fmtNum(current.viewsPerDayMin) : '';
+            refs.vpdMax.inp.value = current.viewsPerDayMax !== null ? fmtNum(current.viewsPerDayMax) : '';
+            refs.titleInclude.setWords(current.titleInclude || []);
+            refs.titleExclude.setWords(current.titleExclude || []);
+            refs.excludeChannels.setWords(current.excludeChannelKeywords || []);
+            [refs.dateError, refs.durError, refs.viewsError, refs.vpdError].forEach(el => { el.hidden = true; });
+            refs.updateLiveTabBadges();
         }
     }
 }

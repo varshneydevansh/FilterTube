@@ -18,11 +18,19 @@
 
     const SHORTS_MODES = ['all', 'hide', 'only'];
     const VERIFIED_MODES = ['either', 'only', 'hide'];
-    const DATE_PRESETS = ['any', 'hour', 'today', 'week', 'month', 'year', 'custom'];
+    const DATE_PRESETS = ['any', 'hour', 'today', 'week', 'month', 'year', '5years', '10years', 'custom'];
     const SORT_KEYS = ['relevance', 'date', 'views', 'viewsPerDay', 'likes', 'subscribers', 'duration'];
     const HOUR = 3600000;
     const DAY = 86400000;
-    const PRESET_MS = { hour: HOUR, today: DAY, week: 7 * DAY, month: 30 * DAY, year: 365 * DAY };
+    const PRESET_MS = {
+        hour: HOUR,
+        today: DAY,
+        week: 7 * DAY,
+        month: 30 * DAY,
+        year: 365 * DAY,
+        '5years': 5 * 365 * DAY,
+        '10years': 10 * 365 * DAY
+    };
     const NUMBER_KEYS = [
         'publishedAfterMs', 'publishedBeforeMs',
         'durationMinSeconds', 'durationMaxSeconds',
@@ -519,9 +527,133 @@
             || norm.features.length > 0;
     }
 
+    /**
+     * Smallest provider upload-date window covering a custom date range.
+     * Used only when building the outbound search request sp= so recent uploads
+     * are returned before client-side exact trimming; never written into saved state.
+     * Ranges older than 1 year (including 5years / 10years) return 'any'.
+     */
+    function coveringUploadWindow(raw, nowMs) {
+        const s = normalize(raw);
+        if (!s.enabled || s.datePreset !== 'custom' || s.publishedAfterMs === null) return 'any';
+        const now = num(nowMs) ?? Date.now();
+        const ageMs = now - s.publishedAfterMs;
+        if (ageMs <= HOUR) return 'hour';
+        if (ageMs <= DAY) return 'day';
+        if (ageMs <= 7 * DAY) return 'week';
+        if (ageMs <= 30 * DAY) return 'month';
+        if (ageMs <= 365 * DAY) return 'year';
+        return 'any';
+    }
+
+    /**
+     * Builds the effective outbound sp= parameter for a search request.
+     * Adds the covering upload-date window for custom date ranges without
+     * mutating canonical saved options or surfacing a synthetic preset chip.
+     */
+    function effectiveRequestSp(raw, opts, nowMs) {
+        const adv = normalizeAdvanced(raw, opts);
+        const videoOnlyAllowed = adv.resultType !== 'channels' && adv.resultType !== 'playlists';
+        if (videoOnlyAllowed && adv.uploaded === 'any') {
+            const cover = coveringUploadWindow(raw, nowMs);
+            if (cover !== 'any') {
+                return encodeSearchParams(Object.assign({}, adv, { uploaded: cover }), opts);
+            }
+        }
+        return encodeSearchParams(adv, opts);
+    }
+
+    /** Parses user-entered shorthand numbers like "1.2K", "3M", "500", "1,200". */
+    function parseNumberInput(value) {
+        if (value === null || value === undefined) return null;
+        const raw = String(value).trim();
+        if (!raw) return null;
+        const match = raw.toLowerCase().replace(/,/g, '').match(/^(\d+(?:\.\d+)?)\s*([kmb])?$/);
+        if (!match) return NaN;
+        const base = Number(match[1]);
+        if (!Number.isFinite(base) || base < 0) return NaN;
+        const scale = { k: 1e3, m: 1e6, b: 1e9 }[match[2]] || 1;
+        return Math.round(base * scale);
+    }
+
+    /** Parses user-entered durations like "1:30:00", "12:34", "90m", "1h 20m", "45s", or plain minutes. */
+    function parseDurationInput(value) {
+        if (value === null || value === undefined) return null;
+        const raw = String(value).trim().toLowerCase();
+        if (!raw) return null;
+        if (/^\d+(?::\d{1,2}){1,2}$/.test(raw)) {
+            return parseClock(raw);
+        }
+        if (/^\d+(?:\.\d+)?$/.test(raw)) {
+            const mins = Number(raw);
+            return Number.isFinite(mins) && mins >= 0 ? Math.round(mins * 60) : NaN;
+        }
+        const tokenRe = /(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)\b/g;
+        let total = 0;
+        let matched = false;
+        let consumed = '';
+        let m;
+        while ((m = tokenRe.exec(raw)) !== null) {
+            matched = true;
+            consumed += m[0];
+            const n = Number(m[1]);
+            const unit = m[2][0];
+            if (unit === 'h') total += n * 3600;
+            else if (unit === 'm') total += n * 60;
+            else total += n;
+        }
+        if (!matched || raw.replace(/\s+/g, '') !== consumed.replace(/\s+/g, '')) return NaN;
+        return Math.round(total);
+    }
+
+    function formatDurationInput(seconds) {
+        const s = num(seconds);
+        if (s === null) return '';
+        const whole = Math.round(s);
+        const h = Math.floor(whole / 3600);
+        const m = Math.floor((whole % 3600) / 60);
+        const sec = whole % 60;
+        if (h > 0 && sec === 0 && m === 0) return `${h}h`;
+        if (h === 0 && sec === 0) return `${m}m`;
+        if (h === 0 && m === 0) return `${sec}s`;
+        if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        return `${m}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function formatCompactNumber(value) {
+        const n = num(value);
+        if (n === null) return '';
+        if (n >= 1e9 && n % 1e8 === 0) return `${(n / 1e9).toFixed(n % 1e9 === 0 ? 0 : 1)}B`;
+        if (n >= 1e6 && n % 1e5 === 0) return `${(n / 1e6).toFixed(n % 1e6 === 0 ? 0 : 1)}M`;
+        if (n >= 1e3 && n % 1e2 === 0) return `${(n / 1e3).toFixed(n % 1e3 === 0 ? 0 : 1)}K`;
+        return String(n);
+    }
+
+    function countActiveFilters(raw) {
+        const s = normalize(raw);
+        if (!s.enabled) return { total: 0, videos: 0, channels: 0 };
+        let videos = 0;
+        let channels = 0;
+        if (s.datePreset === '5years' || s.datePreset === '10years' || (s.datePreset === 'custom' && (s.publishedAfterMs !== null || s.publishedBeforeMs !== null))) videos += 1;
+        if (s.durationMinSeconds !== null || s.durationMaxSeconds !== null) videos += 1;
+        if (s.viewsMin !== null || s.viewsMax !== null) videos += 1;
+        if (s.viewsPerDayMin !== null || s.viewsPerDayMax !== null) videos += 1;
+        if (s.likesMin !== null || s.likesMax !== null) videos += 1;
+        if (s.titleInclude.length > 0) videos += 1;
+        if (s.titleExclude.length > 0) videos += 1;
+        if (s.descriptionInclude.length > 0) videos += 1;
+        if (s.descriptionExclude.length > 0) videos += 1;
+        if (s.shortsMode !== 'all') videos += 1;
+        if (s.sortBy !== 'relevance') videos += 1;
+        if (s.excludeChannelKeywords.length > 0) channels += 1;
+        if (s.verifiedMode !== 'either') channels += 1;
+        return { total: videos + channels, videos, channels };
+    }
+
     function hasMoreFilters(raw) {
         const s = normalize(raw);
         if (!s.enabled) return false;
+        if (s.datePreset === '5years' || s.datePreset === '10years') return true;
         if (s.datePreset === 'custom' && (s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
@@ -567,8 +699,10 @@
         normalize, isActive, matches, rejectReason, order, viewsPerDay,
         needsExactDate, needsLikes, isPending,
         parseAge, parseClock, parseCount, parseDate,
+        parseNumberInput, parseDurationInput, formatDurationInput, formatCompactNumber,
         normalizeAdvanced, encodeSearchParams, decodeSearchParams,
         toCanonicalJson, fromCanonicalJson, isAdvancedActive,
+        coveringUploadWindow, effectiveRequestSp, countActiveFilters,
         hasMoreFilters, clearMoreFilters, exportSavedSearch, importSavedSearch
     };
     root.FilterTubeSearchFilters = api;

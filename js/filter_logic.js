@@ -3945,14 +3945,39 @@
                 if (this._searchMoreHiddenUrl !== href) {
                     this._searchMoreHiddenUrl = href;
                     this._searchMoreHiddenIds = new Set();
+                    this._searchCheckedIds = new Set();
+                    this._searchMatchedIds = new Set();
+                    this._searchScanPages = 0;
+                    this._searchLastPageBatchTs = 0;
                     root.setAttribute('data-ft-search-more-hidden-url', href);
                     root.setAttribute('data-ft-search-more-hidden', '0');
+                    root.setAttribute('data-ft-search-checked', '0');
+                    root.setAttribute('data-ft-search-matched', '0');
+                    root.setAttribute('data-ft-search-pages', '0');
                 }
-                if (!blocked) return;
-                const key = candidate?.videoId || candidate?.title || `idx-${this._searchMoreHiddenIds.size}`;
-                if (!this._searchMoreHiddenIds.has(key)) {
-                    this._searchMoreHiddenIds.add(key);
-                    root.setAttribute('data-ft-search-more-hidden', String(this._searchMoreHiddenIds.size));
+                const now = Date.now();
+                if (!this._searchLastPageBatchTs || now - this._searchLastPageBatchTs > 350) {
+                    this._searchScanPages += 1;
+                    this._searchLastPageBatchTs = now;
+                    root.setAttribute('data-ft-search-pages', String(this._searchScanPages));
+                }
+                const key = candidate?.videoId || candidate?.title || `idx-${this._searchCheckedIds.size}`;
+                if (!this._searchCheckedIds.has(key)) {
+                    this._searchCheckedIds.add(key);
+                    root.setAttribute('data-ft-search-checked', String(this._searchCheckedIds.size));
+                }
+                if (blocked) {
+                    if (!this._searchMoreHiddenIds.has(key)) {
+                        this._searchMoreHiddenIds.add(key);
+                        root.setAttribute('data-ft-search-more-hidden', String(this._searchMoreHiddenIds.size));
+                    }
+                    if (this._searchMatchedIds.has(key)) {
+                        this._searchMatchedIds.delete(key);
+                        root.setAttribute('data-ft-search-matched', String(this._searchMatchedIds.size));
+                    }
+                } else if (!this._searchMatchedIds.has(key) && !this._searchMoreHiddenIds.has(key)) {
+                    this._searchMatchedIds.add(key);
+                    root.setAttribute('data-ft-search-matched', String(this._searchMatchedIds.size));
                 }
             } catch (_) { }
         }
