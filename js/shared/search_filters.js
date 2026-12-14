@@ -519,6 +519,48 @@
             || norm.features.length > 0;
     }
 
+    function hasMoreFilters(raw) {
+        const s = normalize(raw);
+        if (!s.enabled) return false;
+        if (s.datePreset === 'custom' && (s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
+        if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
+        if (LIST_KEYS.some(key => s[key].length > 0)) return true;
+        return s.shortsMode !== 'all' || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
+    }
+
+    function clearMoreFilters(raw, opts) {
+        const adv = toCanonicalJson(raw, opts);
+        if (!isAdvancedActive(adv, opts)) return null;
+        return normalize(Object.assign({ enabled: true }, adv), opts);
+    }
+
+    function exportSavedSearch(raw, opts) {
+        return toCanonicalJson(raw, opts);
+    }
+
+    function importSavedSearch(input, opts) {
+        let obj = input;
+        if (typeof obj === 'string') {
+            const trimmed = obj.trim();
+            if (!trimmed) return { ok: false, error: 'invalid_json' };
+            try {
+                obj = JSON.parse(trimmed);
+            } catch (_) {
+                return { ok: false, error: 'invalid_json' };
+            }
+        }
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+            return { ok: false, error: 'invalid_json' };
+        }
+        const canonical = fromCanonicalJson(obj, opts);
+        const merged = normalize(Object.assign({ enabled: true }, obj, canonical), opts);
+        return {
+            ok: true,
+            canonical,
+            searchFilters: merged
+        };
+    }
+
     const api = {
         SHORTS_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS,
         RESULT_TYPES, UPLOADED_OPTIONS, LENGTH_OPTIONS, FEATURE_OPTIONS, ORDER_OPTIONS, FEATURE_FIELD_NUMBERS,
@@ -526,7 +568,8 @@
         needsExactDate, needsLikes, isPending,
         parseAge, parseClock, parseCount, parseDate,
         normalizeAdvanced, encodeSearchParams, decodeSearchParams,
-        toCanonicalJson, fromCanonicalJson, isAdvancedActive
+        toCanonicalJson, fromCanonicalJson, isAdvancedActive,
+        hasMoreFilters, clearMoreFilters, exportSavedSearch, importSavedSearch
     };
     root.FilterTubeSearchFilters = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -3937,10 +3937,32 @@
             };
         }
 
+        _recordMoreFiltersHidden(candidate, blocked) {
+            try {
+                const root = typeof document !== 'undefined' ? document.documentElement : null;
+                const href = typeof document !== 'undefined' ? (document.location?.href || '') : '';
+                if (!root || !href) return;
+                if (this._searchMoreHiddenUrl !== href) {
+                    this._searchMoreHiddenUrl = href;
+                    this._searchMoreHiddenIds = new Set();
+                    root.setAttribute('data-ft-search-more-hidden-url', href);
+                    root.setAttribute('data-ft-search-more-hidden', '0');
+                }
+                if (!blocked) return;
+                const key = candidate?.videoId || candidate?.title || `idx-${this._searchMoreHiddenIds.size}`;
+                if (!this._searchMoreHiddenIds.has(key)) {
+                    this._searchMoreHiddenIds.add(key);
+                    root.setAttribute('data-ft-search-more-hidden', String(this._searchMoreHiddenIds.size));
+                }
+            } catch (_) { }
+        }
+
         _blocksBySearchFilters(item, rules, rendererType, candidate) {
             if (!SEARCH_FILTER_RENDERERS.has(rendererType) || !this._searchFiltersApply()) return false;
             const record = this._searchFilterRecord(item, rules, rendererType, candidate);
-            return !record._engine.matches(record, this.settings.searchFilters, Date.now());
+            const blocked = !record._engine.matches(record, this.settings.searchFilters, Date.now());
+            this._recordMoreFiltersHidden(candidate, blocked);
+            return blocked;
         }
 
         // Reorders video results inside each search section; other rows stay put.
