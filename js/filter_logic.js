@@ -3927,6 +3927,9 @@
         }
 
         _isChannelSubscribed(channelId) {
+            if (this.settings?.activeProfileKind === 'child' || this.settings?.askParentChild === true) {
+                return null;
+            }
             const rawList = this.settings?.subscribedChannelIds || (typeof window !== 'undefined' ? window.__filtertubeSubscribedChannelIds : null);
             if (!rawList) return null;
             const hasEntries = rawList instanceof Set ? rawList.size > 0 : (Array.isArray(rawList) && rawList.length > 0);

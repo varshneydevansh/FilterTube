@@ -15287,6 +15287,10 @@ function publishSearchSubscribedChannelIds(ids, stateOverride = null) {
 }
 
 async function ensureSearchSubscribedChannelsCached({ forceRefresh = false } = {}) {
+    if (currentSettings?.activeProfileKind === 'child' || currentSettings?.askParentChild === true) {
+        publishSearchSubscribedChannelIds([], 'signed_out');
+        return window.__filtertubeSubscribedChannelIds;
+    }
     if (!forceRefresh && window.__filtertubeSubscribedChannelIds instanceof Set && window.__filtertubeSubscribedChannelIds.size > 0) {
         if (!window.__filtertubeSubscribedChannelsState || window.__filtertubeSubscribedChannelsState.status !== 'ready') {
             window.__filtertubeSubscribedChannelsState = {

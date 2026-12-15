@@ -8929,8 +8929,9 @@ function applySearchFilterExactData(settings) {
     if (needsSubs && path === '/results') {
         const subsState = window.__filtertubeSubscribedChannelsState || null;
         const hasSubs = window.__filtertubeSubscribedChannelIds instanceof Set && window.__filtertubeSubscribedChannelIds.size > 0;
+        const isChildProfile = isChildSearchProfile(settings || window.currentSettings);
         const detectedSignedIn = detectSearchSignInState();
-        if (detectedSignedIn === false || subsState?.status === 'signed_out') {
+        if (isChildProfile || detectedSignedIn === false || subsState?.status === 'signed_out') {
             followingEmptyReason = 'signed_out';
         } else if (!hasSubs) {
             if (subsState?.status === 'empty') {
@@ -9089,19 +9090,12 @@ function clearSearchFiltersAdvancedAction(settings, jsonHiddenCount) {
     const nextSp = nextFilters && typeof engine?.effectiveRequestSp === 'function'
         ? engine.effectiveRequestSp(nextFilters, { hideShorts: liveHideShorts })
         : (nextFilters?.sp || null);
-    const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
-    const finish = () => {
-        const prevUrl = document.location?.href || '';
-        applySearchFilterSpToResultsUrl(nextSp);
-        if (jsonHiddenCount > 0 && (document.location?.href || '') === prevUrl) {
-            window.location.reload();
-        }
-    };
-    if (api?.runtime?.sendMessage) {
-        api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: nextFilters }, finish);
-    } else {
-        finish();
-    }
+    commitSearchFilterChipRemoval({
+        merged: nextFilters,
+        reqSp: nextSp,
+        nextQuery: null,
+        reloadIfUnchanged: jsonHiddenCount > 0
+    });
 }
 
 function updateSearchFiltersStatusBanner({
@@ -9766,8 +9760,13 @@ function hookSearchFiltersNavigation() {
     if (ftSearchFiltersNavHooked) return;
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     ftSearchFiltersNavHooked = true;
+    const onNavStart = () => {
+        cancelChannelVideosSearchScan();
+    };
     const onNav = () => {
         ftSearchFiltersRetryCount = 0;
+        ftSearchNavInFlight = false;
+        cancelChannelVideosSearchScan();
         const onResults = (document.location?.pathname || '') === '/results';
         if (onResults) {
             syncSearchQueryShortcuts(window.currentSettings || {});
@@ -9776,6 +9775,7 @@ function hookSearchFiltersNavigation() {
         ensureChannelVideosSearchUi(window.currentSettings || {});
         installSearchShortcutFormHook();
     };
+    window.addEventListener('yt-navigate-start', onNavStart);
     window.addEventListener('yt-navigate-finish', onNav);
     window.addEventListener('popstate', onNav);
     if (document.readyState === 'loading') {
@@ -10926,24 +10926,10 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
                             });
                             if (q !== originalQ) {
                                 nextQuery = q;
-                                const searchInput = document.querySelector('ytd-searchbox input#search, yt-searchbox input.ytSearchboxComponentInput, input[name="search_query"]');
-                                if (searchInput) searchInput.value = q;
                             }
                         } catch (_) { }
                     }
-                    const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
-                    const done = () => {
-                        if (nextQuery !== null) {
-                            applySearchFilterSpAndQueryToResultsUrl(reqSp, nextQuery);
-                        } else {
-                            applySearchFilterSpToResultsUrl(reqSp);
-                        }
-                    };
-                    if (api?.runtime?.sendMessage) {
-                        api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: merged }, done);
-                    } else {
-                        done();
-                    }
+                    commitSearchFilterChipRemoval({ merged, reqSp, nextQuery });
                 });
                 container.appendChild(chipBtn);
             });
@@ -10994,12 +10980,34 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
 
 var ftSearchLastSyncedShortcutQuery = '';
 var ftSearchShortcutFormHooked = false;
+var ftSearchNavInFlight = false;
 var FT_CHANNEL_SEARCH_BAR_ID = 'ft-channel-videos-search-bar';
 var FT_CHANNEL_SEARCH_RESULTS_ID = 'ft-channel-videos-search-results';
 var FT_CHANNEL_SEARCH_STYLE_ID = 'ft-channel-videos-search-style';
 var FT_CHANNEL_SEARCH_DEFAULT_PAGE_LIMIT = 10;
 var ftChannelSearchActiveToken = 0;
 var ftChannelSearchState = null;
+var ftChannelSearchAbortController = null;
+
+var FT_AD_BROWSE_KEYS = new Set([
+    'adSlotRenderer',
+    'inFeedAdLayoutRenderer',
+    'promotedSparklesWebRenderer',
+    'promotedVideoRenderer',
+    'displayAdRenderer',
+    'actionCompanionAdRenderer',
+    'bannerPromoRenderer',
+    'statementBannerRenderer',
+    'mealbarPromoRenderer',
+    'brandVideoSingletonRenderer',
+    'adInfoRenderer',
+    'adsEngagementPanelContentRenderer'
+]);
+
+function isChildSearchProfile(settings) {
+    const src = settings || (typeof window !== 'undefined' ? window.currentSettings : null);
+    return Boolean(src && (src.activeProfileKind === 'child' || src.askParentChild === true));
+}
 
 function detectSearchSignInState() {
     try {
@@ -11024,10 +11032,10 @@ function extractDomCardChannelIdentity(card, settings, videoId) {
     return { channelId, channelName, channelHandle };
 }
 
-function applySearchFilterSpAndQueryToResultsUrl(nextSp, nextQuery) {
+function buildUpdatedResultsUrl(nextSp, nextQuery) {
     try {
         const url = new URL(document.location.href);
-        if (url.pathname !== '/results') return;
+        if (url.pathname !== '/results') return { changed: false, href: url.toString() };
         let changed = false;
         if (typeof nextQuery === 'string') {
             const currentQ = url.searchParams.get('search_query') || '';
@@ -11046,11 +11054,74 @@ function applySearchFilterSpAndQueryToResultsUrl(nextSp, nextQuery) {
             url.searchParams.delete('sp');
             changed = true;
         }
-        if (changed) window.location.assign(url.toString());
-    } catch (_) { }
+        return { changed, href: url.toString() };
+    } catch (_) {
+        return { changed: false, href: '' };
+    }
+}
+
+function applySearchFilterSpAndQueryToResultsUrl(nextSp, nextQuery) {
+    if (ftSearchNavInFlight) return false;
+    const target = buildUpdatedResultsUrl(nextSp, nextQuery);
+    if (!target.changed || !target.href) return false;
+    ftSearchNavInFlight = true;
+    window.location.assign(target.href);
+    return true;
+}
+
+function commitSearchFilterChipRemoval({ merged, reqSp, nextQuery = null, reloadIfUnchanged = false }) {
+    if (ftSearchNavInFlight) return;
+    if (window.currentSettings && typeof window.currentSettings === 'object') {
+        window.currentSettings.searchFilters = merged;
+    }
+    if (typeof nextQuery === 'string') {
+        ftSearchLastSyncedShortcutQuery = `/results?${nextQuery}`;
+        try {
+            const inputs = document.querySelectorAll('ytd-searchbox input#search, yt-searchbox input.ytSearchboxComponentInput, input[name="search_query"]');
+            inputs.forEach(inp => { inp.value = nextQuery; });
+        } catch (_) { }
+    }
+    const target = buildUpdatedResultsUrl(reqSp, nextQuery);
+    const willNavigate = target.changed && Boolean(target.href);
+    const willReload = !willNavigate && reloadIfUnchanged;
+    if (willNavigate || willReload) {
+        ftSearchNavInFlight = true;
+    }
+
+    let settled = false;
+    const finishOnce = () => {
+        if (settled) return;
+        settled = true;
+        if (willNavigate) {
+            window.location.assign(target.href);
+            return;
+        }
+        if (willReload) {
+            window.location.reload();
+            return;
+        }
+        applySearchFilterExactData(window.currentSettings || { searchFilters: merged });
+    };
+
+    const api = (typeof browser !== 'undefined' && browser.runtime) ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+    if (api?.runtime?.sendMessage) {
+        const fallbackTimer = (willNavigate || willReload) ? setTimeout(finishOnce, 350) : null;
+        try {
+            api.runtime.sendMessage({ action: 'FilterTube_UpdateSearchFilters', searchFilters: merged }, () => {
+                if (fallbackTimer) clearTimeout(fallbackTimer);
+                finishOnce();
+            });
+        } catch (_) {
+            if (fallbackTimer) clearTimeout(fallbackTimer);
+            finishOnce();
+        }
+    } else {
+        finishOnce();
+    }
 }
 
 function syncSearchQueryShortcuts(settings) {
+    if (ftSearchNavInFlight) return;
     const engine = window.FilterTubeSearchFilters;
     if (!engine || typeof engine.parseSearchShortcuts !== 'function' || typeof engine.mergeSearchShortcuts !== 'function') return;
     try {
@@ -11067,7 +11138,7 @@ function syncSearchQueryShortcuts(settings) {
         ftSearchLastSyncedShortcutQuery = syncKey;
         const liveSettings = settings || window.currentSettings || {};
         const hideShorts = Boolean(liveSettings.hideAllShorts || liveSettings.hideShorts);
-        const signedIn = detectSearchSignInState() !== false;
+        const signedIn = !isChildSearchProfile(liveSettings) && detectSearchSignInState() !== false;
         const merged = engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn });
         if (window.currentSettings && typeof window.currentSettings === 'object') {
             window.currentSettings.searchFilters = merged.searchFilters;
@@ -11095,7 +11166,7 @@ function installSearchShortcutFormHook() {
         if (!parsed.hasShortcuts) return;
         const liveSettings = window.currentSettings || {};
         const hideShorts = Boolean(liveSettings.hideAllShorts || liveSettings.hideShorts);
-        const signedIn = detectSearchSignInState() !== false;
+        const signedIn = !isChildSearchProfile(liveSettings) && detectSearchSignInState() !== false;
         const merged = engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn });
         if (window.currentSettings && typeof window.currentSettings === 'object') {
             window.currentSettings.searchFilters = merged.searchFilters;
@@ -11110,6 +11181,51 @@ function installSearchShortcutFormHook() {
 function isChannelVideosPath(pathname) {
     if (typeof pathname !== 'string') return false;
     return /^\/(?:@[^/]+|channel\/UC[a-zA-Z0-9_-]{22}|c\/[^/]+|user\/[^/]+)\/videos\/?$/i.test(pathname);
+}
+
+function cancelChannelVideosSearchScan() {
+    ftChannelSearchActiveToken += 1;
+    if (ftChannelSearchAbortController) {
+        try { ftChannelSearchAbortController.abort(); } catch (_) { }
+        ftChannelSearchAbortController = null;
+    }
+    if (ftChannelSearchState) {
+        ftChannelSearchState.running = false;
+    }
+}
+
+function isAdBrowseNode(node) {
+    if (!node || typeof node !== 'object') return false;
+    if (node.isAd === true || node.adBadge || node.adSlotRenderer) return true;
+    for (const k of Object.keys(node)) {
+        if (FT_AD_BROWSE_KEYS.has(k)) return true;
+    }
+    const url = node.navigationEndpoint?.urlEndpoint?.url || '';
+    if (typeof url === 'string' && (/\/pagead\//i.test(url) || /googleadservices\.com/i.test(url))) return true;
+    const badgeLists = [node.badges, node.ownerBadges];
+    for (const list of badgeLists) {
+        if (!Array.isArray(list)) continue;
+        for (const badge of list) {
+            const style = String(badge?.metadataBadgeRenderer?.style || '');
+            const label = String(badge?.metadataBadgeRenderer?.label || '');
+            if (/BADGE_STYLE_TYPE_AD|SPONSORED/i.test(style) || /^ad$|^sponsored$/i.test(label.trim())) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function isAdDomVideoCard(card) {
+    if (!card || typeof card.closest !== 'function') return false;
+    if (card.hasAttribute?.('is-ad') || card.hasAttribute?.('data-filtertube-ad')) return true;
+    if (card.closest('ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, ytd-promoted-video-renderer, ytd-promoted-sparkles-web-renderer, ytd-display-ad-renderer')) {
+        return true;
+    }
+    if (card.querySelector?.('ytd-ad-badge-renderer, .badge-style-type-ad, [aria-label="Sponsored"], [aria-label="Ad"]')) {
+        return true;
+    }
+    return false;
 }
 
 function injectChannelVideosSearchStyles() {
@@ -11138,29 +11254,39 @@ function injectChannelVideosSearchStyles() {
         }
         #${FT_CHANNEL_SEARCH_BAR_ID} {
             display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
+            flex-direction: column;
+            gap: 6px;
             margin: 12px 0;
             padding: 10px 12px;
             border-radius: 14px;
             border: 1px solid var(--ft-cs-line);
             background: var(--ft-cs-paper);
             color: var(--ft-cs-ink);
+            box-sizing: border-box;
+        }
+        #${FT_CHANNEL_SEARCH_BAR_ID} .ft-cs-controls {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 8px;
+            min-height: 36px;
         }
         #${FT_CHANNEL_SEARCH_BAR_ID} .ft-cs-input {
-            flex: 1 1 220px;
-            min-height: 36px;
+            flex: 1 1 auto;
+            min-width: 140px;
+            height: 36px;
             padding: 6px 12px;
             border-radius: 999px;
             border: 1px solid var(--ft-cs-line);
             background: var(--ft-cs-wash);
             color: var(--ft-cs-ink);
             font-size: 13px;
+            box-sizing: border-box;
         }
         #${FT_CHANNEL_SEARCH_BAR_ID} .ft-cs-btn {
-            min-height: 36px;
-            padding: 6px 14px;
+            flex: 0 0 auto;
+            height: 36px;
+            padding: 0 14px;
             border-radius: 999px;
             border: 1px solid var(--ft-cs-line);
             background: var(--ft-cs-wash);
@@ -11168,6 +11294,7 @@ function injectChannelVideosSearchStyles() {
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            box-sizing: border-box;
         }
         #${FT_CHANNEL_SEARCH_BAR_ID} .ft-cs-btn--primary {
             background: var(--ft-cs-brick);
@@ -11176,12 +11303,27 @@ function injectChannelVideosSearchStyles() {
         }
         #${FT_CHANNEL_SEARCH_BAR_ID} .ft-cs-status {
             width: 100%;
+            height: 36px;
+            min-height: 36px;
             font-size: 12.5px;
             color: var(--ft-cs-muted);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        #${FT_CHANNEL_SEARCH_BAR_ID} .ft-cs-status.is-idle {
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+        }
+        #${FT_CHANNEL_SEARCH_BAR_ID} .ft-cs-status-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 0 0 auto;
         }
         #${FT_CHANNEL_SEARCH_RESULTS_ID} {
             margin: 8px 0 20px;
@@ -11235,6 +11377,7 @@ function readChannelUploadsFromDom(engine, nowMs) {
     const seen = new Set();
     const cards = document.querySelectorAll('ytd-browse ytd-rich-item-renderer ytd-rich-grid-media, ytd-browse ytd-grid-video-renderer');
     cards.forEach(card => {
+        if (isAdDomVideoCard(card)) return;
         const link = card.querySelector('a#video-title-link[href], a#video-title[href], a#thumbnail[href]');
         const href = link?.getAttribute('href') || '';
         const vMatch = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
@@ -11279,10 +11422,11 @@ function extractBrowseVideoItemsFromJson(json, engine, nowMs, channelNameFallbac
             node.forEach(item => walk(item, depth + 1));
             return;
         }
+        if (isAdBrowseNode(node)) return;
         const cont = node.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
         if (cont && !continuationToken) continuationToken = cont;
         const vr = node.videoRenderer || node.gridVideoRenderer || node.richItemRenderer?.content?.videoRenderer;
-        if (vr && typeof vr.videoId === 'string' && !seen.has(vr.videoId)) {
+        if (vr && typeof vr.videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(vr.videoId) && !isAdBrowseNode(vr) && !seen.has(vr.videoId)) {
             seen.add(vr.videoId);
             const title = vr.title?.runs?.map(r => r.text).join('') || vr.title?.simpleText || '';
             const durTxt = vr.lengthText?.simpleText || vr.lengthText?.runs?.map(r => r.text).join('') || '';
@@ -11320,6 +11464,7 @@ function extractBrowseVideoItemsFromJson(json, engine, nowMs, channelNameFallbac
             return;
         }
         for (const k of Object.keys(node)) {
+            if (FT_AD_BROWSE_KEYS.has(k)) continue;
             const child = node[k];
             if (child && typeof child === 'object') walk(child, depth + 1);
         }
@@ -11346,7 +11491,7 @@ function getChannelVideosInitialBrowseInfo() {
     return { browseId };
 }
 
-async function fetchChannelUploadsBrowsePage({ browseId, continuation }) {
+async function fetchChannelUploadsBrowsePage({ browseId, continuation, signal }) {
     const cfg = typeof window.ytcfg?.get === 'function' ? window.ytcfg : null;
     const context = cfg?.get?.('INNERTUBE_CONTEXT') || {
         client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: document.documentElement?.lang || 'en' }
@@ -11362,7 +11507,8 @@ async function fetchChannelUploadsBrowsePage({ browseId, continuation }) {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        signal
     });
     if (!resp.ok) return null;
     return resp.json();
@@ -11385,11 +11531,13 @@ function renderChannelVideosSearchResults(state) {
     const resultsEl = document.getElementById(FT_CHANNEL_SEARCH_RESULTS_ID);
     const bar = document.getElementById(FT_CHANNEL_SEARCH_BAR_ID);
     if (!resultsEl || !bar) return;
+    const statusRow = bar.querySelector('.ft-cs-status');
     const statusText = bar.querySelector('.ft-cs-status-text');
     const keepBtn = bar.querySelector('.ft-cs-keep-btn');
     const stopBtn = bar.querySelector('.ft-cs-stop-btn');
     const clearBtn = bar.querySelector('.ft-cs-clear-btn');
 
+    if (statusRow) statusRow.classList.remove('is-idle');
     if (statusText) {
         statusText.textContent = sfText('searchFilters.channelSearchProgress', 'Checked {checked} uploads · {matched} match', {
             checked: state.checkedCount,
@@ -11432,7 +11580,7 @@ function renderChannelVideosSearchResults(state) {
 }
 
 function clearChannelVideosSearch() {
-    ftChannelSearchActiveToken += 1;
+    cancelChannelVideosSearchScan();
     ftChannelSearchState = null;
     const resultsEl = document.getElementById(FT_CHANNEL_SEARCH_RESULTS_ID);
     if (resultsEl) {
@@ -11443,10 +11591,16 @@ function clearChannelVideosSearch() {
     if (bar) {
         const input = bar.querySelector('.ft-cs-input');
         const statusRow = bar.querySelector('.ft-cs-status');
+        const statusText = bar.querySelector('.ft-cs-status-text');
         const clearBtn = bar.querySelector('.ft-cs-clear-btn');
+        const stopBtn = bar.querySelector('.ft-cs-stop-btn');
+        const keepBtn = bar.querySelector('.ft-cs-keep-btn');
         if (input) input.value = '';
-        if (statusRow) statusRow.hidden = true;
+        if (statusText) statusText.textContent = '';
+        if (statusRow) statusRow.classList.add('is-idle');
         if (clearBtn) clearBtn.hidden = true;
+        if (stopBtn) stopBtn.hidden = true;
+        if (keepBtn) keepBtn.hidden = true;
     }
     const grid = document.querySelector('ytd-browse ytd-rich-grid-renderer #contents');
     if (grid) grid.style.display = '';
@@ -11459,7 +11613,7 @@ async function runChannelVideosSearch(rawQuery, settings, { continueExisting = f
     const trimmed = String(rawQuery || '').trim();
     const liveSettings = settings || window.currentSettings || {};
     const hideShorts = Boolean(liveSettings.hideAllShorts || liveSettings.hideShorts);
-    const signedIn = detectSearchSignInState() !== false;
+    const signedIn = !isChildSearchProfile(liveSettings) && detectSearchSignInState() !== false;
     const parsed = engine?.parseSearchShortcuts ? engine.parseSearchShortcuts(trimmed) : { cleanQuery: trimmed, hasShortcuts: false, shortcuts: [] };
     const merged = engine?.mergeSearchShortcuts
         ? engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn })
@@ -11472,7 +11626,10 @@ async function runChannelVideosSearch(rawQuery, settings, { continueExisting = f
         return;
     }
 
-    const token = ++ftChannelSearchActiveToken;
+    cancelChannelVideosSearchScan();
+    const token = ftChannelSearchActiveToken;
+    const abortController = typeof AbortController === 'function' ? new AbortController() : null;
+    ftChannelSearchAbortController = abortController;
     const nowMs = Date.now();
     const channelName = (document.querySelector('ytd-channel-name #text, yt-page-header-view-model h1')?.textContent || '').trim();
     const { browseId } = getChannelVideosInitialBrowseInfo();
@@ -11497,7 +11654,7 @@ async function runChannelVideosSearch(rawQuery, settings, { continueExisting = f
     }
 
     const statusRow = bar.querySelector('.ft-cs-status');
-    if (statusRow) statusRow.hidden = false;
+    if (statusRow) statusRow.classList.remove('is-idle');
     const grid = document.querySelector('ytd-browse ytd-rich-grid-renderer #contents');
     if (grid) grid.style.display = 'none';
 
@@ -11537,7 +11694,8 @@ async function runChannelVideosSearch(rawQuery, settings, { continueExisting = f
             if (token !== ftChannelSearchActiveToken) return;
             const json = await fetchChannelUploadsBrowsePage({
                 browseId,
-                continuation: state.pagesScanned === 0 && !continueExisting ? null : state.continuationToken
+                continuation: state.pagesScanned === 0 && !continueExisting ? null : state.continuationToken,
+                signal: abortController ? abortController.signal : undefined
             });
             if (token !== ftChannelSearchActiveToken) return;
             if (!json) {
@@ -11552,11 +11710,16 @@ async function runChannelVideosSearch(rawQuery, settings, { continueExisting = f
             renderChannelVideosSearchResults(state);
             if (!state.continuationToken) break;
         }
-    } catch (_) {
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        if (token !== ftChannelSearchActiveToken) return;
         if (state.pagesScanned === 0) ingestItems(readChannelUploadsFromDom(engine, nowMs));
         state.continuationToken = null;
     } finally {
         if (token === ftChannelSearchActiveToken) {
+            if (ftChannelSearchAbortController === abortController) {
+                ftChannelSearchAbortController = null;
+            }
             state.running = false;
             renderChannelVideosSearchResults(state);
         }
@@ -11568,7 +11731,7 @@ function ensureChannelVideosSearchUi(settings) {
     const existingBar = document.getElementById(FT_CHANNEL_SEARCH_BAR_ID);
     const existingResults = document.getElementById(FT_CHANNEL_SEARCH_RESULTS_ID);
     if (!isChannelVideosPath(path)) {
-        if (ftChannelSearchState) clearChannelVideosSearch();
+        if (ftChannelSearchState || ftChannelSearchAbortController) clearChannelVideosSearch();
         if (existingBar) existingBar.remove();
         if (existingResults) existingResults.remove();
         return;
@@ -11591,6 +11754,9 @@ function ensureChannelVideosSearchUi(settings) {
     const docDir = document.documentElement?.getAttribute('dir') || document.dir || 'ltr';
     bar.setAttribute('dir', docDir);
 
+    const controlsRow = document.createElement('div');
+    controlsRow.className = 'ft-cs-controls';
+
     const input = document.createElement('input');
     input.type = 'search';
     input.className = 'ft-cs-input';
@@ -11609,16 +11775,18 @@ function ensureChannelVideosSearchUi(settings) {
     clearBtn.hidden = true;
     clearBtn.addEventListener('click', () => clearChannelVideosSearch());
 
+    controlsRow.append(input, submitBtn, clearBtn);
+
     const statusRow = document.createElement('div');
-    statusRow.className = 'ft-cs-status';
+    statusRow.className = 'ft-cs-status is-idle';
     statusRow.setAttribute('role', 'status');
     statusRow.setAttribute('aria-live', 'polite');
-    statusRow.hidden = true;
 
     const statusText = document.createElement('span');
     statusText.className = 'ft-cs-status-text';
 
     const statusActions = document.createElement('div');
+    statusActions.className = 'ft-cs-status-actions';
     const stopBtn = document.createElement('button');
     stopBtn.type = 'button';
     stopBtn.className = 'ft-cs-btn ft-cs-stop-btn';
@@ -11626,8 +11794,7 @@ function ensureChannelVideosSearchUi(settings) {
     stopBtn.hidden = true;
     stopBtn.addEventListener('click', () => {
         if (ftChannelSearchState) {
-            ftChannelSearchActiveToken += 1;
-            ftChannelSearchState.running = false;
+            cancelChannelVideosSearchScan();
             renderChannelVideosSearchResults(ftChannelSearchState);
         }
     });
@@ -11645,7 +11812,7 @@ function ensureChannelVideosSearchUi(settings) {
 
     statusActions.append(stopBtn, keepBtn);
     statusRow.append(statusText, statusActions);
-    bar.append(input, submitBtn, clearBtn, statusRow);
+    bar.append(controlsRow, statusRow);
 
     bar.addEventListener('submit', event => {
         event.preventDefault();

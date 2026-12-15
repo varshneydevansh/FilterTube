@@ -546,7 +546,13 @@
      */
     function coveringUploadWindow(raw, nowMs) {
         const s = normalize(raw);
-        if (!s.enabled || s.datePreset !== 'custom' || s.publishedAfterMs === null) return 'any';
+        if (!s.enabled) return 'any';
+        if (s.datePreset === 'hour') return 'hour';
+        if (s.datePreset === 'today') return 'day';
+        if (s.datePreset === 'week') return 'week';
+        if (s.datePreset === 'month') return 'month';
+        if (s.datePreset === 'year') return 'year';
+        if (s.datePreset !== 'custom' || s.publishedAfterMs === null) return 'any';
         const now = num(nowMs) ?? Date.now();
         const ageMs = now - s.publishedAfterMs;
         if (ageMs <= HOUR) return 'hour';
@@ -918,14 +924,17 @@
             next.publishedAfterMs = null;
             next.publishedBeforeMs = null;
             next.uploaded = 'any';
+            delete next.sp;
         }
         if (kinds.has('MIN_DURATION')) {
             next.durationMinSeconds = parsed.filters.durationMinSeconds;
             next.length = 'any';
+            delete next.sp;
         }
         if (kinds.has('MAX_DURATION')) {
             next.durationMaxSeconds = parsed.filters.durationMaxSeconds;
             next.length = 'any';
+            delete next.sp;
         }
         if (kinds.has('MIN_VIEWS')) {
             next.viewsMin = parsed.filters.viewsMin;
