@@ -8814,7 +8814,113 @@ function installFilterTubeRoutineConsoleGate() {
 // requested; a card waits as pending and is never hidden before its data lands.
 const SEARCH_FILTER_PENDING_ATTR = 'data-filtertube-pending-search-meta';
 const SEARCH_FILTER_HIDDEN_ATTR = 'data-filtertube-search-filter-hidden';
-const SEARCH_FILTER_EXACT_KEYS = ['enabled', 'datePreset', 'publishedAfterMs', 'publishedBeforeMs', 'viewsPerDayMin', 'viewsPerDayMax', 'likesMin', 'likesMax', 'watchedMode', 'subscriptionsOnly', 'channelInclude'];
+const SEARCH_FILTER_EXACT_KEYS = ['enabled', 'datePreset', 'publishedAfterMs', 'publishedBeforeMs', 'viewsPerDayMin', 'viewsPerDayMax', 'likesMin', 'likesMax', 'watchedMode', 'subscriptionsOnly', 'channelInclude', 'librarySource'];
+
+// "Search in" id sources. Read from the signed-in account's own pages on this
+// same origin (history feed, WL and LL playlists), kept in memory for this tab.
+// A child profile never reads them: the browser keeps no per-profile lists.
+const FT_SEARCH_LIBRARY_BROWSE_IDS = { history: 'FEhistory', later: 'VLWL', likes: 'VLLL' };
+const FT_SEARCH_LIBRARY_MAX_PAGES = { history: 5, later: 10, likes: 10 };
+const FT_SEARCH_LIBRARY_TTL_MS = { history: 2 * 60 * 1000, later: 10 * 60 * 1000, likes: 6 * 60 * 60 * 1000 };
+const ftSearchLibraryCache = new Map();
+
+function extractSearchLibraryPage(json) {
+    const ids = new Set();
+    let continuationToken = null;
+    const walk = (node, depth) => {
+        if (!node || typeof node !== 'object' || depth > 32) return;
+        if (Array.isArray(node)) {
+            node.forEach(item => walk(item, depth + 1));
+            return;
+        }
+        if (isAdBrowseNode(node)) return;
+        if (typeof node.videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(node.videoId)) ids.add(node.videoId);
+        const lockup = node.lockupViewModel;
+        if (lockup && typeof lockup.contentId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(lockup.contentId)
+            && (!lockup.contentType || /VIDEO/.test(String(lockup.contentType)))) {
+            ids.add(lockup.contentId);
+        }
+        const token = node.continuationCommand?.token;
+        if (typeof token === 'string' && token && !continuationToken) continuationToken = token;
+        for (const k of Object.keys(node)) {
+            if (FT_AD_BROWSE_KEYS.has(k)) continue;
+            const child = node[k];
+            if (child && typeof child === 'object') walk(child, depth + 1);
+        }
+    };
+    walk(json, 0);
+    return { ids, continuationToken };
+}
+
+async function fetchSearchLibraryBrowsePage({ browseId, continuation }) {
+    const cfg = typeof window.ytcfg?.get === 'function' ? window.ytcfg : null;
+    const context = cfg?.get?.('INNERTUBE_CONTEXT') || {
+        client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: document.documentElement?.lang || 'en' }
+    };
+    const body = continuation ? { context, continuation } : { context, browseId };
+    const apiKey = cfg?.get?.('INNERTUBE_API_KEY') || '';
+    const url = apiKey
+        ? `/youtubei/v1/browse?key=${encodeURIComponent(apiKey)}&prettyPrint=false`
+        : '/youtubei/v1/browse?prettyPrint=false';
+    const resp = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (!resp.ok) return null;
+    return resp.json();
+}
+
+/**
+ * Returns { status, ids } for a "Search in" scope without waiting. status is
+ * ready | loading | unavailable | signed_out | child. Only ready filters;
+ * every other state shows results unfiltered with a short note.
+ */
+function getSearchLibraryState(source, settings, onLoaded) {
+    const engine = window.FilterTubeSearchFilters;
+    const clean = engine?.librarySourceOf ? engine.librarySourceOf(source) : null;
+    if (!clean) return { status: 'unavailable', ids: null };
+    if (isChildSearchProfile(settings || window.currentSettings)) return { status: 'child', ids: null };
+    if (detectSearchSignInState() === false) return { status: 'signed_out', ids: null };
+    const cached = ftSearchLibraryCache.get(clean);
+    const now = Date.now();
+    if (cached && cached.status === 'loading') return cached;
+    if (cached && now - cached.fetchedAt < FT_SEARCH_LIBRARY_TTL_MS[clean]) return cached;
+    const loading = { status: 'loading', ids: cached?.ids || null, fetchedAt: now };
+    ftSearchLibraryCache.set(clean, loading);
+    (async () => {
+        const ids = new Set();
+        let continuation = null;
+        let ok = false;
+        try {
+            for (let page = 0; page < FT_SEARCH_LIBRARY_MAX_PAGES[clean]; page += 1) {
+                const json = await fetchSearchLibraryBrowsePage({ browseId: FT_SEARCH_LIBRARY_BROWSE_IDS[clean], continuation });
+                if (!json) break;
+                ok = true;
+                const result = extractSearchLibraryPage(json);
+                result.ids.forEach(id => ids.add(id));
+                if (!result.continuationToken || result.continuationToken === continuation) break;
+                continuation = result.continuationToken;
+            }
+        } catch (_) { }
+        // An empty or unreadable list can't be told apart from a page we failed to parse,
+        // so it never hides every result.
+        ftSearchLibraryCache.set(clean, ok && ids.size > 0
+            ? { status: 'ready', ids, fetchedAt: Date.now() }
+            : { status: 'unavailable', ids: null, fetchedAt: Date.now() });
+        if (typeof onLoaded === 'function') onLoaded();
+    })();
+    return loading;
+}
+
+function searchLibraryNoteFor(status) {
+    if (status === 'loading') return sfText('searchFilters.searchInLoading', 'Loading your list…');
+    if (status === 'signed_out') return sfText('searchFilters.searchInSignedOut', 'Sign in to search this list. Showing all results.');
+    if (status === 'child') return sfText('searchFilters.searchInChildProfile', 'Search in isn’t available on this profile. Showing all results.');
+    if (status === 'unavailable') return sfText('searchFilters.searchInUnavailable', 'Couldn’t read this list. Showing all results.');
+    return '';
+}
 
 const FT_SEARCH_SCAN_DEFAULT_LIMIT = 8;
 let ftSearchScanUrl = '';
@@ -8924,6 +9030,16 @@ function applySearchFilterExactData(settings) {
     const needsWatched = Boolean(normFilters?.enabled && normFilters.watchedMode && normFilters.watchedMode !== 'all');
     const needsSubs = Boolean(normFilters?.enabled && normFilters.subscriptionsOnly === true);
     const needsChannelInclude = Boolean(normFilters?.enabled && normFilters.channelInclude);
+    const needsLibrary = Boolean(normFilters?.enabled && normFilters.librarySource);
+    let libraryState = null;
+    let libraryNote = '';
+    if (needsLibrary && path === '/results') {
+        libraryState = getSearchLibraryState(normFilters.librarySource, settings, () => {
+            applySearchFilterExactData(window.currentSettings || settings);
+        });
+        libraryNote = libraryState.status === 'ready' ? '' : searchLibraryNoteFor(libraryState.status);
+    }
+    const libraryIds = libraryState && libraryState.status === 'ready' && libraryState.ids instanceof Set ? libraryState.ids : null;
     let followingEmptyReason = null;
     let followingLoading = false;
     if (needsSubs && path === '/results') {
@@ -8953,7 +9069,7 @@ function applySearchFilterExactData(settings) {
             }
         }
     }
-    const active = !!engine && path === '/results' && (engine.needsExactDate(raw) || engine.needsLikes(raw) || needsWatched || needsSubs || needsChannelInclude);
+    const active = !!engine && path === '/results' && (engine.needsExactDate(raw) || engine.needsLikes(raw) || needsWatched || needsSubs || needsChannelInclude || needsLibrary);
     if (!active || followingEmptyReason) {
         cards.forEach(card => {
             card.removeAttribute(SEARCH_FILTER_PENDING_ATTR);
@@ -8976,6 +9092,7 @@ function applySearchFilterExactData(settings) {
             pagesScanned: scanStats.pages,
             followingEmptyReason,
             followingLoading,
+            libraryNote,
             settings
         });
         return;
@@ -9025,6 +9142,7 @@ function applySearchFilterExactData(settings) {
             percentDurationWatched: domWatchedPct,
             watched: domWatchedPct !== null ? domWatchedPct > 0 : null,
             isSubscribed,
+            inLibrary: libraryIds ? libraryIds.has(videoId) : null,
             channelName: cardIdentity?.channelName || '',
             channelHandle: cardIdentity?.channelHandle || '',
             channelId: cardIdentity?.channelId || ''
@@ -9069,6 +9187,7 @@ function applySearchFilterExactData(settings) {
         pagesScanned: Math.max(scanStats.pages, totalCards > 0 ? 1 : 0),
         followingEmptyReason,
         followingLoading,
+        libraryNote,
         settings
     });
 }
@@ -9111,11 +9230,12 @@ function updateSearchFiltersStatusBanner({
     pagesScanned = 0,
     followingEmptyReason = null,
     followingLoading = false,
+    libraryNote = '',
     settings = null
 }) {
     const existing = document.getElementById(FT_SEARCH_FILTERS_BANNER_ID);
     const showNoResults = (totalCards > 0 || checkedCount > 0) && visibleCards === 0;
-    if (!active || (!followingEmptyReason && !followingLoading && pendingCount === 0 && !showNoResults && moreHiddenCount === 0)) {
+    if (!active || (!libraryNote && !followingEmptyReason && !followingLoading && pendingCount === 0 && !showNoResults && moreHiddenCount === 0)) {
         if (existing) existing.remove();
         return;
     }
@@ -9159,6 +9279,8 @@ function updateSearchFiltersStatusBanner({
     } else if (followingLoading) {
         msg.textContent = sfText('searchFilters.scanChecking', 'Checking results…');
         banner.appendChild(msg);
+    } else if (libraryNote && pendingCount === 0 && !showNoResults && moreHiddenCount === 0) {
+        // Only the "Search in" note below.
     } else if (pendingCount > 0) {
         msg.textContent = sfText('searchFilters.stateLoading', 'Loading exact dates… ({count} left)', { count: pendingCount });
         banner.appendChild(msg);
@@ -9228,6 +9350,12 @@ function updateSearchFiltersStatusBanner({
         });
         btnGroup.appendChild(resetBtn);
         banner.append(msg, btnGroup);
+    }
+    if (libraryNote) {
+        const note = document.createElement('span');
+        note.className = 'ft-sf-banner-note';
+        note.textContent = libraryNote;
+        banner.prepend(note);
     }
     if (!existing) host.prepend(banner);
 }
@@ -9573,6 +9701,10 @@ function injectSearchFiltersUiStyles() {
             color: var(--ft-sf-ink);
             font-size: 13px;
             font-weight: 500;
+        }
+        .ft-sf-banner-note {
+            flex-basis: 100%;
+            color: var(--ft-sf-muted, inherit);
         }
         .ft-sf-banner-actions {
             display: inline-flex;
@@ -10344,11 +10476,19 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             ['hide_watched', sfText('searchFilters.watchedHide', 'Hide watched')]
         ]);
 
+        // Search in: keep only videos already in one of your lists. Likes needs sign-in.
+        const librarySeg = makeSegmented('ft-sf-library', sfText('searchFilters.searchIn', 'Search in'), [
+            ['any', sfText('searchFilters.searchInAny', 'Anywhere')],
+            ['history', sfText('searchFilters.searchInHistory', 'History')],
+            ['likes', sfText('searchFilters.searchInLikes', 'Likes')],
+            ['later', sfText('searchFilters.searchInLater', 'Watch later')]
+        ]);
+
         // Chip-based word lists
         const titleInclude = makeWordChipInput('ft-sf-title-inc', sfText('searchFilters.titleInclude', 'Title must include'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
         const titleExclude = makeWordChipInput('ft-sf-title-exc', sfText('searchFilters.titleExclude', 'Title must exclude'), sfText('searchFilters.wordChipPlaceholder', 'Type word and press Enter'));
 
-        videosPanel.append(sortRow, shortsSeg.box, watchedSeg.box, durWrap, viewsWrap, vpdWrap, titleInclude.box, titleExclude.box);
+        videosPanel.append(sortRow, shortsSeg.box, watchedSeg.box, librarySeg.box, durWrap, viewsWrap, vpdWrap, titleInclude.box, titleExclude.box);
 
         // Channels tab controls
         const subsSeg = makeSegmented('ft-sf-subs', sfText('searchFilters.following', 'Following'), [
@@ -10381,6 +10521,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             if (titleExclude.box.querySelectorAll('.ft-sf-word-chip').length > 0) vCount += 1;
             if (shortsSeg.getValue() !== 'all') vCount += 1;
             if (watchedSeg.getValue() !== 'all') vCount += 1;
+            if (librarySeg.getValue() !== 'any') vCount += 1;
             if (sortBy.sel.value !== 'relevance') vCount += 1;
 
             let cCount = 0;
@@ -10632,6 +10773,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
                 publishedBeforeMs: beforeMs,
                 shortsMode: liveHideShorts && chosenShorts === 'only' ? 'all' : chosenShorts,
                 watchedMode: watchedSeg.getValue(),
+                librarySource: librarySeg.getValue() !== 'any' ? librarySeg.getValue() : null,
                 subscriptionsOnly: subsSeg.getValue() === 'only',
                 channelInclude: channelIncludeInput.inp.value.trim(),
                 verifiedMode: verifiedSeg.getValue(),
@@ -10715,7 +10857,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         panel._ftRefs = {
             resultType, advLength, advOrder, featuresGrid,
             setSelectedDatePreset, dateFrom, dateTo, dateError,
-            sortBy, sortDir, shortsSeg, watchedSeg, subsSeg, channelIncludeInput, verifiedSeg,
+            sortBy, sortDir, shortsSeg, watchedSeg, librarySeg, subsSeg, channelIncludeInput, verifiedSeg,
             durMin, durMax, durError, viewsMin, viewsMax, viewsError, vpdMin, vpdMax, vpdError,
             titleInclude, titleExclude, excludeChannels,
             syncVideoOnlyControls, updateLiveTabBadges
@@ -10755,6 +10897,18 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
         const shortsOnlyBtn = refs.shortsSeg.buttons.get('only');
         if (shortsOnlyBtn) {
             shortsOnlyBtn.disabled = hideShorts;
+        }
+        // Likes reads the signed-in account, so it is off when signed out and on child profiles.
+        const likesSignedIn = !isChildSearchProfile(settings || window.currentSettings) && detectSearchSignInState() !== false;
+        const likesBtn = refs.librarySeg ? refs.librarySeg.buttons.get('likes') : null;
+        if (likesBtn) {
+            likesBtn.disabled = !likesSignedIn;
+            if (likesSignedIn) {
+                likesBtn.removeAttribute('title');
+            } else {
+                likesBtn.title = sfText('searchFilters.searchInLikesNeedsSignIn', 'Sign in to search your likes.');
+                if (refs.librarySeg.getValue() === 'likes') refs.librarySeg.setValue('any');
+            }
         }
 
         // Render localized removable active chips (never leaking synthetic covering upload windows)
@@ -10874,6 +11028,18 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
                 localPatch: { watchedMode: 'all' }
             });
         }
+        if (current.librarySource) {
+            const sourceLabels = {
+                history: sfText('searchFilters.searchInHistory', 'History'),
+                likes: sfText('searchFilters.searchInLikes', 'Likes'),
+                later: sfText('searchFilters.searchInLater', 'Watch later')
+            };
+            chips.push({
+                label: sfText('searchFilters.chipSearchIn', 'In: {source}', { source: sourceLabels[current.librarySource] || current.librarySource }),
+                localPatch: { librarySource: null },
+                shortcutKinds: ['LIBRARY_SOURCE']
+            });
+        }
         if (current.verifiedMode === 'only') {
             chips.push({ label: sfText('searchFilters.verifiedOnly', 'Verified only'), localPatch: { verifiedMode: 'either' } });
         } else if (current.verifiedMode === 'hide') {
@@ -10958,6 +11124,11 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             refs.sortDir.sel.value = current.sortAscending ? 'asc' : 'desc';
             refs.shortsSeg.setValue(hideShorts && current.shortsMode === 'only' ? 'all' : (current.shortsMode || 'all'));
             refs.watchedSeg.setValue(current.watchedMode || 'all');
+            if (refs.librarySeg) {
+                const lib = current.librarySource || 'any';
+                const libBtn = refs.librarySeg.buttons.get(lib);
+                refs.librarySeg.setValue(libBtn && libBtn.disabled ? 'any' : lib);
+            }
             refs.subsSeg.setValue(current.subscriptionsOnly ? 'only' : 'all');
             if (refs.channelIncludeInput) refs.channelIncludeInput.inp.value = current.channelInclude || '';
             refs.verifiedSeg.setValue(current.verifiedMode || 'either');
@@ -11139,7 +11310,7 @@ function syncSearchQueryShortcuts(settings) {
         const liveSettings = settings || window.currentSettings || {};
         const hideShorts = Boolean(liveSettings.hideAllShorts || liveSettings.hideShorts);
         const signedIn = !isChildSearchProfile(liveSettings) && detectSearchSignInState() !== false;
-        const merged = engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn });
+        const merged = engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn, childProfile: isChildSearchProfile(liveSettings) });
         if (window.currentSettings && typeof window.currentSettings === 'object') {
             window.currentSettings.searchFilters = merged.searchFilters;
         }
@@ -11167,7 +11338,7 @@ function installSearchShortcutFormHook() {
         const liveSettings = window.currentSettings || {};
         const hideShorts = Boolean(liveSettings.hideAllShorts || liveSettings.hideShorts);
         const signedIn = !isChildSearchProfile(liveSettings) && detectSearchSignInState() !== false;
-        const merged = engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn });
+        const merged = engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn, childProfile: isChildSearchProfile(liveSettings) });
         if (window.currentSettings && typeof window.currentSettings === 'object') {
             window.currentSettings.searchFilters = merged.searchFilters;
         }
@@ -11616,7 +11787,7 @@ async function runChannelVideosSearch(rawQuery, settings, { continueExisting = f
     const signedIn = !isChildSearchProfile(liveSettings) && detectSearchSignInState() !== false;
     const parsed = engine?.parseSearchShortcuts ? engine.parseSearchShortcuts(trimmed) : { cleanQuery: trimmed, hasShortcuts: false, shortcuts: [] };
     const merged = engine?.mergeSearchShortcuts
-        ? engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn })
+        ? engine.mergeSearchShortcuts(liveSettings.searchFilters, parsed, { hideShorts, signedIn, childProfile: isChildSearchProfile(liveSettings) })
         : { searchFilters: liveSettings.searchFilters || null };
     const activeFilters = merged.searchFilters;
     const queryTerms = (parsed.cleanQuery || '').toLowerCase().split(/\s+/).filter(Boolean);

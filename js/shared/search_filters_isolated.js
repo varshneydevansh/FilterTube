@@ -39,6 +39,10 @@
         'likesMin', 'likesMax'
     ];
     const LIST_KEYS = ['titleInclude', 'titleExclude', 'descriptionInclude', 'descriptionExclude', 'excludeChannelKeywords'];
+    // "Search in": keep only results already in one of the profile's lists.
+    // Same JSON key and values as Android's NativeMainSearchLibrarySource.
+    const LIBRARY_SOURCES = ['history', 'likes', 'later'];
+    const LIBRARY_SOURCES_NEEDING_ACCOUNT = ['likes'];
 
     function num(value) {
         const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
@@ -60,6 +64,28 @@
         return allowed.includes(value) ? value : fallback;
     }
 
+    /** "history" | "likes" | "later", or null for anything else. */
+    function librarySourceOf(value) {
+        const key = typeof value === 'string' ? value.trim().toLowerCase() : '';
+        return LIBRARY_SOURCES.includes(key) ? key : null;
+    }
+
+    function librarySourceNeedsAccount(value) {
+        return LIBRARY_SOURCES_NEEDING_ACCOUNT.includes(librarySourceOf(value));
+    }
+
+    /**
+     * Drops a scope this profile can't use: Likes needs a signed-in account and
+     * is never available on a child profile (same rule as Following).
+     */
+    function librarySourceForProfile(value, opts) {
+        const source = librarySourceOf(value);
+        if (!source) return null;
+        const o = opts && typeof opts === 'object' ? opts : {};
+        if (librarySourceNeedsAccount(source) && (o.signedIn === false || o.childProfile === true)) return null;
+        return source;
+    }
+
     /** Normalizes stored settings. Keys this build does not know are kept. */
     function normalize(raw, opts) {
         const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -75,6 +101,12 @@
         out.verifiedMode = pick(src.verifiedMode, VERIFIED_MODES, 'either');
         out.sortBy = pick(src.sortBy, SORT_KEYS, 'relevance');
         out.sortAscending = src.sortAscending === true;
+        const library = librarySourceOf(src.librarySource);
+        if (library) {
+            out.librarySource = library;
+        } else {
+            delete out.librarySource;
+        }
         if (hasAdvancedKeys(src)) {
             const adv = fromCanonicalJson(src, opts);
             out.resultType = adv.resultType;
@@ -99,7 +131,7 @@
         if (s.datePreset !== 'any' && (s.datePreset !== 'custom' || s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
-        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || Boolean(s.channelInclude) || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
+        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || Boolean(s.channelInclude) || s.verifiedMode !== 'either' || s.sortBy !== 'relevance' || Boolean(s.librarySource);
     }
 
     /** Date, views-per-day or a date/views-per-day sort is on. */
@@ -154,6 +186,8 @@
             if (s.watchedMode === 'hide_watched' && (pct !== null ? pct >= 80 : record.watched === true)) return 'watched';
         }
         if (s.subscriptionsOnly && record.isSubscribed === false) return 'subscriptions';
+        // inLibrary is null while the list loads or can't be read: never hide on that.
+        if (s.librarySource && record.inLibrary === false) return 'library';
 
         // An approximate date ("3 days ago") never hides a result on its own.
         const published = record.publishedExact === false ? null : num(record.publishedAtMs);
@@ -663,6 +697,7 @@
         if (s.shortsMode !== 'all') videos += 1;
         if (s.watchedMode !== 'all') videos += 1;
         if (s.sortBy !== 'relevance') videos += 1;
+        if (s.librarySource) videos += 1;
         if (s.subscriptionsOnly) channels += 1;
         if (s.channelInclude) channels += 1;
         if (s.excludeChannelKeywords.length > 0) channels += 1;
@@ -677,7 +712,7 @@
         if (s.datePreset === 'custom' && (s.publishedAfterMs !== null || s.publishedBeforeMs !== null)) return true;
         if (NUMBER_KEYS.slice(2).some(key => s[key] !== null)) return true;
         if (LIST_KEYS.some(key => s[key].length > 0)) return true;
-        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || Boolean(s.channelInclude) || s.verifiedMode !== 'either' || s.sortBy !== 'relevance';
+        return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || Boolean(s.channelInclude) || s.verifiedMode !== 'either' || s.sortBy !== 'relevance' || Boolean(s.librarySource);
     }
 
     function clearMoreFilters(raw, opts) {
@@ -743,6 +778,12 @@
     var SHORTCUT_CHANNEL_RE = /^@([A-Za-z0-9._-]{2,64})$/;
     var SHORTCUT_FOLLOWING_RE = /^in:(subs|following)$/i;
     var SHORTCUT_UNWATCHED_RE = /^unwatched$/i;
+    var SHORTCUT_LIBRARY_RE = /^in:(history|watched|likes|liked|later|watchlater|wl)$/i;
+    var SHORTCUT_LIBRARY_ALIASES = {
+        history: 'history', watched: 'history',
+        likes: 'likes', liked: 'likes',
+        later: 'later', watchlater: 'later', wl: 'later'
+    };
 
     function tokenizeSearchQuery(input) {
         const tokens = [];
@@ -781,7 +822,7 @@
 
     /**
      * Parses typed search-box shortcuts (<20m, >10m, >100k, date:week|month|year,
-     * @channel, in:subs, unwatched) while keeping quoted phrases verbatim.
+     * @channel, in:subs, unwatched, in:history|likes|later) while keeping quoted phrases verbatim.
      */
     function parseSearchShortcuts(rawQuery) {
         const trimmed = typeof rawQuery === 'string' ? rawQuery.trim() : '';
@@ -858,6 +899,12 @@
                 shortcuts.push({ kind: 'UNWATCHED', rawToken: token });
                 continue;
             }
+            const libMatch = SHORTCUT_LIBRARY_RE.exec(token);
+            if (libMatch) {
+                patch.librarySource = SHORTCUT_LIBRARY_ALIASES[libMatch[1].toLowerCase()];
+                shortcuts.push({ kind: 'LIBRARY_SOURCE', rawToken: token });
+                continue;
+            }
             keptTokens.push(token);
         }
         const cleanQuery = keptTokens.join(' ').trim();
@@ -906,10 +953,12 @@
         const options = opts && typeof opts === 'object' ? opts : {};
         const hideShorts = Boolean(options.hideShorts);
         const signedIn = options.signedIn !== false;
+        const profileOpts = { signedIn, childProfile: options.childProfile === true };
         const parsed = parsedInput && typeof parsedInput === 'object' && Array.isArray(parsedInput.shortcuts)
             ? parsedInput
             : parseSearchShortcuts(typeof parsedInput === 'string' ? parsedInput : '');
         const base = normalize(existingFilters, { hideShorts });
+        if (base.librarySource && !librarySourceForProfile(base.librarySource, profileOpts)) delete base.librarySource;
         if (!parsed.hasShortcuts) {
             return {
                 query: parsed.rawQuery.trim(),
@@ -951,6 +1000,11 @@
         if (kinds.has('UNWATCHED') && signedIn) {
             next.watchedMode = 'unwatched';
         }
+        if (kinds.has('LIBRARY_SOURCE')) {
+            // A typed scope replaces a remembered one; Likes is ignored where it can't work.
+            const typed = librarySourceForProfile(parsed.filters.librarySource, profileOpts);
+            if (typed) next.librarySource = typed;
+        }
         if (hideShorts && next.shortsMode === 'only') {
             next.shortsMode = 'all';
         }
@@ -963,7 +1017,8 @@
     }
 
     const api = {
-        SHORTS_MODES, WATCHED_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS,
+        SHORTS_MODES, WATCHED_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS, LIBRARY_SOURCES,
+        librarySourceOf, librarySourceNeedsAccount, librarySourceForProfile,
         RESULT_TYPES, UPLOADED_OPTIONS, LENGTH_OPTIONS, FEATURE_OPTIONS, ORDER_OPTIONS, FEATURE_FIELD_NUMBERS,
         normalize, isActive, matches, rejectReason, order, viewsPerDay,
         needsExactDate, needsLikes, isPending,
