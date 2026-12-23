@@ -891,10 +891,28 @@
     }
 
     /**
+     * StudyChildReport.ScrollBattleSummary: today's short videos and the streak. `todayShortVideos` is left
+     * out when the day was not counted, so a parent sees "Not counted" and never a false 0.
+     */
+    function normalizeScrollBattle(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !DAY_KEY.test(text(raw.date))) return null;
+        const whole = value => Math.max(0, Math.trunc(Number(value) || 0));
+        const { todayShortVideos, ...rest } = raw;
+        const streakDays = whole(raw.streakDays);
+        return {
+            ...rest,
+            ...(typeof todayShortVideos === 'number' && Number.isFinite(todayShortVideos) ? { todayShortVideos: whole(todayShortVideos) } : {}),
+            streakDays,
+            bestStreakDays: Math.max(streakDays, whole(raw.bestStreakDays)),
+            streakPaused: raw.streakPaused === true && streakDays > 0
+        };
+    }
+
+    /**
      * StudyChildReport.toJson: totals only (minutes per day this week, never titles), the child's time
      * requests and when a parent's lock ends. The extension keeps no per-channel time, so `channels` is empty.
      */
-    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], appControlsRequests = [], appControlsUsage = [], appGroups = [], streaks = [], lockEndsAt = null, appControlsAccessibilityOffAt = null, accessibilityOffPeriods = [] }) {
+    function reportJson({ childProfileId, generatedAt, dayMinutes = {}, requests = [], appControlsRequests = [], appControlsUsage = [], appGroups = [], streaks = [], scrollBattle = null, lockEndsAt = null, appControlsAccessibilityOffAt = null, accessibilityOffPeriods = [] }) {
         const days = {};
         for (const [day, minutes] of Object.entries(dayMinutes && typeof dayMinutes === 'object' ? dayMinutes : {})) {
             const value = Math.max(0, Math.min(24 * 60, Math.trunc(Number(minutes) || 0)));
@@ -911,6 +929,8 @@
         if (normalizedGroups.length) out.appGroups = normalizedGroups;
         const normalizedStreaks = (Array.isArray(streaks) ? streaks : []).filter(s => s && typeof s === 'object').slice(0, 24);
         if (normalizedStreaks.length) out.streaks = normalizedStreaks;
+        const battle = normalizeScrollBattle(scrollBattle);
+        if (battle) out.scrollBattle = battle;
         if (Number.isFinite(lockEndsAt)) out.lockEndsAt = lockEndsAt;
         const cleanPeriods = normalizeAccessibilityOffPeriods(accessibilityOffPeriods);
         const effectiveOffAt = (Number.isFinite(appControlsAccessibilityOffAt) && appControlsAccessibilityOffAt > 0)
@@ -953,6 +973,8 @@
             appControlsAccessibilityOffAt: effectiveOffAt, accessibilityOffPeriods };
         if (appGroups.length) out.appGroups = appGroups.slice(0, 24);
         if (streaks.length) out.streaks = streaks.slice(0, 24);
+        const battle = normalizeScrollBattle(json.scrollBattle);
+        if (battle) out.scrollBattle = battle;
         return out;
     }
 

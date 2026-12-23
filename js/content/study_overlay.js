@@ -692,7 +692,7 @@
             else if (message?.action === 'FilterTube_ApplySettings' && message.settings) {
                 if ('study' in message.settings) setState(message.settings.study);
                 if ('appControls' in message.settings) applyAppControlsOverlayFromSettings(message.settings);
-            }
+            } else if (message?.action === 'FilterTube_WebControlsDecision') setBackgroundDecision(message);
         }
 
         const APP_CONTROLS_OVERLAY_ID = 'filtertube-appcontrols-overlay';
@@ -703,6 +703,21 @@
         let appControlsUsageTarget = '';
         let appControlsAskBusy = false;
         let appControlsOpenReasonEnabled = true;
+        // The background keeps the day's short-video count (this page forgets it on reload), so its answer
+        // for the address on screen stays in force when the page's own check finds nothing.
+        let backgroundDecision = null;
+
+        function setBackgroundDecision({ url, decision } = {}) {
+            const before = backgroundBlock();
+            backgroundDecision = decision?.blocked === true ? { url: String(url || ''), decision } : null;
+            const after = backgroundBlock();
+            if (after) renderAppControlsOverlay(after);
+            else if (before && appControlsDecision === before) renderAppControlsOverlay(null);
+        }
+
+        function backgroundBlock() {
+            return backgroundDecision && backgroundDecision.url === win.location?.href ? backgroundDecision.decision : null;
+        }
 
         function normalizeAppControlsTarget(raw) {
             const cleaned = String(raw || '')
@@ -978,7 +993,8 @@
                 }
                 const context = settings.appControlsContext || evaluator.activeContextFromStudy(settings.study);
                 const decision = evaluator.evaluateWebsite(settings.appControls, win.location.href, { context, nowMs: now() });
-                renderAppControlsOverlay(decision);
+                renderAppControlsOverlay(decision || backgroundBlock());
+                send({ action: 'FilterTube_WebControlsCheck' }).then(res => { if (res?.ok) setBackgroundDecision(res); });
                 if (!decision?.blocked) {
                     startAppControlsUsageHeartbeat(win.location?.hostname || '');
                 }
@@ -988,7 +1004,7 @@
         function onWindowMessage(event) {
             if (!event || event.source !== win || !event.data) return;
             if (event.data.type === 'FilterTube_AppControlsBlock' && event.data.source === 'injector') {
-                renderAppControlsOverlay(event.data.payload || null);
+                renderAppControlsOverlay(event.data.payload || backgroundBlock());
             }
         }
 

@@ -93,7 +93,7 @@
         }
 
         /** One writer at a time, so two tabs asking at once never lose an ask. */
-        function mutate(fn) {
+        function mutate(fn, { quiet = false } = {}) {
             const run = queue.then(async () => {
                 const items = await storageGet([STORE_KEY]);
                 const store = normalizeStore(items[STORE_KEY]);
@@ -102,7 +102,7 @@
                 return result;
             });
             queue = run.catch(() => {});
-            return run.then(async result => { try { await deps.onChange?.(); } catch (e) { } return result; });
+            return quiet ? run : run.then(async result => { try { await deps.onChange?.(); } catch (e) { } return result; });
         }
 
         async function read() {
@@ -262,7 +262,9 @@
                 let used = 0;
                 for (const [targetKey, stat] of Object.entries(todayPlatforms)) {
                     const normKey = text(targetKey).toLowerCase();
-                    if (packages.some(pkg => normKey === pkg || normKey.endsWith(`.${pkg}`) || normKey.startsWith(`${pkg}/`))) {
+                    // A group synced from a phone names apps; its website counts too.
+                    if (packages.some(pkg => normKey === pkg || normKey.endsWith(`.${pkg}`) || normKey.startsWith(`${pkg}/`)
+                        || root.FilterTubeAppControlsWeb?.matchesGroupMember?.(normKey, pkg))) {
                         used += Math.max(0, Math.trunc(Number(object(stat).minutes) || 0));
                     }
                 }
@@ -321,7 +323,12 @@
                 const streaks = streak.currentDays > 0
                     ? [{ id: 'daily_limits', currentDays: streak.currentDays, paused: streak.paused }]
                     : [];
+                const shortVideos = await Promise.resolve(deps.shortVideosFor?.(childId)).catch(() => undefined);
                 reports.push(Ask.reportJson({
+                    scrollBattle: shortVideos ? {
+                        date: shortVideos.date, todayShortVideos: shortVideos.count,
+                        streakDays: streak.currentDays, bestStreakDays: streak.currentDays, streakPaused: streak.paused
+                    } : null,
                     childProfileId: childId,
                     generatedAt: at,
                     dayMinutes: object(study.dayMinutes),
@@ -511,7 +518,8 @@
                 byDate.set(today, entry);
                 store.appControlsUsage[active.id] = Ask.normalizeAppControlsUsageDays(Array.from(byDate.values()));
                 return { ok: true, date: today, target: normTarget };
-            });
+            // Numbers for the report only: no rule changed, so open tabs are not told to refresh.
+            }, { quiet: true });
         }
 
         /** Child device: a signed grant from the parent on [remoteDeviceId] (StudyFamilyService.applySigned). */
@@ -637,7 +645,10 @@
                     accessibilityOffPeriods: offPeriods,
                     appControlsUsage: Ask.normalizeAppControlsUsageDays(report?.appControlsUsage),
                     appGroups: array(report?.appGroups || report?.appControlsGroups).slice(0, 24),
-                    streaks: array(report?.streaks || report?.appControlsStreaks).slice(0, 24)
+                    streaks: array(report?.streaks || report?.appControlsStreaks).slice(0, 24),
+                    // Only today's count is worth showing; an older report says nothing about today.
+                    shortVideosToday: report?.scrollBattle?.date === localDayKey(at)
+                        ? { count: Number.isFinite(report.scrollBattle.todayShortVideos) ? report.scrollBattle.todayShortVideos : null } : null
                 };
             });
             // Ask for time: requests from children here, and each linked child's last report minus what

@@ -112,7 +112,7 @@
         if ((host === 'youtube.com' || host.endsWith('.youtube.com')) && (path === '/shorts' || path.startsWith('/shorts/'))) {
             return { platform: 'YOUTUBE', surface: 'SHORTS' };
         }
-        if ((host === 'instagram.com' || host.endsWith('.instagram.com')) && (path === '/reels' || path.startsWith('/reels/') || path === '/reel' || path.startsWith('/reel/'))) {
+        if ((host === 'instagram.com' || host.endsWith('.instagram.com')) && (path === '/reels' || path.startsWith('/reels/') || path === '/reel' || path.startsWith('/reel/') || /^\/[^/]+\/reel\/[^/]/.test(path))) {
             return { platform: 'INSTAGRAM', surface: 'REELS' };
         }
         if ((host === 'facebook.com' || host.endsWith('.facebook.com')) && (path === '/reels' || path.startsWith('/reels/') || path === '/reel' || path.startsWith('/reel/'))) {
@@ -613,6 +613,7 @@
         inferPlatform,
         inferShortFormSurface,
         activeContextFromStudy,
+        isEnabled,
         scopeMatches,
         isScheduleActiveAt,
         isQuickLockActive,

@@ -2818,6 +2818,82 @@
         return t('appControls.groupModeBlock', 'Block');
     }
 
+    /** Today's short videos in this browser and the last seven days; a day that was not counted says so, never 0. */
+    function shortVideosTodayCard() {
+        const box = el('div', 'ft-app-controls-subcard ft-app-controls-today');
+        box.setAttribute('data-ft-app-controls-today', 'true');
+        const title = el('strong', 'ft-app-controls-today__count', t('appControls.countingOff', 'Short videos aren’t being counted now'));
+        const note = el('p', 'ft-study-muted', t('appControls.countedHere', 'Counted in this browser only. TikTok’s For You page can’t be counted.'));
+        box.append(title, note);
+        send({ action: 'FilterTube_WebControlsToday' }).then(res => {
+            if (res?.ok !== true) return;
+            const notCounted = t('appControls.notCounted', 'Not counted');
+            if (res.today !== null) title.textContent = t('appControls.todayCount', 'Short videos today: {count}', { count: res.today });
+            else if (res.counting) title.textContent = t('appControls.todayNotCounted', 'Short videos weren’t counted today');
+            const days = array(res.days);
+            const counted = days.filter(day => day.count !== null);
+            if (!counted.length) return;
+            const chart = el('div', 'ft-ac-usage__chart');
+            chart.setAttribute('role', 'list');
+            chart.setAttribute('aria-label', t('appControls.weekDaily', 'Short videos each day'));
+            const most = Math.max(1, ...counted.map(day => day.count));
+            for (const day of days) {
+                const date = new Date(`${day.date}T12:00:00`);
+                const name = style => { try { return date.toLocaleDateString(language(), { weekday: style }); } catch (e) { return day.date.slice(5); } };
+                const known = day.count !== null;
+                const col = el('div', `ft-ac-usage__bar-col${known ? '' : ' is-not-counted'}`);
+                col.setAttribute('role', 'listitem');
+                col.setAttribute('aria-label', `${name('long')}: ${known ? day.count : notCounted}`);
+                if (!known) col.title = notCounted;
+                const track = el('div', 'ft-ac-usage__bar-track');
+                if (known && day.count > 0) {
+                    const fill = el('div', 'ft-ac-usage__bar-fill');
+                    fill.style.height = `${Math.max(4, Math.round((day.count / most) * 100))}%`;
+                    track.appendChild(fill);
+                }
+                col.append(el('span', 'ft-ac-usage__bar-val', known ? day.count : '–'), track, el('span', 'ft-ac-usage__bar-day', name('short')));
+                chart.appendChild(col);
+            }
+            box.insertBefore(el('span', 'ft-study-muted', t('appControls.weekDaily', 'Short videos each day')), note);
+            box.insertBefore(chart, note);
+            if (counted.length < days.length) box.insertBefore(el('p', 'ft-study-muted',
+                t('appControls.countedDays', 'Counted on {counted} of {days} days', { counted: counted.length, days: days.length })), note);
+        });
+        return box;
+    }
+
+    /** "Start focus": pauses short videos and blocked websites until the chosen time (Android Quick lock). */
+    function focusNowCard({ until, strict, save }) {
+        const box = el('div', 'ft-app-controls-subcard ft-app-controls-focus');
+        box.setAttribute('data-ft-app-controls-focus', 'true');
+        const actions = el('div', 'ft-study-actions');
+        if (until) {
+            box.appendChild(el('strong', '', t('appControls.quickLockActive', 'Quick Lock active · {minutes} min left', { minutes: Math.max(1, Math.ceil((until - Date.now()) / MINUTE)) })));
+            actions.appendChild(button(t('appControls.focusExtend', '+15 min'), 'btn-primary', () => save(until + 15 * MINUTE)));
+            if (!strict) actions.appendChild(button(t('appControls.focusEnd', 'End early'), 'btn-secondary', () => save(0)));
+            box.appendChild(actions);
+            return box;
+        }
+        const start = button(t('appControls.startFocus', 'Start focus'), 'btn-primary', () => {
+            const open = actions.hidden;
+            actions.hidden = !open;
+            start.setAttribute('aria-expanded', String(open));
+        });
+        start.setAttribute('aria-expanded', 'false');
+        actions.hidden = true;
+        const midnight = new Date();
+        midnight.setHours(24, 0, 0, 0);
+        for (const [label, end] of [
+            [t('appControls.focus15', '15 min'), () => Date.now() + 15 * MINUTE],
+            [t('appControls.focus30', '30 min'), () => Date.now() + 30 * MINUTE],
+            [t('appControls.focus60', '1 hr'), () => Date.now() + 60 * MINUTE],
+            [t('appControls.focus120', '2 hrs'), () => Date.now() + 120 * MINUTE],
+            [t('appControls.focusTomorrow', 'Until tomorrow'), () => midnight.getTime()]
+        ]) actions.appendChild(button(label, 'btn-secondary', () => save(end())));
+        box.append(start, actions);
+        return box;
+    }
+
     function appControlsWebCard(study, role, ctx, options = {}) {
         if (role === 'child') return null;
         const editable = options.editable !== false;
@@ -2876,7 +2952,8 @@
         master.type = 'checkbox';
         master.setAttribute('role', 'switch');
         master.setAttribute('aria-label', t('appControls.title', 'App controls (Web)'));
-        master.checked = enabled && hasAnyRules(surfaces, focusShield);
+        // On with no rule yet still counts short videos, as on Android.
+        master.checked = enabled && Object.keys(current).length > 0;
         master.disabled = !editable;
         master.addEventListener('change', async () => {
             const next = {
@@ -2904,6 +2981,23 @@
                 metaBits.push(t('appControls.schedulesSynced', '{count} schedules synced', { count: schedulesCount }));
             }
             card.appendChild(el('p', 'ft-study-muted ft-app-controls-meta', metaBits.join(' · ')));
+        }
+
+        if (role !== 'parent') {
+            card.appendChild(shortVideosTodayCard());
+            if (editable) card.appendChild(focusNowCard({
+                until: quickLockActive ? quickLockUntil : 0,
+                strict: object(focusShield.strictMode).enabled === true || focusShield.strictModeEnabled === true,
+                // The boot-time pair belongs to the phone that set it; a lock started here uses the clock.
+                save: until => savePatch({
+                    version: Math.max(1, Number(current.version || 1)),
+                    ...current,
+                    enabled: until > 0 ? true : enabled,
+                    appRules: array(current.appRules),
+                    surfaceRules: surfaces,
+                    focusShield: { ...focusShield, enabled: until > 0 ? true : focusShield.enabled !== false, quickLockUntilMs: until, quickLockElapsedFromMs: 0, quickLockElapsedUntilMs: 0 }
+                })
+            }));
         }
 
         // ---- Short-video feeds (Android app_controls_surfaces_section order) ----

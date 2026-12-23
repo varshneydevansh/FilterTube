@@ -1229,7 +1229,7 @@ const browserAPI = IS_FIREFOX ? browser : chrome;
 // Private Notes modules are browser-only; never forwarded to MAIN or native assets.
 try {
     if (typeof importScripts === 'function' && !globalThis.FilterTubeVideoNotesBackground) {
-        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js');
+        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js', 'shared/web_short_counter.js', 'app_controls_web_background.js');
     }
     globalThis.FilterTubeVideoNotesBackground?.install({
         api: browserAPI,
@@ -1947,6 +1947,7 @@ async function broadcastStudyTransition() {
             console.warn('FilterTube Study: transition broadcast failed', e);
         }
     }
+    void webControls?.recheck?.()?.catch?.(() => {});
 }
 
 const studyBackground = globalThis.FilterTubeStudyBackground?.createStudyBackground
@@ -5486,6 +5487,12 @@ async function readAppControlsForProfile(profileId) {
     return null;
 }
 
+/** Quick lock and Strict mode live in focusShield (Android's shape); older data kept them at the top. */
+function appControlsLayers(appControls) {
+    const focus = safeObject(appControls?.focusShield);
+    return [safeObject(appControls), ...(focus.enabled === false ? [] : [focus])];
+}
+
 const askParentService = globalThis.FilterTubeAskParentBackground?.createAskParentService
     ? globalThis.FilterTubeAskParentBackground.createAskParentService({
         browserAPI,
@@ -5497,17 +5504,32 @@ const askParentService = globalThis.FilterTubeAskParentBackground?.createAskPare
         studyReport: profileId => studyBackground?.reportFor ? studyBackground.reportFor(profileId) : null,
         isStrictModeActive: async profileId => {
             const ac = await readAppControlsForProfile(profileId);
-            return ac?.strictMode?.enabled === true || ac?.strictModeEnabled === true;
+            return appControlsLayers(ac).some(layer => layer.strictMode?.enabled === true || layer.strictModeEnabled === true
+                || (layer.accountability?.mode === 'STRICT' && Number(layer.accountability?.strictUntilMs || 0) > Date.now()));
         },
         isQuickLockActive: async profileId => {
             const ac = await readAppControlsForProfile(profileId);
-            const until = Number(ac?.quickLockUntilMs || ac?.quickLockEndsAt || 0);
-            return Number.isFinite(until) && until > Date.now();
+            return appControlsLayers(ac).some(layer => Number(layer.quickLockUntilMs || layer.quickLockEndsAt || 0) > Date.now());
         },
+        shortVideosFor: profileId => webControls ? webControls.reportFor(profileId) : undefined,
         // A pass changes what plays: recompile and tell the open tabs, like a study transition.
         onChange: () => { scheduleAskParentBadge(); return broadcastStudyTransition(); }
     })
     : null;
+
+// App controls on every website: js/app_controls_web_background.js decides from the tab's address.
+const webControls = globalThis.FilterTubeAppControlsWebBackground?.createWebControls && globalThis.FilterTubeAppControlsWeb
+    ? globalThis.FilterTubeAppControlsWebBackground.createWebControls({
+        api: browserAPI,
+        getSettings: async () => {
+            const settings = safeObject(await getCompiledSettings(null, 'main'));
+            return { profileId: normalizeString(settings.activeProfileId), appControls: settings.appControls, context: settings.appControlsContext };
+        },
+        askState: target => askParentService ? askParentService.appControlsStateFor({ target }) : null,
+        recordUsage: usage => askParentService ? askParentService.recordAppControlsUsage(usage) : null
+    })
+    : null;
+webControls?.install();
 
 /**
  * Requests for a parent (Android notifies with "New family request"). The extension doesn't ask for the
@@ -5648,6 +5670,16 @@ function handleAskParentMessage(request, sender, sendResponse) {
 browserAPI.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     if (typeof request?.action === 'string' && request.action.startsWith('FilterTube_AskParent')) {
         return handleAskParentMessage(request, sender, sendResponse);
+    }
+    const webControlsResponse = webControls?.handleMessage(request, sender, {
+        extensionPage: isTrustedUiSender(sender),
+        youtubeContent: isYouTubeContentSender(sender)
+    });
+    if (webControlsResponse) {
+        webControlsResponse
+            .then(response => sendResponse?.(response))
+            .catch(e => sendResponse?.({ ok: false, error: e?.message || 'web_controls_failed' }));
+        return true;
     }
     const studyResponse = studyBackground?.handleMessage(request, {
         extensionPage: isTrustedUiSender(sender),

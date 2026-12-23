@@ -1,0 +1,28 @@
+.ft-blocked {
+    min-height: 100vh;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    box-sizing: border-box;
+    background: var(--pk-desk, #f3ecdf);
+    color: var(--pk-ink, #1b1a18);
+}
+.ft-blocked__card {
+    width: 100%;
+    max-width: 440px;
+    box-sizing: border-box;
+    padding: 28px;
+    border-radius: 20px;
+    border: 1.5px solid var(--pk-line, rgba(0, 0, 0, 0.12));
+    background: var(--pk-paper, #fffcf6);
+    text-align: center;
+}
+.ft-blocked__kriti { width: 132px; height: 132px; object-fit: contain; }
+.ft-blocked h1 { margin: 8px 0; font-size: 1.35rem; line-height: 1.3; overflow-wrap: anywhere; }
+.ft-blocked p { margin: 0 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.ft-blocked__choices { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0 16px; }
+.ft-blocked__choices button[aria-pressed="true"] { outline: 2px solid currentColor; }
+.ft-blocked__ask { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
+.ft-blocked__ask input { flex: 1 1 160px; min-width: 0; }
+.ft-blocked [hidden] { display: none !important; }

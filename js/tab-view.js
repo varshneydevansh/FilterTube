@@ -28940,6 +28940,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             meta.textContent = parts.join(' · ');
             card.append(head, meta);
 
+            if (child.shortVideosToday) {
+                const line = document.createElement('p');
+                line.className = 'help-item-body';
+                line.dataset.shortVideosToday = 'true';
+                line.textContent = Number.isFinite(child.shortVideosToday.count)
+                    ? tabViewUiText('appControls.todayCount', 'Short videos today: {count}', { count: child.shortVideosToday.count })
+                    : tabViewUiText('appControls.todayNotCounted', 'Short videos weren’t counted today');
+                card.appendChild(line);
+            }
+
             // G4: Compact App controls usage row that expands to 7-day minutes chart, today's top 3, and blocks today.
             const acUsage = safeArray(child.appControlsUsage);
             const hasAcData = acUsage.some(day =>
@@ -29026,7 +29036,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 } else {
                     const ul = document.createElement('ul');
                     ul.className = 'ft-ac-usage__top-list';
-                    topThree.forEach(([targetKey, stats]) => {
+                    const surfaceLabels = {
+                        'youtube.shorts': () => tabViewUiText('appControls.videoShorts', 'Video-app short videos'),
+                        'instagram.reels': () => tabViewUiText('appControls.instagramReels', 'Instagram Reels (web)'),
+                        'facebook.reels': () => tabViewUiText('appControls.facebookReels', 'Facebook Reels (web)'),
+                        'tiktok.reels': () => tabViewUiText('appControls.tiktokFeed', 'TikTok feed (web)'),
+                        'snapchat.spotlight': () => tabViewUiText('appControls.snapchatSpotlight', 'Snapchat Spotlight (web)')
+                    };
+                    topThree.forEach(([rawKey, stats]) => {
+                        const targetKey = surfaceLabels[rawKey]?.() || rawKey;
                         const li = document.createElement('li');
                         const m = Math.max(0, Math.trunc(Number(stats?.minutes) || 0));
                         const b = Math.max(0, Math.trunc(Number(stats?.blocks) || 0));
