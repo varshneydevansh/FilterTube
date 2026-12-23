@@ -3574,6 +3574,7 @@ function hasExplicitHideReasonMarker(element) {
         || element.getAttribute('data-filtertube-hidden-by-category')
         || element.getAttribute('data-filtertube-hidden-by-language')
         || element.getAttribute('data-filtertube-hidden-by-hide-all-shorts')
+        || element.getAttribute('data-filtertube-search-filter-hidden')
     );
 }
 
@@ -4850,6 +4851,13 @@ function hasActiveDOMFallbackWork(settings) {
         const listMode = settings.listMode === 'whitelist' ? 'whitelist' : 'blocklist';
         if (listMode === 'whitelist') return true;
 
+        // Search filters ("Search in", dates, likes, watched) judge result cards on their own,
+        // so they need this pass even when the profile has no other rule.
+        if (typeof window !== 'undefined'
+            && window.FilterTubeSearchFilters?.isActiveOnResultsPage?.(window.currentSettings?.searchFilters || settings.searchFilters)) {
+            return true;
+        }
+
         const hasList = (value) => Array.isArray(value) && value.length > 0;
         if (
             hasList(settings.filterKeywords) ||
@@ -5711,6 +5719,10 @@ async function applyDOMFallback(settings, options = {}) {
             state.lastCleanupTs = Date.now();
         }
         state.hadActiveWork = false;
+        // The last search filter was just turned off: bring back its cards and drop its note.
+        if (document.querySelector?.('.ft-sf-banner, [data-filtertube-search-filter-hidden]')) {
+            try { applySearchFilterExactData(effectiveSettings); } catch (e) { }
+        }
         return;
     }
     try {
@@ -9075,7 +9087,7 @@ function applySearchFilterExactData(settings) {
             card.removeAttribute(SEARCH_FILTER_PENDING_ATTR);
             if (card.hasAttribute(SEARCH_FILTER_HIDDEN_ATTR)) {
                 card.removeAttribute(SEARCH_FILTER_HIDDEN_ATTR);
-                toggleVisibility(card, false, 'search-filter');
+                reconcileFilterTubeCardVisibility(card, false, 'search-filter');
             }
         });
         const visibleDomCards = Array.from(cards).filter(c => c.style.display !== 'none' && !c.hidden).length;
@@ -9167,7 +9179,7 @@ function applySearchFilterExactData(settings) {
         } else {
             if (card.hasAttribute(SEARCH_FILTER_HIDDEN_ATTR)) {
                 card.removeAttribute(SEARCH_FILTER_HIDDEN_ATTR);
-                toggleVisibility(card, false, 'search-filter');
+                reconcileFilterTubeCardVisibility(card, false, 'search-filter');
             }
             if (card.style.display !== 'none' && !card.hidden) visibleCards += 1;
         }

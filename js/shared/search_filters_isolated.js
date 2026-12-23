@@ -134,6 +134,12 @@
         return s.shortsMode !== 'all' || s.watchedMode !== 'all' || s.subscriptionsOnly === true || Boolean(s.channelInclude) || s.verifiedMode !== 'either' || s.sortBy !== 'relevance' || Boolean(s.librarySource);
     }
 
+    /** On, and this tab is showing search results. */
+    function isActiveOnResultsPage(raw, path) {
+        const current = path === undefined && typeof document !== 'undefined' ? document.location?.pathname : path;
+        return current === '/results' && Boolean(raw) && isActive(raw);
+    }
+
     /** Date, views-per-day or a date/views-per-day sort is on. */
     function needsExactDate(raw) {
         const s = normalize(raw);
@@ -1020,7 +1026,7 @@
         SHORTS_MODES, WATCHED_MODES, VERIFIED_MODES, DATE_PRESETS, SORT_KEYS, LIBRARY_SOURCES,
         librarySourceOf, librarySourceNeedsAccount, librarySourceForProfile,
         RESULT_TYPES, UPLOADED_OPTIONS, LENGTH_OPTIONS, FEATURE_OPTIONS, ORDER_OPTIONS, FEATURE_FIELD_NUMBERS,
-        normalize, isActive, matches, rejectReason, order, viewsPerDay,
+        normalize, isActive, isActiveOnResultsPage, matches, rejectReason, order, viewsPerDay,
         needsExactDate, needsLikes, isPending,
         parseAge, parseClock, parseCount, parseDate,
         parseNumberInput, parseDurationInput, formatDurationInput, formatCompactNumber,

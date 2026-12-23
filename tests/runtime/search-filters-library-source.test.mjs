@@ -141,3 +141,39 @@ test('a backup carrying librarySource imports and exports unchanged', async () =
   assert.deepEqual(clone(again.profilesV4.profiles.default.settings.searchFilters), searchFilters);
   assert.deepEqual(Filters.normalize(again.profilesV4.profiles.default.settings.searchFilters).localFilters, searchFilters.localFilters);
 });
+
+const domSource = fs.readFileSync(new URL('../../js/content/dom_fallback.js', import.meta.url), 'utf8');
+const sliceFunction = name => {
+  const start = domSource.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, name);
+  return domSource.slice(start, domSource.indexOf('\n}\n', start) + 3);
+};
+
+test('search filters run on the results page even when the profile has no other rule', () => {
+  const run = (settings, { path = '/results', live } = {}) => vm.runInNewContext(
+    `${sliceFunction('hasActiveDOMFallbackWork')}\nhasActiveDOMFallbackWork(settings)`, {
+      settings,
+      window: {
+        FilterTubeSearchFilters: { isActiveOnResultsPage: raw => Filters.isActiveOnResultsPage(raw, path) },
+        currentSettings: live
+      }
+    });
+  const settings = { listMode: 'blocklist', searchFilters: { enabled: true, librarySource: 'history' } };
+  assert.equal(run(settings), true);
+  assert.equal(run({ listMode: 'blocklist' }), false);
+  assert.equal(run({ ...settings, enabled: false }), false);
+  assert.equal(run(settings, { path: '/' }), false);
+  // The page's live copy wins: a filter just turned off stops the work.
+  assert.equal(run(settings, { live: { searchFilters: { enabled: false } } }), false);
+});
+
+test('the main rule pass leaves a card alone while a search filter hides it', () => {
+  const calls = [];
+  const context = { toggleVisibility: (card, hide) => calls.push(hide) };
+  vm.createContext(context);
+  vm.runInContext(`${sliceFunction('hasExplicitHideReasonMarker')}\n${sliceFunction('reconcileFilterTubeCardVisibility')}`, context);
+  const card = attrs => ({ getAttribute: name => attrs[name] ?? null });
+  context.reconcileFilterTubeCardVisibility(card({ 'data-filtertube-search-filter-hidden': 'true' }), false);
+  context.reconcileFilterTubeCardVisibility(card({}), false);
+  assert.deepEqual(calls, [true, false]);
+});
