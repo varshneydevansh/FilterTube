@@ -71,3 +71,31 @@ test('ending a quick lock early leaves a note other devices can trust', () => {
     assert.deepEqual(many, [2, 3, 4, 5, 6, 7, 8, now + 9]);
     assert.match(read('js/study_ui.js'), /quickLockPatch\(focusShield, until\)/);
 });
+
+test('the page counts short videos over the person\'s own day, not the UTC day', () => {
+    const source = read('js/injector.js');
+    const code = source.slice(source.indexOf('    const APP_CONTROLS_SHORT_FORM_PATTERNS'), source.indexOf('    function enforceAppControlsWebPolicy'));
+    const before = process.env.TZ;
+    let at = 0;
+    class FakeDate extends Date {
+        constructor(...args) { super(...(args.length ? args : [at])); }
+        static now() { return at; }
+    }
+    const settings = { appControls: { focusShield: { surfaceRules: [{ platform: 'YOUTUBE', surface: 'SHORTS', action: 'ALLOW', appliesIn: ['ALWAYS'], dailyReelCap: 1 }] } } };
+    try {
+        process.env.TZ = 'America/Los_Angeles';
+        const evaluate = new Function('Date', 'URL', `${code}\nreturn evaluateAppControlsWebUrl;`)(FakeDate, URL);
+        const open = id => evaluate(settings, `https://www.youtube.com/shorts/${id}`);
+        at = Date.UTC(2026, 10, 17, 7, 0); // 23:00 on the 16th; UTC midnight was at 16:00.
+        const early = at;
+        at = Date.UTC(2026, 10, 16, 23, 0); // 15:00
+        assert.equal(open('aaaaaaaaaaa'), null);
+        assert.equal(open('bbbbbbbbbbb')?.limitReached, true);
+        at = early;
+        assert.equal(open('ccccccccccc')?.limitReached, true, 'UTC midnight gives nothing back');
+        at = Date.UTC(2026, 10, 17, 8, 1); // 00:01 on the 17th
+        assert.equal(open('ddddddddddd'), null, 'a new local day starts again');
+    } finally {
+        if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+    }
+});

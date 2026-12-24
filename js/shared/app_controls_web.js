@@ -456,7 +456,8 @@
         const byDate = new Map(list.map(d => [d.date, d]));
         const sortedDates = Array.from(byDate.keys()).sort();
         const earliest = sortedDates[0];
-        const today = todayKey || new Date().toISOString().slice(0, 10);
+        const now = new Date();
+        const today = todayKey || new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10);
         const parseDate = s => {
             const [y, m, d] = s.split('-').map(Number);
             return new Date(Date.UTC(y, m - 1, d));

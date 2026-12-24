@@ -2426,6 +2426,13 @@
         });
     }
 
+    // The person's own day, as in FilterTubeWebShortCounter.dayKey (not loaded in this world).
+    function appControlsLocalDay(ms) {
+        const d = new Date(ms);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
     function appControlsScheduleActive(schedule, nowMs) {
         if (!schedule || typeof schedule !== 'object' || schedule.enabled === false) return false;
         const days = Array.isArray(schedule.daysOfWeek) ? schedule.daysOfWeek.map(Number).filter(d => d >= 1 && d <= 7) : [];
@@ -2565,7 +2572,7 @@
 
         const inferred = appControlsInferShortSurface(rawUrl);
         if (inferred) {
-            const dayKey = new Date(nowMs).toISOString().slice(0, 10);
+            const dayKey = appControlsLocalDay(nowMs);
             if (appControlsSessionUsage.day !== dayKey) {
                 appControlsSessionUsage.day = dayKey;
                 appControlsSessionUsage.counts = {};
