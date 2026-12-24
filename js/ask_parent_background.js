@@ -625,7 +625,7 @@
                     ? offAt
                     : (offPeriods.length ? offPeriods[offPeriods.length - 1].startedAt : null);
                 const dayMinutes = object(report?.dayMinutes);
-                const todayKey = new Date(at).toISOString().slice(0, 10);
+                const todayKey = localDayKey(at);
                 const todayMinutes = Math.max(0, Math.trunc(Number(dayMinutes[todayKey]) || 0));
                 const dayValues = Object.values(dayMinutes).map(v => Math.max(0, Math.trunc(Number(v) || 0)));
                 const weekMinutes = dayValues.reduce((sum, v) => sum + v, 0);

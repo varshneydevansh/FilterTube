@@ -197,6 +197,22 @@
         return rem <= 0 ? 0 : Math.max(1, Math.ceil(rem / 60000));
     }
 
+    /**
+     * The focusShield fields that set the quick lock to `until` (0 ends it). A lock ended before its time
+     * is listed in quickLockEnded, so it ends on the user's other devices too; without the note a phone
+     * keeps the lock, since it can't tell a proper end from an old copy (Android FocusLockMerge).
+     */
+    function quickLockPatch(focusShield, until, nowMs = Date.now()) {
+        const f = object(focusShield);
+        const before = Number(f.quickLockUntilMs) || 0;
+        const patch = { quickLockUntilMs: until };
+        if (before > nowMs && until < before) {
+            const ended = (Array.isArray(f.quickLockEnded) ? f.quickLockEnded : []).filter(at => Number.isFinite(at) && at !== before);
+            patch.quickLockEnded = [...ended, before].sort((a, b) => a - b).slice(-8);
+        }
+        return patch;
+    }
+
     function isEnabled(appControls) {
         const ac = object(appControls);
         if (!Object.keys(ac).length) return false;
@@ -618,6 +634,7 @@
         isScheduleActiveAt,
         isQuickLockActive,
         quickLockRemainingMinutes,
+        quickLockPatch,
         normalizeAppGroup,
         matchesGroupMember,
         isAppGroupScheduleActiveAt,

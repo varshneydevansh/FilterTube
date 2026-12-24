@@ -2995,7 +2995,7 @@
                     enabled: until > 0 ? true : enabled,
                     appRules: array(current.appRules),
                     surfaceRules: surfaces,
-                    focusShield: { ...focusShield, enabled: until > 0 ? true : focusShield.enabled !== false, quickLockUntilMs: until, quickLockElapsedFromMs: 0, quickLockElapsedUntilMs: 0 }
+                    focusShield: { ...focusShield, enabled: until > 0 ? true : focusShield.enabled !== false, ...(root.FilterTubeAppControlsWeb?.quickLockPatch(focusShield, until) || { quickLockUntilMs: until }), quickLockElapsedFromMs: 0, quickLockElapsedUntilMs: 0 }
                 })
             }));
         }
