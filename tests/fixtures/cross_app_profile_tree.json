@@ -30,8 +30,8 @@
         "appControls": {
           "version": 1, "enabled": true,
           "appRules": [
-            {"packageName": "com.example.game", "label": "Example game", "category": "games", "mode": "block", "appliesIn": "study", "laterRuleKey": "a"},
-            {"packageName": "com.example.later", "mode": "laterMode", "appliesIn": "always"}
+            {"appId": "com.example.game", "label": "Example game", "category": "games", "mode": "block", "appliesIn": "study", "laterRuleKey": "a"},
+            {"appId": "com.example.later", "mode": "laterMode", "appliesIn": "always"}
           ],
           "surfaceRules": [
             {"surface": "instagram.reels", "action": "blockOpen", "appliesIn": "always"},
