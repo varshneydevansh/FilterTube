@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 4,
+  "activeProfileId": "default",
+  "appThemeMode": "light",
+  "laterRoot": {"kept": [1, {"as": "is"}]},
+  "appPreferences": {
+    "format": "filtertube-app-preferences", "version": 1,
+    "ios": {"filtertube.companion.mode": "calm"},
+    "extension": {"laterChoice": true}
+  },
+  "profiles": {
+    "default": {
+      "type": "account", "parentProfileId": null, "name": "Example adult",
+      "laterProfileKey": {"kept": true},
+      "settings": {
+        "allowMainViewing": true, "allowKidsViewing": true, "syncKidsToMain": false, "hideShorts": true,
+        "firstPage": {"start": "study", "hidden": ["kids"], "laterFirstPageKey": {"kept": 1}},
+        "laterSetting": {"kept": "yes"}
+      },
+      "main": {"mode": "blocklist", "channels": [], "keywords": [], "whitelistChannels": [], "whitelistKeywords": [], "laterMainKey": 7},
+      "kids": {"mode": "blocklist", "strictMode": true, "blockedChannels": [], "blockedKeywords": [], "whitelistChannels": [], "whitelistKeywords": [], "laterKidsKey": ["x"]},
+      "study": {
+        "version": 1, "activePackIds": ["in_ssc"], "packEdits": {},
+        "focus": {"roundMinutes": 50, "breakMinutes": 10, "dailyGoalMinutes": 90},
+        "plan": {"days": ["mon", "wed"], "start": "16:00", "end": "18:00", "setByParentId": null, "laterPlanKey": 3},
+        "lock": null, "savedListMode": null, "breakMode": "rest",
+        "progress": {"example-phone": {"2026-12-01": 45}}, "weekView": true,
+        "packChannelsOnly": true,
+        "laterStudyKey": {"kept": [true, null]},
+        "appControls": {
+          "version": 1, "enabled": true,
+          "appRules": [
+            {"packageName": "com.example.game", "label": "Example game", "category": "games", "mode": "block", "appliesIn": "study", "laterRuleKey": "a"},
+            {"packageName": "com.example.later", "mode": "laterMode", "appliesIn": "always"}
+          ],
+          "surfaceRules": [
+            {"surface": "instagram.reels", "action": "blockOpen", "appliesIn": "always"},
+            {"surface": "later.surface", "action": "blockOpen", "appliesIn": "always"}
+          ],
+          "laterControlsKey": "kept",
+          "focusShield": {
+            "profileId": "default", "policyVersion": 4, "enabled": true,
+            "appRules": [
+              {"packageName": "com.example.game", "displayName": "Example game", "category": "GAMES", "mode": "LIMIT", "dailyLimitMinutes": 20, "appliesIn": ["STUDY", "BEDTIME"], "laterRowKey": "app"}
+            ],
+            "surfaceRules": [
+              {"platform": "INSTAGRAM", "surface": "REELS", "action": "BLOCK_SCROLL", "appliesIn": ["ALWAYS"], "dailyReelCap": 15, "laterRowKey": "surface"},
+              {"platform": "LATERPLACE", "surface": "CLIPS", "action": "BLOCK_OPEN", "appliesIn": ["ALWAYS"], "dailyReelCap": 5}
+            ],
+            "breathingRules": [
+              {"packageName": "com.example.game", "pauseSeconds": 20, "grantMinutes": 5, "appliesIn": ["FREE"], "askDurationAfterPause": true, "laterRowKey": "pause"}
+            ],
+            "schedules": [
+              {"id": "bedtime", "name": "Bedtime", "enabled": true, "startMinute": 1320, "endMinute": 420, "daysOfWeek": [1, 2, 3], "blockShortForm": true, "blockConfiguredApps": true, "laterRowKey": "schedule"},
+              {"id": "later-shape", "laterWindow": "sunset"}
+            ],
+            "websiteRules": [{"pattern": "example.com", "appliesIn": ["ALWAYS"], "laterRowKey": "site"}],
+            "appGroups": [{"id": "games", "name": "Games", "packages": ["com.example.game"], "mode": "dailyMinutes", "dailyLimitMinutes": 30, "appliesIn": ["ALWAYS"], "enabled": true, "laterRowKey": "group"}],
+            "nudges": {"fiveLeftAndLastOne": true, "longSession": false, "lateNight": true, "moreThanYesterday": true, "laterNudge": true},
+            "social": {"openInFilterTube": true, "laterSocialKey": 1},
+            "accountability": {"mode": "NONE", "cooldownSeconds": 0, "laterLockKey": "kept"},
+            "laterShieldKey": {"kept": true}
+          }
+        }
+      }
+    },
+    "example-child": {
+      "type": "child", "parentProfileId": "default", "name": "Example child",
+      "settings": {
+        "allowMainViewing": false, "allowKidsViewing": true, "syncKidsToMain": true,
+        "firstPage": {"start": "kids", "hidden": ["study"]}
+      },
+      "main": {"mode": "whitelist", "channels": [], "keywords": [], "whitelistChannels": [], "whitelistKeywords": []},
+      "kids": {"mode": "whitelist", "strictMode": true, "blockedChannels": [], "blockedKeywords": [], "whitelistChannels": [], "whitelistKeywords": []}
+    }
+  }
+}

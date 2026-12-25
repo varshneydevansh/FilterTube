@@ -1201,6 +1201,22 @@
         };
     }
 
+    // Top-level profile keys with a meaning of their own; a merge never takes them from the file.
+    const OWN_ROOT_KEYS = new Set(['schemaVersion', 'storageEncodingVersion', 'appThemeMode', 'activeProfileId', 'mainAccountLinks',
+        KIDS_PERSONA_LINKS_KEY, 'profiles', 'theme', 'meta', 'integrity', 'savedVideoNotes', 'localPlaylists', 'nanahState',
+        '__proto__', 'prototype', 'constructor']);
+
+    /** Like the Android app's merge: a key only another app understands comes along, and the file's value wins. */
+    function withForeignRootKeys(local, incoming) {
+        const out = { ...local };
+        for (const [key, value] of Object.entries(incoming)) {
+            if (OWN_ROOT_KEYS.has(key)) continue;
+            // Each app has its own part of appPreferences; parts the file lacks stay.
+            out[key] = key === 'appPreferences' ? { ...safeObject(local[key]), ...safeObject(value) } : value;
+        }
+        return out;
+    }
+
     /**
      * Deduplicates keywords across user + import sources while preserving the
      * earliest addedAt stamp and giving preference to incoming metadata when
@@ -3051,7 +3067,7 @@
                         }
 
                         nextV4 = {
-                            ...nextV4,
+                            ...withForeignRootKeys(safeObject(nextV4), sanitizedIncoming),
                             schemaVersion: 4,
                             profiles: mergedProfiles
                         };
