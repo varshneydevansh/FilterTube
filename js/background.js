@@ -252,6 +252,7 @@ function buildAutoBackupPayload({ settings, profilesV3, theme }) {
                 hideWatchPlaylistPanel: !!s.hideWatchPlaylistPanel,
                 hidePlaylistCards: !!s.hidePlaylistCards,
                 hideMembersOnly: !!s.hideMembersOnly,
+                hideAiLabelled: !!s.hideAiLabelled,
                 hideMixPlaylists: !!s.hideMixPlaylists,
                 hideVideoSidebar: !!s.hideVideoSidebar,
                 hideRecommended: !!s.hideRecommended,
@@ -338,6 +339,7 @@ function readAutoBackupState() {
             'hideWatchPlaylistPanel',
             'hidePlaylistCards',
             'hideMembersOnly',
+            'hideAiLabelled',
             'hideMixPlaylists',
             'hideVideoSidebar',
             'hideRecommended',
@@ -447,6 +449,7 @@ function readAutoBackupState() {
                 hideWatchPlaylistPanel: boolFromV4('hideWatchPlaylistPanel', !!items?.hideWatchPlaylistPanel),
                 hidePlaylistCards: boolFromV4('hidePlaylistCards', !!items?.hidePlaylistCards),
                 hideMembersOnly: boolFromV4('hideMembersOnly', !!items?.hideMembersOnly),
+                hideAiLabelled: boolFromV4('hideAiLabelled', !!items?.hideAiLabelled),
                 hideMixPlaylists: boolFromV4('hideMixPlaylists', !!items?.hideMixPlaylists),
                 hideVideoSidebar: boolFromV4('hideVideoSidebar', !!items?.hideVideoSidebar),
                 hideRecommended: boolFromV4('hideRecommended', !!items?.hideRecommended),
@@ -1229,7 +1232,7 @@ const browserAPI = IS_FIREFOX ? browser : chrome;
 // Private Notes modules are browser-only; never forwarded to MAIN or native assets.
 try {
     if (typeof importScripts === 'function' && !globalThis.FilterTubeVideoNotesBackground) {
-        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js', 'shared/web_short_counter.js', 'app_controls_web_background.js');
+        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js', 'shared/web_short_counter.js', 'app_controls_web_background.js', 'shared/ai_labelled_videos.js');
     }
     globalThis.FilterTubeVideoNotesBackground?.install({
         api: browserAPI,
@@ -2006,6 +2009,20 @@ async function readStudyNetworkTime() {
     } catch (e) {
         return null;
     }
+}
+
+const aiLabelledVideos = globalThis.FilterTubeAiLabelledVideos?.create({
+    read: async key => (await storageGet([key]))?.[key],
+    write: (key, value) => new Promise(resolve => browserAPI.storage.local.set({ [key]: value }, resolve))
+}) || null;
+
+/** A page showed the platform's AI label on `videoId`: remember it, and hide it now if the profile asks. */
+async function rememberAiLabelledVideo(videoId) {
+    if (!aiLabelledVideos) return;
+    const profilesV4 = (await storageGet([FT_PROFILES_V4_KEY]))?.[FT_PROFILES_V4_KEY];
+    const profileId = normalizeString(profilesV4?.activeProfileId) || 'default';
+    if (!await aiLabelledVideos.remember(profileId, videoId)) return;
+    if (safeObject(safeObject(profilesV4?.profiles)[profileId]?.settings).hideAiLabelled === true) await broadcastStudyTransition();
 }
 
 async function prepareStudyForCompile() {
@@ -3464,6 +3481,7 @@ function buildProfilesV4FromLegacyState(items, storageUpdates = {}) {
                     hideWatchPlaylistPanel: !!items?.hideWatchPlaylistPanel,
                     hidePlaylistCards: !!items?.hidePlaylistCards,
                     hideMembersOnly: !!items?.hideMembersOnly,
+                    hideAiLabelled: !!items?.hideAiLabelled,
                     hideMixPlaylists: !!items?.hideMixPlaylists,
                     hideVideoSidebar: !!items?.hideVideoSidebar,
                     hideRecommended: !!items?.hideRecommended,
@@ -3894,6 +3912,7 @@ async function getCompiledSettings(sender = null, profileType = null, forceRefre
         if (compiledSettingsStillFresh(compiledSettingsCache[targetProfile])) return compiledSettingsCache[targetProfile];
     }
     const studyPrepared = await prepareStudyForCompile();
+    await aiLabelledVideos?.load();
 
     return new Promise((resolve) => {
         browserAPI.storage.local.get([
@@ -3918,6 +3937,7 @@ async function getCompiledSettings(sender = null, profileType = null, forceRefre
             'hideWatchPlaylistPanel',
             'hidePlaylistCards',
             'hideMembersOnly',
+            'hideAiLabelled',
             'hideMixPlaylists',
             'hideVideoSidebar',
             'hideRecommended',
@@ -4793,6 +4813,13 @@ async function getCompiledSettings(sender = null, profileType = null, forceRefre
             compiledSettings.hideWatchPlaylistPanel = boolFromV4('hideWatchPlaylistPanel', items.hideWatchPlaylistPanel || false);
             compiledSettings.hidePlaylistCards = boolFromV4('hidePlaylistCards', items.hidePlaylistCards || false);
             compiledSettings.hideMembersOnly = boolFromV4('hideMembersOnly', items.hideMembersOnly || false);
+            compiledSettings.hideAiLabelled = boolFromV4('hideAiLabelled', items.hideAiLabelled || false);
+            if (compiledSettings.hideAiLabelled && aiLabelledVideos) {
+                // Every video this profile has seen with the platform's label.
+                compiledSettings.blockedVideoIds = Array.from(new Set(
+                    (compiledSettings.blockedVideoIds || []).concat(aiLabelledVideos.list(activeProfileId))
+                ));
+            }
             compiledSettings.hideMixPlaylists = boolFromV4('hideMixPlaylists', items.hideMixPlaylists || false);
             compiledSettings.hideVideoSidebar = boolFromV4('hideVideoSidebar', items.hideVideoSidebar || false);
             compiledSettings.hideRecommended = boolFromV4('hideRecommended', items.hideRecommended || false);
@@ -5504,8 +5531,7 @@ const askParentService = globalThis.FilterTubeAskParentBackground?.createAskPare
         studyReport: profileId => studyBackground?.reportFor ? studyBackground.reportFor(profileId) : null,
         isStrictModeActive: async profileId => {
             const ac = await readAppControlsForProfile(profileId);
-            return appControlsLayers(ac).some(layer => layer.strictMode?.enabled === true || layer.strictModeEnabled === true
-                || (layer.accountability?.mode === 'STRICT' && Number(layer.accountability?.strictUntilMs || 0) > Date.now()));
+            return appControlsLayers(ac).some(layer => globalThis.FilterTubeAppControlsWeb.isStrictActive(layer));
         },
         isQuickLockActive: async profileId => {
             const ac = await readAppControlsForProfile(profileId);
@@ -7093,6 +7119,9 @@ browserAPI.runtime.onMessage.addListener(function (request, sender, sendResponse
             console.log("FilterTube Background: Video-channel mapping stored:", request.videoId, "->", request.channelId);
         }
         return false;
+    } else if (request.action === "rememberAiLabelledVideo") {
+        void rememberAiLabelledVideo(request.videoId).catch(() => {});
+        return false;
     } else if (request.action === "updateVideoMetaMap") {
         const entries = Array.isArray(request.entries)
             ? request.entries
@@ -7227,6 +7256,7 @@ browserAPI.storage.onChanged.addListener((changes, area) => {
             'filterChannels',
             'contentFilters',
             'hideMembersOnly',
+            'hideAiLabelled',
             'hideAllShorts',
             'hideAllComments',
             'hideComments',

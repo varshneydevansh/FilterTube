@@ -2987,7 +2987,7 @@
             card.appendChild(shortVideosTodayCard());
             if (editable) card.appendChild(focusNowCard({
                 until: quickLockActive ? quickLockUntil : 0,
-                strict: object(focusShield.strictMode).enabled === true || focusShield.strictModeEnabled === true,
+                strict: root.FilterTubeAppControlsWeb?.isStrictActive(focusShield) === true,
                 // The boot-time pair belongs to the phone that set it; a lock started here uses the clock.
                 save: until => savePatch({
                     version: Math.max(1, Number(current.version || 1)),

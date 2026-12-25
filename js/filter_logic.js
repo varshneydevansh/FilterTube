@@ -401,6 +401,72 @@
     }
 
     // ============================================================================
+    // AI-LABELLED VIDEOS (Android AiLabelledVideoDetector)
+    // ============================================================================
+    // Only the platform's own disclosure counts, and only where the platform puts it: the watch page's
+    // panels and the short-video overlay. Its "Learn more" link is the same help article in every
+    // language, and auto-dubbed or "Captured with a camera" notes link to other articles. The older
+    // wording is still matched. A title or description that mentions AI never matches.
+    const AI_LABELS = new Set(['altered or synthetic content', 'altered or synthetic', 'synthetic content', 'बदली गई या सिंथेटिक सामग्री']);
+    const AI_DISCLOSURES = ['sounds or visuals were altered or fully generated',
+        'sound or visuals were significantly edited or digitally generated', 'altered or synthetic content'];
+    const AI_DISCLOSURE_LINK = /^(?:https?:)?\/\/support\.google\.com\/youtube\/answer\/15447836(?:[/?#]|$)/;
+    const reportedAiVideos = new Set();
+
+    /** Visits everything under `root` until `visit` returns true. Bounded, so a huge response stays cheap. */
+    function someNode(root, visit, budget = 20000) {
+        const stack = [root];
+        while (stack.length && budget-- > 0) {
+            const node = stack.pop();
+            if (visit(node)) return true;
+            if (node && typeof node === 'object') for (const value of Object.values(node)) stack.push(value);
+        }
+        return false;
+    }
+
+    function isAiDisclosure(node) {
+        if (typeof node !== 'string' || node.length > 4000) return false;
+        if (AI_DISCLOSURE_LINK.test(node)) return true;
+        const text = node.toLowerCase().replace(/\s+/g, ' ').trim();
+        return AI_LABELS.has(text.replace(/^[\p{P}\s]+|[\p{P}\s]+$/gu, '')) || AI_DISCLOSURES.some(part => text.includes(part));
+    }
+
+    /** The ID of the video this watch or short-video response is about, when it carries the AI disclosure. */
+    function aiLabelledVideoIn(response) {
+        if (!response || typeof response !== 'object') return '';
+        const overlay = response.overlay?.reelPlayerOverlayRenderer;
+        const panels = response.engagementPanels;
+        if (!overlay && !Array.isArray(panels)) return '';
+        // The disclosure sits in its own section, or in the sheet its row opens; never in a description or comment.
+        const disclosed = (Array.isArray(panels) && panels.some(panel => someNode(panel, node => {
+            const place = node?.howThisWasMadeSectionViewModel || node?.sheetViewModel;
+            return !!place && someNode(place, isAiDisclosure, 2000);
+        }))) || (!!overlay && someNode(overlay, isAiDisclosure));
+        if (!disclosed) return '';
+        const endpoint = response.currentVideoEndpoint;
+        let id = endpoint?.watchEndpoint?.videoId || endpoint?.reelWatchEndpoint?.videoId || '';
+        // Short videos name themselves only in their own buttons: the like target, or where sign-in returns to.
+        // Any other video link there may lead to a different video.
+        if (!id && overlay) someNode(overlay, node => {
+            const own = node?.target?.videoId || node?.signInEndpoint?.nextEndpoint?.watchEndpoint?.videoId;
+            if (typeof own === 'string') id = own;
+            return !!id;
+        });
+        return /^[\w-]{11}$/.test(id) ? id : '';
+    }
+
+    function harvestAiDisclosure(data) {
+        try {
+            for (const item of Array.isArray(data) ? data : [data]) {
+                const id = aiLabelledVideoIn(item) || aiLabelledVideoIn(item?.response);
+                if (!id || reportedAiVideos.has(id)) continue;
+                reportedAiVideos.add(id);
+                window.postMessage({ type: 'FilterTube_AiLabelledVideo', payload: { videoId: id }, source: 'filter_logic' }, '*');
+            }
+        } catch (e) { /* the label is a bonus; filtering goes on without it */ }
+    }
+
+    // ============================================================================
     // UTILITY FUNCTIONS
     // ============================================================================
 
@@ -1435,6 +1501,7 @@
          */
         _harvestChannelData(data) {
             if (!data || typeof data !== 'object') return;
+            harvestAiDisclosure(data);
 
             // Player/watch responses (ytInitialPlayerResponse, /player fetch) expose direct owner metadata
             this._harvestPlayerOwnerData(data);

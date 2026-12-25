@@ -10386,7 +10386,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             ['views', sfText('searchFilters.sortViews', 'Views')],
             ['viewsPerDay', sfText('searchFilters.sortViewsPerDay', 'Views per day')],
             ['likes', sfText('searchFilters.sortLikes', 'Likes')],
-            ['subscribers', sfText('searchFilters.sortSubscribers', 'Subscribers')],
+            ['subscribers', sfText('searchFilters.sortSubscribers', 'Followers')],
             ['duration', sfText('searchFilters.sortDuration', 'Duration')]
         ]);
         const sortDir = makeSelect('ft-sf-dir', sfText('searchFilters.order', 'Order'), [
@@ -10493,7 +10493,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             ['any', sfText('searchFilters.searchInAny', 'Anywhere')],
             ['history', sfText('searchFilters.searchInHistory', 'History')],
             ['likes', sfText('searchFilters.searchInLikes', 'Likes')],
-            ['later', sfText('searchFilters.searchInLater', 'Watch later')]
+            ['later', sfText('searchFilters.searchInLater', 'Saved for later')]
         ]);
 
         // Chip-based word lists
@@ -11044,7 +11044,7 @@ function ensureSearchFiltersUi(settings, onResultsPage) {
             const sourceLabels = {
                 history: sfText('searchFilters.searchInHistory', 'History'),
                 likes: sfText('searchFilters.searchInLikes', 'Likes'),
-                later: sfText('searchFilters.searchInLater', 'Watch later')
+                later: sfText('searchFilters.searchInLater', 'Saved for later')
             };
             chips.push({
                 label: sfText('searchFilters.chipSearchIn', 'In: {source}', { source: sourceLabels[current.librarySource] || current.librarySource }),

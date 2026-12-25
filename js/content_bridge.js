@@ -1257,6 +1257,7 @@ function hasBridgeActiveJsonFilterRules(settings) {
             || bridgeHasList(settings.filterKeywordsComments)
             || settings.hideAllComments === true
             || settings.hideAllShorts === true
+            || settings.hideAiLabelled === true
             || hasBridgeSelectedCategoryFilters(settings)
             || hasBridgeSelectedLanguageFilters(settings)
         )
@@ -7052,6 +7053,9 @@ function handleMainWorldMessages(event) {
                 }
             });
         }
+    } else if (type === 'FilterTube_AiLabelledVideo') {
+        const videoId = typeof payload?.videoId === 'string' ? payload.videoId : '';
+        if (/^[\w-]{11}$/.test(videoId)) browserAPI_BRIDGE.runtime.sendMessage({ action: 'rememberAiLabelledVideo', videoId });
     } else if (type === 'FilterTube_UpdateVideoMetaMap') {
         const updates = Array.isArray(payload) ? payload : (payload ? [payload] : []);
         if (updates.length === 0) return;

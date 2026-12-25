@@ -1408,6 +1408,7 @@ function hasActiveQuickBlockRuleContext(settings) {
             'hideWatchPlaylistPanel',
             'hidePlaylistCards',
             'hideMembersOnly',
+            'hideAiLabelled',
             'hideMixPlaylists',
             'hideVideoSidebar',
             'hideRecommended',

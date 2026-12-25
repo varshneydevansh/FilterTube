@@ -24,6 +24,9 @@ covers websites only, so anything about installed apps is not applicable (N/A). 
 | Breathing pause, tab covers, counter pill, nudges over an app | N/A (Android draws over other apps) | |
 | App list, per-app rules, uninstall protection, battery and autostart help | N/A | |
 | Friends | Not in this pass | |
+| Skip AI-labelled videos | **Added**, per profile. The platform's label is only in the watch page's data, so labelled videos are remembered (device only, newest 2,000) and hidden everywhere after that | `js/filter_logic.js`, `js/shared/ai_labelled_videos.js` |
+| Strict timer set on a phone | Was not recognised. **Now counts**, and "End early" is hidden while it runs | `isStrictActive` |
+| Older rules from another device | Could drop or shorten a running lock. **Now the longer lock wins** (Android FocusLockMerge) | `js/shared/study_model.js` |
 
 ## How it works
 
@@ -42,3 +45,5 @@ blocked site is replaced by the extension's own page; on the video site the exis
 - Private windows are covered only if the person allows FilterTube there.
 - Firefox older than 115 has no session memory: a blocked page may lose track of the site and show the
   general message.
+- "Skip AI-labelled videos" travels in backups but not in settings sync: released phones refuse a sync
+  that carries a switch they don't list.

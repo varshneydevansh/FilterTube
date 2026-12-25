@@ -1430,6 +1430,7 @@
                 || hasList(settings.filterKeywordsComments)
                 || settings.hideAllComments === true
                 || settings.hideAllShorts === true
+                || settings.hideAiLabelled === true
                 || hasSelectedCategoryFilters(settings)
                 || hasSelectedLanguageFilters(settings)
             )

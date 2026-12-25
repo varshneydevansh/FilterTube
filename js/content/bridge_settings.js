@@ -2245,6 +2245,7 @@ function handleStorageChanges(changes, area) {
         'hideWatchPlaylistPanel',
         'hidePlaylistCards',
         'hideMembersOnly',
+        'hideAiLabelled',
         'hideMixPlaylists',
         'hideVideoSidebar',
         'hideRecommended',

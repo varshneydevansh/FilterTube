@@ -294,10 +294,50 @@
         if (!theirs) return mine;
         if (!mine) return carryLock ? theirs : { ...theirs, lock: null };
         const merged = mergeStudyValues(mine, theirs, { strategy, carryLock });
+        // Move account carries everything; any other sync keeps a parent's rules and this device's running lock.
+        if (!carryLock && isObject(mine.appControls)) {
+            merged.appControls = text(mine.appControls.setByParentId) || !isObject(merged.appControls)
+                ? mine.appControls : mergeAppControlLocks(mine.appControls, merged.appControls, now);
+        }
         // A parent's lock or plan holds this profile (audit M4): an ordinary sync or Merge may only
         // tighten study. A loosening change waits; this device keeps its study, plus the peer's progress.
         if (!carryLock && !tightenAllowed(mine, merged, { now })) return { ...mine, progress: mergeProgress(mine.progress, theirs.progress) };
         return merged;
+    }
+
+    /**
+     * App controls arriving from another device (Android FocusLockMerge). Rules that don't know this device's
+     * running Start focus or strict timer were written before it, so this device's rules stay. Of two locks the
+     * later end counts. A lock someone ended properly is listed in quickLockEnded / strictEnded by its end
+     * time, so it ends everywhere and an older copy can't bring it back.
+     */
+    function mergeAppControlLocks(local, incoming, now) {
+        if (!isObject(local.focusShield)) return incoming;
+        const a = local.focusShield;
+        const b = object(incoming.focusShield);
+        const ended = key => new Set([...array(a[key]), ...array(b[key])].filter(at => Number.isFinite(at) && at > 0));
+        const quickEnded = ended('quickLockEnded');
+        const strictEnded = ended('strictEnded');
+        const quickOf = f => { const at = Number(f.quickLockUntilMs) || 0; return quickEnded.has(at) ? 0 : at; };
+        const strictRaw = f => (object(f.accountability).mode === 'STRICT_TIMER' ? Number(f.accountability.strictLockedUntilMs) || 0 : 0);
+        const strictOf = f => (strictEnded.has(strictRaw(f)) ? 0 : strictRaw(f));
+        const unknownThere = local.enabled !== false
+            && ((quickOf(a) > now && quickOf(a) > quickOf(b)) || (strictOf(a) > now && strictOf(a) > strictOf(b)));
+        if (!unknownThere && !quickEnded.size && !strictEnded.size) return incoming;
+
+        const focus = { ...(unknownThere ? a : b) };
+        const quick = Math.max(unknownThere ? quickOf(a) : 0, quickOf(b));
+        if (quick) focus.quickLockUntilMs = quick; else delete focus.quickLockUntilMs;
+        const theirsHolds = strictOf(b) > 0 && strictOf(b) >= strictOf(a);
+        const from = !theirsHolds && (unknownThere || (strictRaw(b) > 0 && strictOf(b) === 0)) ? a : b;
+        if (isObject(from.accountability)) {
+            focus.accountability = strictRaw(from) && !strictOf(from)
+                ? { ...from.accountability, mode: 'NONE', strictLockedUntilMs: 0 } : from.accountability;
+        } else delete focus.accountability;
+        for (const [key, set] of [['quickLockEnded', quickEnded], ['strictEnded', strictEnded]]) {
+            if (set.size) focus[key] = [...set].sort((x, y) => x - y).slice(-8); else delete focus[key];
+        }
+        return { ...(unknownThere ? local : incoming), focusShield: focus };
     }
 
     function mergeStudyValues(mine, theirs, { strategy, carryLock }) {

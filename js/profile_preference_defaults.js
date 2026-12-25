@@ -10,7 +10,7 @@
         ['hideHomeFeed', false, 'Hide Home feed'], ['hideSponsoredCards', true, 'Hide sponsored cards'],
         ['contentOnlyPlayback', true, 'Content-only playback'], ['hidePlayables', false, 'Hide Playables'],
         ['hideWatchPlaylistPanel', false, 'Hide watch playlist panel'], ['hidePlaylistCards', false, 'Hide playlist cards'],
-        ['hideMembersOnly', false, 'Hide members-only videos'], ['hideMixPlaylists', false, 'Hide Mix playlists'],
+        ['hideMembersOnly', false, 'Hide members-only videos'], ['hideAiLabelled', false, 'Skip AI-labelled videos'], ['hideMixPlaylists', false, 'Hide Mix playlists'],
         ['hideVideoSidebar', false, 'Hide video sidebar'], ['hideRecommended', false, 'Hide recommendations'],
         ['hideLiveChat', false, 'Hide live chat'], ['hideVideoInfo', false, 'Hide video information'],
         ['hideVideoButtonsBar', false, 'Hide video buttons'], ['hideAskButton', false, 'Hide Ask button'],

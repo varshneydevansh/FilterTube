@@ -115,6 +115,11 @@
                     description: 'Hide videos marked with the Members-only badge across feeds and watch'
                 },
                 {
+                    key: 'hideAiLabelled',
+                    title: 'Skip AI-labelled videos',
+                    description: 'Hide or skip videos the platform labels as altered or synthetic content'
+                },
+                {
                     key: 'hideMixPlaylists',
                     control: 'mixes',
                     title: 'Hide Auto playlists and radio',

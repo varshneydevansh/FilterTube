@@ -192,6 +192,15 @@
         return quickLockRemainingMs(focusShield, nowMs) > 0;
     }
 
+    /** A running strict timer (Android PartnerAccountabilityConfig.isStrictActive), or the web's older shape. */
+    function isStrictActive(focusShield, nowMs = Date.now()) {
+        const f = object(focusShield);
+        const a = object(f.accountability);
+        return object(f.strictMode).enabled === true || f.strictModeEnabled === true
+            || (a.mode === 'STRICT_TIMER' && Number(a.strictLockedUntilMs || 0) > nowMs)
+            || (a.mode === 'STRICT' && Number(a.strictUntilMs || 0) > nowMs);
+    }
+
     function quickLockRemainingMinutes(focusShield, nowMs = Date.now()) {
         const rem = quickLockRemainingMs(focusShield, nowMs);
         return rem <= 0 ? 0 : Math.max(1, Math.ceil(rem / 60000));
@@ -258,8 +267,7 @@
 
         // 2. Android focusShield.surfaceRules (including dailyReelCap / dailyMinuteCap).
         if (focusOn) {
-            const strictActive = focus.strictMode?.enabled === true || focus.strictModeEnabled === true
-                || (focus.accountability?.mode === 'STRICT' && Number(focus.accountability?.strictUntilMs || 0) > nowMs);
+            const strictActive = isStrictActive(focus, nowMs);
             const effectiveExtra = (quickActive || strictActive) ? 0 : Math.max(0, Number(extraLimitMinutes) || 0);
             for (const rule of array(focus.surfaceRules)) {
                 if (!rule || typeof rule !== 'object') continue;
@@ -636,6 +644,7 @@
         isQuickLockActive,
         quickLockRemainingMinutes,
         quickLockPatch,
+        isStrictActive,
         normalizeAppGroup,
         matchesGroupMember,
         isAppGroupScheduleActiveAt,

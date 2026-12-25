@@ -84,6 +84,7 @@ const StateManager = (() => {
         hideWatchPlaylistPanel: false,
         hidePlaylistCards: false,
         hideMembersOnly: false,
+        hideAiLabelled: false,
         hideMixPlaylists: false,
         hideVideoSidebar: false,
         hideRecommended: false,
@@ -254,6 +255,7 @@ const StateManager = (() => {
         state.hideWatchPlaylistPanel = data.hideWatchPlaylistPanel || false;
         state.hidePlaylistCards = data.hidePlaylistCards || false;
         state.hideMembersOnly = data.hideMembersOnly || false;
+        state.hideAiLabelled = data.hideAiLabelled || false;
         state.hideMixPlaylists = data.hideMixPlaylists || false;
         state.hideVideoSidebar = data.hideVideoSidebar || false;
         state.hideRecommended = data.hideRecommended || false;
@@ -1404,6 +1406,7 @@ const StateManager = (() => {
                 hideWatchPlaylistPanel: state.hideWatchPlaylistPanel,
                 hidePlaylistCards: state.hidePlaylistCards,
                 hideMembersOnly: state.hideMembersOnly,
+                hideAiLabelled: state.hideAiLabelled,
                 hideMixPlaylists: state.hideMixPlaylists,
                 hideVideoSidebar: state.hideVideoSidebar,
                 hideRecommended: state.hideRecommended,
@@ -2518,6 +2521,7 @@ const StateManager = (() => {
             'hideWatchPlaylistPanel',
             'hidePlaylistCards',
             'hideMembersOnly',
+            'hideAiLabelled',
             'hideMixPlaylists',
             'hideVideoSidebar',
             'hideRecommended',
@@ -2927,6 +2931,7 @@ const StateManager = (() => {
                     'hideWatchPlaylistPanel',
                     'hidePlaylistCards',
                     'hideMembersOnly',
+                    'hideAiLabelled',
                     'hideMixPlaylists',
                     'hideVideoSidebar',
                     'hideRecommended',
