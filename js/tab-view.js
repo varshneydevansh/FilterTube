@@ -23978,7 +23978,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!linkId || getNanahTrustedLinkMutationState().denied.has(linkId)) return null;
             const index = rows.findIndex(entry => normalizeString(entry?.linkId) === linkId);
             if (index < 0) return null;
-            rows[index] = { ...rows[index], lastUsedAt: new Date().toISOString() };
+            // What the device says it supports now, so a link saved before its update stops reading as too old.
+            const capabilities = safeArray(options.capabilities).map(normalizeString).filter(Boolean);
+            rows[index] = { ...rows[index], lastUsedAt: new Date().toISOString(),
+                ...(capabilities.length ? { capabilities } : {}) };
             return { rows, requireAllowedLinkIds: [linkId], result: true };
         });
     }
@@ -28052,8 +28055,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 await markNanahTrustedLinkUsed(safeObject(root.device).deviceId, {
                     targetProfileId: targetProfile.behavior === 'fixed_profile' ? targetProfile.profileId : '',
                     localRole: getNanahRole(),
-                    remoteRole: normalizeString(nanahSessionState.remoteRole)
+                    remoteRole: normalizeString(nanahSessionState.remoteRole),
+                    capabilities: safeArray(safeObject(root.device).capabilities)
                 });
+                void renderAskParentInbox();
             }
             return;
         }

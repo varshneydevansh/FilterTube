@@ -745,6 +745,7 @@
                 const nextGrant = Number.isFinite(nextBreath.grantMinutes) ? nextBreath.grantMinutes : 10;
                 if (nextPause < beforePause) return false;
                 if (nextGrant > beforeGrant) return false;
+                if (breath.askReasonBeforeOpen === true && nextBreath.askReasonBeforeOpen !== true) return false;
                 if (breathAlways && !hasAlwaysScope(nextBreath.appliesIn)) return false;
                 if (Number.isFinite(breath.dailyOpenLimit)) {
                     if (!Number.isFinite(nextBreath.dailyOpenLimit) || nextBreath.dailyOpenLimit > breath.dailyOpenLimit) return false;

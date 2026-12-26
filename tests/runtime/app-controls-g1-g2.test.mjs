@@ -239,3 +239,12 @@ test('G2: StudyChildReport preserves appControlsAccessibilityOffAt round-trip', 
     const noOff = Ask.reportFrom(Ask.reportJson({ childProfileId: 'child-1', generatedAt: now }));
     assert.equal(noOff.appControlsAccessibilityOffAt, null);
 });
+
+test('a parent rule that asks for a reason before opening an app cannot be dropped', () => {
+    const { FilterTubeStudyModel: Model } = loadScripts(['js/shared/study_model.js']);
+    const rules = extra => ({ setByParentId: 'mum', focusShield: { breathingRules: [{
+        packageName: 'com.example.app', pauseSeconds: 15, grantMinutes: 10, appliesIn: ['ALWAYS'], ...extra }] } });
+    assert.equal(Model.appControlsTighter(rules({ askReasonBeforeOpen: true }), rules({}), 1000), false);
+    assert.equal(Model.appControlsTighter(rules({ askReasonBeforeOpen: true }), rules({ askReasonBeforeOpen: true }), 1000), true);
+    assert.equal(Model.appControlsTighter(rules({}), rules({ askReasonBeforeOpen: true }), 1000), true);
+});

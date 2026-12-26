@@ -520,3 +520,15 @@ test('a failed checked signing-key read cannot be mistaken for absence or genera
   assert.deepEqual(page.storage, before);
   assert.equal(page.box.nanahManagedSigningKeyDescriptor.sourcePublicKeyId, stored.sourcePublicKeyId);
 });
+
+test('a reconnect refreshes what a saved device supports, and a hello without a list keeps it', async () => {
+  const f = await saved(), s = f.source, id = s.box.nanahTrustedLinks[0].remoteDeviceId;
+  const updated = ['sync.receive', 'filtertube.study.v1', 'filtertube.appcontrols.v1', 'filtertube.appcontrols.grant.v1'];
+  const before = clone(s.storage.ftNanahTrustedLinks[0]);
+  await s.box.markNanahTrustedLinkUsed(id, { capabilities: updated });
+  const after = clone(s.storage.ftNanahTrustedLinks[0]);
+  assert.deepEqual(after.capabilities, updated);
+  assert.deepEqual({ ...after, capabilities: 0, lastUsedAt: 0 }, { ...before, capabilities: 0, lastUsedAt: 0 });
+  await s.box.markNanahTrustedLinkUsed(id, { capabilities: [] });
+  assert.deepEqual(clone(s.storage.ftNanahTrustedLinks[0]).capabilities, updated);
+});
