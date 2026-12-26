@@ -116,7 +116,12 @@
                 if (!isFirefox && api.scripting?.executeScript) {
                     await injectViaScriptingAPI(scriptsToInject);
                 } else {
-                    await injectViaFallback(scriptsToInject);
+                    // The page's Trusted Types rule stops seed from adding script tags itself, but not this
+                    // extension world. These go in beside the rest, so the injector doesn't wait for them.
+                    const afterSeed = scriptsToInject.indexOf('seed') + 1;
+                    await injectViaFallback(scriptsToInject.slice(0, afterSeed));
+                    if (afterSeed) injectViaFallback(['shared/feed_guard', 'shared/search_suggestions_filter', 'content/search_suggestions_dom']).catch(() => {});
+                    await injectViaFallback(scriptsToInject.slice(afterSeed));
                 }
                 bridgeState.scriptsInjected = true;
                 setTimeout(() => {

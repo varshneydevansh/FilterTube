@@ -355,7 +355,7 @@ test('the guard loads before seed in the main world and the builder in the isola
     const firefox = JSON.parse(fs.readFileSync('manifest.firefox.json', 'utf8'));
     const isolated = firefox.content_scripts.find(entry => entry.js.includes('js/content/dom_fallback.js'));
     assert.ok(isolated.js.includes('js/content/allowlist_feed_view.js'));
-    assert.match(fs.readFileSync('js/seed.js', 'utf8'), /\/js\/shared\/feed_guard\.js/, 'Firefox: seed loads the guard itself');
+    assert.match(fs.readFileSync('js/content/bridge_injection.js', 'utf8'), /'shared\/feed_guard'/, 'Firefox: the extension world adds the guard after seed');
 });
 
 test('the in-page feed and calm state never name the video site', () => {

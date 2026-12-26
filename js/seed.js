@@ -47,31 +47,6 @@
         } catch (e) {}
     })();
 
-    // Firefox injects seed with a script tag (bridge_injection.js): the search suggestions filter comes
-    // in beside it from the same folder. Chromium and Opera load it from the manifest, before seed.
-    try {
-        const seedSrc = document.currentScript && document.currentScript.src;
-        if (!window.FilterTubeSearchSuggestions && seedSrc && /\/js\/seed\.js(?:\?.*)?$/.test(seedSrc)) {
-            const tag = document.createElement('script');
-            tag.src = seedSrc.replace(/\/js\/seed\.js(?:\?.*)?$/, '/js/shared/search_suggestions_filter.js');
-            // The dropdown safety net needs the filter first.
-            tag.onload = () => {
-                const dom = document.createElement('script');
-                dom.src = seedSrc.replace(/\/js\/seed\.js(?:\?.*)?$/, '/js/content/search_suggestions_dom.js');
-                dom.onload = () => { try { window.__filtertubeStartSuggestionDom?.(); } catch (e) { } };
-                (document.head || document.documentElement).appendChild(dom);
-            };
-            (document.head || document.documentElement).appendChild(tag);
-        }
-        // The empty-feed guard and rule-change check (js/shared/feed_guard.js), loaded the same way.
-        if (!window.FilterTubeFeedGuard && seedSrc && /\/js\/seed\.js(?:\?.*)?$/.test(seedSrc)) {
-            const feedTag = document.createElement('script');
-            feedTag.src = seedSrc.replace(/\/js\/seed\.js(?:\?.*)?$/, '/js/shared/feed_guard.js');
-            (document.head || document.documentElement).appendChild(feedTag);
-        }
-    } catch (e) {
-    }
-
     // Global flags and state
     window.ftSeedInitialized = false;
     
@@ -2211,7 +2186,7 @@
         } catch (e) {
         }
     }
-    // Firefox loads the module after seed (see the top of this file) and starts it from there.
+    // Firefox loads the module after seed (content/bridge_injection.js); the module then starts itself here.
     try { Object.defineProperty(window, '__filtertubeStartSuggestionDom', { value: startSuggestionDom, configurable: true }); } catch (e) { }
 
     /** Traps window.google -> google.ac -> h before the site's script defines them. */

@@ -1,4 +1,4 @@
-/* The search box dropdown, last line (main world, beside seed.js, which starts it with its settings).
+/* The search box dropdown, last line (main world, beside seed.js, whose settings it uses).
  * Chrome injects a file once per frame across worlds, so this sits in the same world as
  * search_suggestions_filter.js, whose rule it uses. The network layers in seed.js already filter
  * the suggestions; this catches any other way they arrive (a cached list, a new delivery path).
@@ -13,7 +13,11 @@
 (function (root, factory) {
     const api = factory();
     if (typeof module === 'object' && module.exports) module.exports = api;
-    else if (root && !root.FilterTubeSearchSuggestionsDom) root.FilterTubeSearchSuggestionsDom = api;
+    else if (root && !root.FilterTubeSearchSuggestionsDom) {
+        root.FilterTubeSearchSuggestionsDom = api;
+        // Firefox loads this after seed, which is already waiting; elsewhere seed starts it.
+        try { root.__filtertubeStartSuggestionDom?.(); } catch (e) { }
+    }
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 

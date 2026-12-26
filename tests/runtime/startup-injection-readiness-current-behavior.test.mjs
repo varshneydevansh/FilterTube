@@ -98,7 +98,8 @@ test('injectMainWorldScripts injects seed only for firefox fallback and requests
   assert.match(injector, /scriptsToInject\.push\('injector'\)/);
   assert.match(injector, /if \(!isFirefox && api\.scripting\?\.executeScript\)/);
   assert.match(injector, /await injectViaScriptingAPI\(scriptsToInject\)/);
-  assert.match(injector, /await injectViaFallback\(scriptsToInject\)/);
+  // Seed first, its helpers beside the rest (seed can't add them itself: Trusted Types), then the rest in order.
+  assert.match(injector, /const afterSeed = scriptsToInject\.indexOf\('seed'\) \+ 1;[\s\S]*await injectViaFallback\(scriptsToInject\.slice\(0, afterSeed\)\);\s*if \(afterSeed\) injectViaFallback\(\['shared\/feed_guard', [^\]]*\]\)\.catch\(\(\) => \{\}\);\s*await injectViaFallback\(scriptsToInject\.slice\(afterSeed\)\)/);
   assert.match(injector, /setTimeout\(\(\) => \{\s*try \{\s*if \(typeof requestSettingsFromBackground === 'function'\)/s);
   assert.match(injector, /\}, 100\)/);
 });

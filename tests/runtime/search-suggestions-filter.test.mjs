@@ -264,7 +264,10 @@ test('seed routes suggestions through all layers and starts the dropdown net in 
     assert.match(seed, /suggestions\.isSuggestionUrl\(urlStr\)/);
     assert.match(seed, /function setupSuggestionCallbackTrap\(\)/);
     assert.match(seed, /const processSuggestionXhr = \(xhr\) =>/);
-    assert.match(seed, /tag\.src = seedSrc\.replace\(.*'\/js\/shared\/search_suggestions_filter\.js'\)/);
+    // Firefox: the page's Trusted Types rule blocks script tags made by seed, so the extension world adds them.
+    assert.doesNotMatch(seed, /createElement\('script'\)/);
+    const bridge = fs.readFileSync(new URL('../../js/content/bridge_injection.js', import.meta.url), 'utf8');
+    assert.match(bridge, /injectViaFallback\(\['shared\/feed_guard', 'shared\/search_suggestions_filter', 'content\/search_suggestions_dom'\]\)/);
     for (const name of ['manifest.json', 'manifest.chrome.json', 'manifest.opera.json']) {
         const manifest = JSON.parse(fs.readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8'));
         const main = manifest.content_scripts[0].js;
@@ -287,5 +290,6 @@ test('seed routes suggestions through all layers and starts the dropdown net in 
         }
     }
     assert.match(seed, /dom\.watch\(\{ window, document, settings: \(\) => cachedSettings \}\)/);
-    assert.match(seed, /'\/js\/content\/search_suggestions_dom\.js'/);
+    const dom = fs.readFileSync(new URL('../../js/content/search_suggestions_dom.js', import.meta.url), 'utf8');
+    assert.match(dom, /root\.__filtertubeStartSuggestionDom\?\.\(\)/);
 });
