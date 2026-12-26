@@ -2953,6 +2953,45 @@ function initializeKidsTabs() {
     kidsMainSyncRow.appendChild(kidsMainSyncToggle);
     kidsVideoFiltersRows.appendChild(kidsMainSyncRow);
 
+    // Quiet blocking for the Kids space only (profile.kids.quietBlocking). Main's Quiet blocking lives in
+    // Content Controls; each space reads its own. Saved by updateCheckboxes' Kids-setting binding below.
+    const kidsQuietRow = document.createElement('div');
+    kidsQuietRow.className = 'toggle-row';
+    kidsQuietRow.setAttribute('data-ft-control-row', 'true');
+    kidsQuietRow.setAttribute('data-ft-search', 'quiet blocking hide blocked videos without showing why not available');
+
+    const kidsQuietInfo = document.createElement('div');
+    kidsQuietInfo.className = 'toggle-info';
+
+    const kidsQuietTitle = document.createElement('div');
+    kidsQuietTitle.className = 'toggle-title';
+    setTabViewLocalizedCopy(kidsQuietTitle, 'textContent', 'controls.title.quietBlocking', 'Quiet blocking');
+
+    const kidsQuietHint = document.createElement('div');
+    kidsQuietHint.className = 'import-export-hint';
+    setTabViewLocalizedCopy(kidsQuietHint, 'textContent', 'tabView.kidsQuietBlocking.hint', 'Hide blocked videos in Kids without showing why');
+
+    kidsQuietInfo.appendChild(kidsQuietTitle);
+    kidsQuietInfo.appendChild(kidsQuietHint);
+
+    const kidsQuietToggle = document.createElement('label');
+    kidsQuietToggle.className = 'switch';
+
+    const kidsQuietCheckbox = document.createElement('input');
+    kidsQuietCheckbox.type = 'checkbox';
+    kidsQuietCheckbox.id = 'kidsSetting_quietBlocking';
+    kidsQuietCheckbox.setAttribute('data-ft-kids-setting', 'quietBlocking');
+
+    const kidsQuietSlider = document.createElement('span');
+    kidsQuietSlider.className = 'slider round';
+
+    kidsQuietToggle.appendChild(kidsQuietCheckbox);
+    kidsQuietToggle.appendChild(kidsQuietSlider);
+
+    kidsQuietRow.appendChild(kidsQuietInfo);
+    kidsQuietRow.appendChild(kidsQuietToggle);
+    kidsVideoFiltersRows.appendChild(kidsQuietRow);
+
     const kidsDurationRow = document.createElement('div');
     kidsDurationRow.className = 'toggle-row';
     kidsDurationRow.setAttribute('data-ft-control-row', 'true');
@@ -4379,6 +4418,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         : [];
 
     const allSettingCheckboxes = document.querySelectorAll('input[type="checkbox"][data-ft-setting]');
+    // Kids-space settings stored on profile.kids (Kids Quiet blocking), not on profile.settings.
+    const kidsSettingCheckboxes = document.querySelectorAll('input[type="checkbox"][data-ft-kids-setting]');
 
     const themeToggle = document.getElementById('themeToggle');
 
@@ -4705,6 +4746,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const NANAH_NEARBY_DISCOVERY_MAX_MS = 2 * 60 * 1000;
     const NANAH_LOCAL_DISCOVERY_COMPANION_ENDPOINT = 'http://127.0.0.1:8787/filtertube';
     let nanahClient = null;
+    let nanahInboundGate = null;
     let nanahTrustedLinks = [];
     let nanahStableDeviceId = '';
     let nanahStableDeviceIdPromise = null;
@@ -9776,6 +9818,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             syncKidsToMainToggle.disabled = isChild;
             syncKidsToMainToggle.title = isChild ? childTitle : '';
         }
+        const kidsQuietBlockingToggle = document.getElementById('kidsSetting_quietBlocking');
+        if (kidsQuietBlockingToggle) {
+            // A child never turns its own cover quiet or loud; isUiLocked also holds for PIN/Self-Control.
+            kidsQuietBlockingToggle.disabled = isChild || isUiLocked();
+            kidsQuietBlockingToggle.title = isChild ? childTitle : '';
+        }
     }
 
     window.addEventListener('filtertube-ui-locale-changed', () => {
@@ -13656,11 +13704,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 await io.createAutoBackup('before_blocktube_import');
             }
 
-            const importResult = await io.importV3(payload, {
+            const importResult = await runImportWithAuthorization(currentAuth => io.importV3(payload, {
                 strategy: 'merge',
                 scope: 'auto',
-                auth
-            });
+                auth: currentAuth
+            }), auth);
+            if (!importResult) return null;
 
             // Do not send imported identifiers through the ordinary post-entry
             // queue. Every import format uses the explicitly started,
@@ -18307,7 +18356,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         return window.FilterTubeNanahStorageLock.run(async () => {
             const detached = JSON.parse(JSON.stringify(candidate));
             if (await writeNanahStorage(NANAH_TRUSTED_LINKS_KEY, detached) !== true) {
-                throw new Error('Device trust could not be saved. Try again before continuing.');
+                const error = new Error('Device trust could not be saved. Try again before continuing.');
+                error.code = 'storage_write_failed';
+                throw error;
             }
         }, activeToken);
     }
@@ -18345,7 +18396,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!change) return false;
             const assertAllowed = () => {
                 if (safeArray(change.requireAllowedLinkIds).some(id => getNanahTrustedLinkMutationState().denied.has(id))) {
-                    throw new Error('This device link was revoked before the change completed. Reload this page, then pair these devices again.');
+                    const error = new Error('This device link was revoked before the change completed. Reload this page, then pair these devices again.');
+                    error.code = 'link_revoked_during_save';
+                    throw error;
                 }
             };
             assertAllowed();
@@ -18565,7 +18618,32 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
+    // The background worker runs pickups now (SEAMLESS_SYNC_SPEC.md §5). A Chrome worker can't read
+    // this page's localStorage, so the config (it holds a bearer token) is copied into
+    // storage.session, which only extension pages and the worker can read; never storage.local,
+    // which content scripts on YouTube can read. A Firefox background page reads localStorage itself.
+    // storage.session empties on a browser restart: the worker then has no mailbox until this page
+    // opens again (the courier path does not need one).
+    function mirrorNanahManagedMailboxConfigToWorker(config) {
+        try {
+            const session = runtimeAPI?.storage?.session;
+            runtimeAPI?.storage?.local?.remove?.(NANAH_MANAGED_MAILBOX_CONFIG_KEY);
+            if (!session?.set) return;
+            if (typeof session.setAccessLevel === 'function') {
+                const pending = session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+                if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+            }
+            const root = safeObject(config);
+            const pending = normalizeString(root.endpointUrl || root.url || root.baseUrl)
+                ? session.set({ [NANAH_MANAGED_MAILBOX_CONFIG_KEY]: root })
+                : session.remove(NANAH_MANAGED_MAILBOX_CONFIG_KEY);
+            if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+        } catch (_) {
+        }
+    }
+
     function writeNanahManagedMailboxServerConfig(config) {
+        mirrorNanahManagedMailboxConfigToWorker(config);
         try {
             const root = safeObject(config);
             if (!normalizeString(root.endpointUrl || root.url || root.baseUrl)) {
@@ -22327,6 +22405,48 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
     }
 
+    /**
+     * Spec §4.1 (Android resolveSavedUpdateSource): the local profile whose rules a Send carries is
+     * the link's bound localPolicyProfileId. A requested profile must be that one, and it must exist.
+     */
+    function resolveNanahSavedUpdateSource(link, profilesRoot, requestedProfileId = '') {
+        const trusted = safeObject(link);
+        const bound = normalizeString(trusted.localPolicyProfileId || safeObject(trusted.policy).localPolicyProfileId);
+        const requested = normalizeString(requestedProfileId);
+        if (!bound) return { ok: false, reason: 'saved_update_source_unbound' };
+        if (requested && requested !== bound) return { ok: false, reason: 'saved_update_source_mismatch' };
+        const profile = safeObject(safeObject(safeObject(profilesRoot).profiles)[bound]);
+        if (!Object.keys(profile).length) return { ok: false, reason: 'saved_update_source_missing' };
+        return { ok: true, profileId: bound, profile };
+    }
+
+    /**
+     * Spec §14 (Android savedUpdateScopes): what a Send seals for one link. A bundle request seals
+     * `active` when the link allows the whole bundle, otherwise each area it allows; a single-area
+     * request seals that area when the link allows it.
+     */
+    function getNanahSavedUpdateScopes(link, requestedScope, profile = null) {
+        const policy = safeObject(normalizeNanahTrustedLink(link)?.policy || safeObject(link).policy);
+        const allowed = getNanahManagedPolicyScopeList(policy.allowedScopes || policy.defaultScope);
+        const requested = normalizeString(requestedScope).toLowerCase() || 'active';
+        const required = getConcreteManagedPolicyScopesForProfile(requested, profile);
+        if (required.length && required.every(scope => allowed.includes(scope))) return [requested === 'full' ? 'active' : requested];
+        if (requested !== 'active' && requested !== 'full') return [];
+        return required.filter(scope => allowed.includes(scope));
+    }
+
+    /** One plan per sealed scope: which links get it. */
+    function buildNanahSendScopePlans(links, requestedScope, profile = null) {
+        const plans = new Map();
+        for (const link of safeArray(links)) {
+            for (const scope of getNanahSavedUpdateScopes(link, requestedScope, profile)) {
+                if (!plans.has(scope)) plans.set(scope, { scope, linkIds: new Set() });
+                plans.get(scope).linkIds.add(normalizeString(link.linkId));
+            }
+        }
+        return [...plans.values()];
+    }
+
     function getNanahSourceManagedLinksByIds(linkIds, scope = 'active', profile = null) {
         const requested = new Set(safeArray(linkIds).map(normalizeString).filter(Boolean));
         const requiredScopes = getConcreteManagedPolicyScopesForProfile(scope, profile);
@@ -23044,6 +23164,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const localNetworkProvider = getNanahManagedLocalNetworkProvider();
         const mailboxReady = hasNanahManagedMailboxUploadWriter(mailboxProvider);
         const localReady = hasNanahManagedLocalNetworkDeliveryWriter(localNetworkProvider);
+        // The parent's outbox (SEAMLESS_SYNC_SPEC.md §4): the background worker keeps each sealed
+        // item and hands it over when the child's browser or app is open. Needs internet sync.
+        let outboxReady = null;
+        let outboxConsentAsked = false;
         const profiles = safeObject(authorizedRoot.profiles);
         const allowedTargets = targetIds.filter((targetId) => {
             const profile = safeObject(profiles[targetId]);
@@ -23062,6 +23186,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             liveSentCount: 0,
             mailboxUploadedCount: 0,
             localNetworkDeliveredCount: 0,
+            outboxQueuedCount: 0,
+            sourceRefusals: [],
             providerMissingCount: 0,
             noLinkCount: 0
         };
@@ -23072,11 +23198,32 @@ document.addEventListener('DOMContentLoaded', async () => {
         for (const targetId of allowedTargets) {
             const targetProfile = safeObject(profiles[targetId]);
             // A selected local policy source may have a different ID from the receiver's fixed profile.
-            const links = (requestedLinkIds.size > 0
-                ? getNanahSourceManagedLinksByIds([...requestedLinkIds], normalizedScope, targetProfile)
-                : getNanahSourceManagedLinksForTargetProfile(targetId, normalizedScope, targetProfile))
-                .filter((link) => requestedLinkIds.size === 0 || requestedLinkIds.has(normalizeString(link.linkId)));
+            // A bundle Send also reaches links that allow only some of its areas (§14); each gets those.
+            const linkFilterScope = ['active', 'full'].includes(normalizedScope) ? '' : normalizedScope;
+            const candidateLinks = (requestedLinkIds.size > 0
+                ? getNanahSourceManagedLinksByIds([...requestedLinkIds], linkFilterScope, targetProfile)
+                : getNanahSourceManagedLinksForTargetProfile(targetId, linkFilterScope, targetProfile))
+                .filter((link) => requestedLinkIds.size === 0 || requestedLinkIds.has(normalizeString(link.linkId)))
+                .filter((link) => getNanahSavedUpdateScopes(link, normalizedScope, targetProfile).length > 0);
+            // Spec §4.1: a Send carries the rules of the profile the link is bound to, never a
+            // fallback to the active profile; a link that can't say which profile is refused.
+            const links = candidateLinks.filter((link) => {
+                const source = resolveNanahSavedUpdateSource(link, authorizedRoot, targetId);
+                if (!source.ok) summary.sourceRefusals.push(source.reason);
+                return source.ok;
+            });
             summary.linkCount += links.length;
+            if (!links.length && candidateLinks.length) {
+                // Every link to this profile was refused for its source; say so instead of "no device".
+                await recordManagedParentPolicyPushHistory(targetId, {
+                    scope: normalizedScope,
+                    linkCount: candidateLinks.length,
+                    deliveredCount: 0,
+                    failedCount: candidateLinks.length,
+                    reason: summary.sourceRefusals[summary.sourceRefusals.length - 1] || 'saved_update_source_unbound'
+                });
+                continue;
+            }
             if (!links.length) {
                 summary.noLinkCount += 1;
                 await recordManagedParentPolicyPushHistory(targetId, {
@@ -23107,7 +23254,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 : normalizedDeliveryMode === 'later'
                     ? mailboxCanDeliver
                     : normalizedDeliveryMode === 'auto' && !sendLive && !sendLocal && mailboxCanDeliver;
-            if (!sendLive && !sendLocal && !sendMailbox) {
+            const outboxMode = normalizedDeliveryMode === 'all' || normalizedDeliveryMode === 'later'
+                || (normalizedDeliveryMode === 'auto' && !sendLive && !sendLocal);
+            if (outboxMode && outboxReady === null && savedUpdateLinks.length > 0) outboxReady = await isInternetSyncConsentAccepted();
+            if (outboxMode && outboxReady !== true && !outboxConsentAsked && savedUpdateLinks.length > 0 && !sendLocal && !sendMailbox) {
+                // Nothing else can reach the device: ask once whether internet sync may be used.
+                outboxConsentAsked = true;
+                outboxReady = await ensureInternetSyncConsent();
+            }
+            const sendOutbox = outboxMode && outboxReady === true && savedUpdateLinks.length > 0;
+            if (!sendLive && !sendLocal && !sendMailbox && !sendOutbox) {
                 summary.providerMissingCount += 1;
                 await recordManagedParentPolicyPushHistory(targetId, {
                     scope: normalizedScope,
@@ -23136,6 +23292,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             let liveSent = 0;
             let mailboxUploaded = 0;
             let localNetworkDelivered = 0;
+            let outboxQueued = 0;
             let failureReason = '';
             nanahManagedPolicySourceOverride = {
                 profileId: targetId,
@@ -23148,59 +23305,92 @@ document.addEventListener('DOMContentLoaded', async () => {
                     throw new Error('Managed policy source snapshot is unavailable');
                 }
                 const sendOperation = nanahManagedLivePolicy.createSendOperation();
-                if (sendLive && typeof sendOperation.buildEnvelopeBatchForTrustedLinks === 'function') {
-                    const liveClient = nanahClient;
-                    const liveEnvelopes = await sendOperation.buildEnvelopeBatchForTrustedLinks(policy, liveLinks);
-                    for (const signedEnvelope of liveEnvelopes) {
-                        if (nanahClient !== liveClient) throw new Error('The paired device changed. Review the update again.');
-                        await nanahManagedLivePolicy.sendLiveEnvelope(
-                            signedEnvelope,
-                            (envelope) => liveClient.send(envelope),
+                // Spec §14 (Android 1faed7705): a Send seals every area each link allows: the whole
+                // bundle as `active`, or each allowed area for a link that allows only some.
+                for (const plan of buildNanahSendScopePlans(links, normalizedScope, targetProfile)) {
+                    const planPolicy = { ...policy, scope: plan.scope, allowedScopes: [plan.scope] };
+                    const planLiveLinks = liveLinks.filter(link => plan.linkIds.has(normalizeString(link.linkId)));
+                    const planSavedLinks = savedUpdateLinks.filter(link => plan.linkIds.has(normalizeString(link.linkId)));
+                    if (sendLive && planLiveLinks.length && typeof sendOperation.buildEnvelopeBatchForTrustedLinks === 'function') {
+                        const liveClient = nanahClient;
+                        const liveEnvelopes = await sendOperation.buildEnvelopeBatchForTrustedLinks(planPolicy, planLiveLinks);
+                        for (const signedEnvelope of liveEnvelopes) {
+                            if (nanahClient !== liveClient) throw new Error('The paired device changed. Review the update again.');
+                            await nanahManagedLivePolicy.sendLiveEnvelope(
+                                signedEnvelope,
+                                (envelope) => liveClient.send(envelope),
+                                {
+                                    targetProfileId: signedEnvelope.targetProfileId,
+                                    targetProfileName: signedEnvelope.targetProfileName,
+                                    sourceProfileId: signedEnvelope.sourceProfileId,
+                                    sourceDeviceId: signedEnvelope.sourceDeviceId,
+                                    issuedAt: signedEnvelope.issuedAt,
+                                    delivery: 'command_center_live_session'
+                                }
+                            );
+                        }
+                        liveSent += liveEnvelopes.length;
+                        const planLive = liveEnvelopes.length;
+                        if (liveSent > 0 && !transports.includes('live_nanah_session')) transports.push('live_nanah_session');
+                        targetDelivered += planLive;
+                    }
+                    if (sendLocal && planSavedLinks.length && typeof sendOperation.deliverLocalNetworkPolicyBatch === 'function') {
+                        await markNanahProviderExposure(planSavedLinks, 'local_network');
+                        const localResult = await sendOperation.deliverLocalNetworkPolicyBatch(
+                            planPolicy,
+                            planSavedLinks,
+                            localNetworkProvider,
                             {
-                                targetProfileId: signedEnvelope.targetProfileId,
-                                targetProfileName: signedEnvelope.targetProfileName,
-                                sourceProfileId: signedEnvelope.sourceProfileId,
-                                sourceDeviceId: signedEnvelope.sourceDeviceId,
-                                issuedAt: signedEnvelope.issuedAt,
-                                delivery: 'command_center_live_session'
+                                reason: 'command_center_parent_push',
+                                requestedAt: Date.now()
                             }
                         );
+                        const planLocal = normalizeNonNegativeInteger(localResult?.deliveredCandidateCount) || 0;
+                        localNetworkDelivered += planLocal;
+                        if (localNetworkDelivered > 0 && !transports.includes('local_network')) transports.push('local_network');
+                        targetDelivered += planLocal;
+                        targetFailed += normalizeNonNegativeInteger(localResult?.failedCandidateCount) || 0;
+                        failureReason = failureReason || normalizeString(localResult?.reason);
                     }
-                    liveSent = liveEnvelopes.length;
-                    if (liveSent > 0) transports.push('live_nanah_session');
-                    targetDelivered += liveSent;
-                }
-                if (sendLocal && typeof sendOperation.deliverLocalNetworkPolicyBatch === 'function') {
-                    const localResult = await sendOperation.deliverLocalNetworkPolicyBatch(
-                        policy,
-                        savedUpdateLinks,
-                        localNetworkProvider,
-                        {
-                            reason: 'command_center_parent_push',
-                            requestedAt: Date.now()
-                        }
-                    );
-                    localNetworkDelivered = normalizeNonNegativeInteger(localResult?.deliveredCandidateCount) || 0;
-                    if (localNetworkDelivered > 0) transports.push('local_network');
-                    targetDelivered += localNetworkDelivered;
-                    targetFailed += normalizeNonNegativeInteger(localResult?.failedCandidateCount) || 0;
-                    failureReason = failureReason || normalizeString(localResult?.reason);
-                }
-                if (sendMailbox && typeof sendOperation.uploadMailboxPolicyBatch === 'function') {
-                    const mailboxResult = await sendOperation.uploadMailboxPolicyBatch(
-                        policy,
-                        savedUpdateLinks,
-                        mailboxProvider,
-                        {
-                            reason: 'command_center_parent_push',
-                            requestedAt: Date.now()
-                        }
-                    );
-                    mailboxUploaded = normalizeNonNegativeInteger(mailboxResult?.uploadedMailboxItemCount) || 0;
-                    if (mailboxUploaded > 0) transports.push('encrypted_mailbox');
-                    targetDelivered += mailboxUploaded;
-                    targetFailed += normalizeNonNegativeInteger(mailboxResult?.failedMailboxItemCount) || 0;
-                    failureReason = failureReason || normalizeString(mailboxResult?.reason);
+                    if (sendMailbox && planSavedLinks.length && typeof sendOperation.uploadMailboxPolicyBatch === 'function') {
+                        await markNanahProviderExposure(planSavedLinks, 'mailbox');
+                        const mailboxResult = await sendOperation.uploadMailboxPolicyBatch(
+                            planPolicy,
+                            planSavedLinks,
+                            mailboxProvider,
+                            {
+                                reason: 'command_center_parent_push',
+                                requestedAt: Date.now()
+                            }
+                        );
+                        const planMailbox = normalizeNonNegativeInteger(mailboxResult?.uploadedMailboxItemCount) || 0;
+                        mailboxUploaded += planMailbox;
+                        if (mailboxUploaded > 0 && !transports.includes('encrypted_mailbox')) transports.push('encrypted_mailbox');
+                        targetDelivered += planMailbox;
+                        targetFailed += normalizeNonNegativeInteger(mailboxResult?.failedMailboxItemCount) || 0;
+                        failureReason = failureReason || normalizeString(mailboxResult?.reason);
+                    }
+                    if (sendOutbox && planSavedLinks.length && typeof sendOperation.uploadMailboxPolicyBatch === 'function') {
+                        await markNanahProviderExposure(planSavedLinks, 'courier');
+                        const createdAtMs = Date.now();
+                        const outboxResult = await sendOperation.uploadMailboxPolicyBatch(
+                            planPolicy,
+                            planSavedLinks,
+                            createNanahManagedOutboxProvider(targetProfile),
+                            {
+                                reason: 'command_center_parent_push',
+                                requestedAt: createdAtMs,
+                                createdAtMs,
+                                expiresAtMs: createdAtMs + NANAH_MANAGED_OUTBOX_TTL_MS
+                            }
+                        );
+                        const planOutbox = normalizeNonNegativeInteger(outboxResult?.uploadedMailboxItemCount) || 0;
+                        outboxQueued += planOutbox;
+                        if (outboxQueued > 0 && !transports.includes('outbox_courier')) transports.push('outbox_courier');
+                        targetDelivered += planOutbox;
+                        targetFailed += normalizeNonNegativeInteger(outboxResult?.failedMailboxItemCount) || 0;
+                        failureReason = failureReason || normalizeString(outboxResult?.reason);
+                    }
                 }
             } catch (error) {
                 targetFailed += links.length;
@@ -23213,6 +23403,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             summary.liveSentCount += liveSent;
             summary.mailboxUploadedCount += mailboxUploaded;
             summary.localNetworkDeliveredCount += localNetworkDelivered;
+            summary.outboxQueuedCount += outboxQueued;
             await recordManagedParentPolicyPushHistory(targetId, {
                 scope: normalizedScope,
                 linkCount: links.length,
@@ -23253,19 +23444,44 @@ document.addEventListener('DOMContentLoaded', async () => {
                     : 'Sent managed updates to {count} verified policy queues',
                 { count: summary.deliveredCount }
             ), 'success');
+        } else if (summary.sourceRefusals.length > 0) {
+            const reason = summary.sourceRefusals[0];
+            UIComponents.showToast(reason === 'saved_update_source_missing'
+                ? tabViewUiText('dashboard.sync.toast.sourceMissing', 'The profile this link sends from no longer exists on this device. Pair again from the profile whose rules you want to send.')
+                : reason === 'saved_update_source_mismatch'
+                    ? tabViewUiText('dashboard.sync.toast.sourceMismatch', 'This link sends another profile\'s rules. Choose that profile, or pair again from this one.')
+                    : tabViewUiText('dashboard.sync.toast.sourceUnbound', 'This link has no source profile. Pair again from the profile whose rules you want to send.'), 'error');
         } else if (summary.noLinkCount > 0) {
             UIComponents.showToast(tabViewUiText('dashboard.sync.toast.noSelectedProtectedLink', 'No selected protected profile has a verified device link yet'), 'error');
+        } else if (summary.providerMissingCount > 0 && outboxConsentAsked && outboxReady !== true) {
+            // §8: say why instead of failing quietly.
+            UIComponents.showToast(tabViewUiText('dashboard.sync.toast.noWayToReachDevice', "There's no way to reach this device yet. Allow internet sync, or set up Internet Pickup."), 'error');
         } else {
             UIComponents.showToast(tabViewUiText('dashboard.sync.toast.noVerifiedDeviceSendPath', 'No send path is available for verified-device updates yet'), 'error');
         }
         return summary;
     }
 
-    async function saveNanahTrustedLink(entry, { beforeSave = null } = {}) {
+    async function saveNanahTrustedLink(entry, options = {}) {
+        try {
+            const saved = await saveNanahTrustedLinkChecked(entry, options);
+            if (!saved) refuseNanahTrustWrite('readback_missing');
+            return saved;
+        } catch (error) {
+            const code = normalizeString(error?.code) || 'trust_write_failed';
+            console.warn(`FilterTube: nanah_trust_write_refused reason=${code}`);
+            if (error?.nanahTrustRefusal === true) throw error;
+            throw nanahTrustWriteRefusal(code, error?.message || code);
+        }
+    }
+
+    async function saveNanahTrustedLinkChecked(entry, { beforeSave = null } = {}) {
         const detached = JSON.parse(JSON.stringify(safeObject(entry)));
-        return commitNanahTrustedLinkMutation(async rows => {
+        let repair = null;
+        let trackNewSourceLink = '';
+        const saved = await commitNanahTrustedLinkMutation(async rows => {
         const deviceId = normalizeString(detached.remoteDeviceId);
-        if (!deviceId) return null;
+        if (!deviceId) refuseNanahTrustWrite('missing_remote_device');
         const bindingKey = nanahManagedLinkBindingKey(detached);
         const existingBinding = bindingKey ? rows.map(normalizeNanahTrustedLink)
             .find(current => current && current.localRole === detached.localRole
@@ -23278,7 +23494,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ? bindingKey !== currentBinding || current.localRole !== detached.localRole || current.remoteRole !== detached.remoteRole
                 : getNanahTrustedLinkIdentityKey(current) !== getNanahTrustedLinkIdentityKey(detached);
         }) : null;
-        if (requestedCollision) throw new Error('This saved link ID belongs to another device or profile. Re-pair these devices.');
+        if (requestedCollision) refuseNanahTrustWrite('link_id_collision', 'This saved link ID belongs to another device or profile. Re-pair these devices.');
         const linkId = existingBinding?.linkId || (bindingKey && (!requestedId || requestedId === `nanah-${deviceId}`)
             ? await buildNanahManagedSharedLinkId(detached) : requestedId || `nanah-${deviceId}`);
         const nextEntry = normalizeNanahTrustedLink({
@@ -23287,7 +23503,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             app: 'filtertube', createdAt: normalizeString(detached.createdAt) || new Date().toISOString(),
             lastUsedAt: new Date().toISOString()
         });
-        if (!nextEntry) return null;
+        if (!nextEntry) refuseNanahTrustWrite('entry_invalid');
         const nextIdentityKey = normalizeString(nextEntry.trustedLinkIdentityKey || nextEntry.identityKey);
         const nextLinkId = normalizeString(nextEntry.linkId);
         const sameLogicalLink = current => {
@@ -23299,7 +23515,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
         const collision = rows.map(normalizeNanahTrustedLink)
             .find(current => current && normalizeString(current.linkId) === nextLinkId && !sameLogicalLink(current));
-        if (collision) throw new Error('This saved link ID belongs to another device or profile. Re-pair these devices.');
+        if (collision) refuseNanahTrustWrite('link_id_collision', 'This saved link ID belongs to another device or profile. Re-pair these devices.');
         const existingIndex = rows.findIndex(item => {
             const current = normalizeNanahTrustedLink(item);
             return current && sameLogicalLink(current);
@@ -23308,20 +23524,113 @@ document.addEventListener('DOMContentLoaded', async () => {
             const current = rows[existingIndex];
             // Existing protocol identities, revision assertions and local grants
             // stay with their existing row; re-saving is not a silent migration.
-            if (normalizeString(current.linkId) !== nextLinkId) throw new Error('Remove the old link on both devices and pair again.');
+            if (normalizeString(current.linkId) !== nextLinkId) refuseNanahTrustWrite('existing_link_id_changed', 'Remove the old link on both devices and pair again.');
             rows.splice(existingIndex, 1, { ...current, ...nextEntry,
                 policy: { ...safeObject(current.policy), ...safeObject(nextEntry.policy) } });
         } else {
             rows.unshift(nextEntry);
         }
+        const reservations = nanahLinkReservations();
+        if (reservations && nextEntry.linkType === 'managed_link' && nextEntry.localRole === 'source') {
+            if (existingIndex < 0) trackNewSourceLink = nextLinkId;
+            {
+                // §11 / §13: any write of this link id meets the removed link's reservation, and
+                // releases what it provably doesn't need.
+                const removed = safeObject(await readNanahStorage(reservations.REMOVED_KEY));
+                const record = removed[nextLinkId];
+                const stillReserved = record && Object.values(safeObject(record.transports))
+                    .some(row => !['purged', 'released'].includes(normalizeString(safeObject(row).state)));
+                if (record && existingIndex < 0) {
+                    // §13: a re-paired link continues the removed link's signed revisions, so the
+                    // child never rejects its first update as stale_revision.
+                    const kept = safeObject(record.revisionState);
+                    const target = rows[0];
+                    target.policy = { ...safeObject(target.policy) };
+                    for (const key of ['outgoingManagedPolicies', 'outboundManagedPolicyHistory', 'inboundManagedAckHistory']) {
+                        if (kept[key] !== undefined && target.policy[key] === undefined) target.policy[key] = kept[key];
+                    }
+                }
+                if (record && stillReserved) {
+                    if (!nanahSessionState.sasConfirmed) refuseNanahTrustWrite('repair_requires_confirmed_phrase');
+                    const decision = reservations.evaluateRepair({ record, ledger: await readNanahStorage(reservations.EXPOSURE_KEY) });
+                    for (const outcome of safeArray(decision.outcomes)) {
+                        console.info(`FilterTube: nanah_repair_release kind=${outcome.kind} result=${outcome.result}`);
+                    }
+                    if (!decision.allowed) refuseNanahTrustWrite(decision.reason);
+                    repair = { record, released: decision.released };
+                    getNanahTrustedLinkMutationState().denied.delete(nextLinkId);
+                }
+            }
+        }
         if (getNanahTrustedLinkMutationState().denied.has(nextLinkId)) {
-            throw new Error('This link is blocked on this page. Reload this page, then pair these devices again.');
+            refuseNanahTrustWrite('link_blocked_in_page', 'This link is blocked on this page. Reload this page, then pair these devices again.');
         }
         if (typeof beforeSave === 'function' && await beforeSave(nextEntry) !== true) {
-            throw new Error('The profile or paired device changed before saving parent trust.');
+            refuseNanahTrustWrite('before_save_refused', 'The profile or paired device changed before saving parent trust.');
         }
         return { rows, requireAllowedLinkIds: [nextLinkId], result: committed => committed.find(item => normalizeString(item.linkId) === nextLinkId) || null };
         });
+        const reservations = nanahLinkReservations();
+        if (saved && reservations && trackNewSourceLink) {
+            await writeNanahStorage(reservations.EXPOSURE_KEY,
+                reservations.markTracked(await readNanahStorage(reservations.EXPOSURE_KEY), trackNewSourceLink));
+        }
+        if (saved && reservations && repair) {
+            const savedId = normalizeString(saved.linkId);
+            const removed = { ...safeObject(await readNanahStorage(reservations.REMOVED_KEY)) };
+            removed[savedId] = reservations.releaseRecord(repair.record, repair.released);
+            await writeNanahStorage(reservations.REMOVED_KEY, removed);
+            console.info(`FilterTube: nanah_repair_released link=${savedId} transports=${repair.released.join(',') || 'none'}`);
+        }
+        return saved;
+    }
+
+    // Spec §11: every refusal in the trusted-link write has a reason code, logged as
+    // nanah_trust_write_refused, and the pairing screen never shows Trusted or Paired after one.
+    function nanahTrustWriteRefusal(code, message = '') {
+        const error = new Error(message || code);
+        error.code = code;
+        error.nanahTrustRefusal = true;
+        return error;
+    }
+
+    function refuseNanahTrustWrite(code, message = '') {
+        throw nanahTrustWriteRefusal(code, message);
+    }
+
+    function nanahLinkReservations() {
+        return window.FilterTubeManagedLinkReservations || null;
+    }
+
+    function currentNanahProviderDigests() {
+        const reservations = nanahLinkReservations();
+        if (!reservations) return {};
+        const mailbox = safeObject(getNanahManagedMailboxProvider());
+        const local = safeObject(getNanahManagedLocalNetworkProvider());
+        return {
+            mailbox: reservations.configDigest(mailbox.configured === true, mailbox.endpointHost),
+            local_network: reservations.configDigest(local.configured === true, local.endpointHost),
+            courier: reservations.configDigest(true, 'outbox')
+        };
+    }
+
+    /** Records, before any send is prepared, that these links' updates went to `transport` (§11). */
+    async function markNanahProviderExposure(links, transport) {
+        const reservations = nanahLinkReservations();
+        if (!reservations) return;
+        let ledger = await readNanahStorage(reservations.EXPOSURE_KEY);
+        for (const link of safeArray(links)) ledger = reservations.markExposed(ledger, normalizeString(link?.linkId), transport);
+        if (await writeNanahStorage(reservations.EXPOSURE_KEY, ledger) !== true) {
+            throw new Error('Delivery bookkeeping could not be saved. Try again.');
+        }
+    }
+
+    function showNanahTrustWriteRefusal(error, deviceLabel = '') {
+        const code = normalizeString(error?.code) || 'trust_write_failed';
+        const device = normalizeString(deviceLabel) || getNanahRemoteLabel();
+        UIComponents.showToast(code.startsWith('source_link_reserved_')
+            ? tabViewUiText('dashboard.sync.trust.reservedRepair', "The old link to {device} still has updates waiting in Internet or Home Pickup. Set up that Internet or Home Pickup again so they can be removed, then pair again.", { device })
+            : tabViewUiText('dashboard.sync.trust.saveRefused', "Couldn't save the link to {device} ({reason})", { device, reason: code }), 'error');
     }
 
     async function removeNanahTrustedLink(linkId) {
@@ -23334,12 +23643,44 @@ document.addEventListener('DOMContentLoaded', async () => {
             rows: rows.filter(entry => normalizeString(entry?.linkId) !== normalized),
             result: normalizeNanahTrustedLink(rows.find(entry => normalizeString(entry?.linkId) === normalized))
         }));
+        const digestsAtRemoval = typeof currentNanahProviderDigests === 'function' ? currentNanahProviderDigests() : {};
         const mailboxPurgeResult = await purgeNanahManagedMailboxQueueForTrustedLink(removedLink);
         const localNetworkPurgeResult = await purgeNanahManagedLocalNetworkQueueForTrustedLink(removedLink);
         await purgeNanahManagedPolicyStateForTrustedLink(normalized);
         await purgeNanahManagedOpenSyncStateForTrustedLink(normalized);
         await purgeNanahManagedLocalNetworkSyncStateForTrustedLink(normalized);
+        await recordNanahRemovedSourceLink(removedLink, { mailboxPurgeResult, localNetworkPurgeResult, digestsAtRemoval });
         return { mailboxPurgeResult, localNetworkPurgeResult };
+    }
+
+    /** §11: what each transport still holds for a removed source link (the reservation record). */
+    async function recordNanahRemovedSourceLink(link, { mailboxPurgeResult, localNetworkPurgeResult, digestsAtRemoval }) {
+        const reservations = typeof nanahLinkReservations === 'function' ? nanahLinkReservations() : null;
+        const trusted = normalizeNanahTrustedLink(link);
+        if (!reservations || !trusted || trusted.linkType !== 'managed_link' || trusted.localRole !== 'source') return;
+        const linkId = normalizeString(trusted.linkId);
+        // The parent's own outbox: its queued items for this link go now.
+        const dropped = await askNanahBackgroundWorker({ action: 'FilterTube_ManagedOutboxDropLink', linkId });
+        const configured = digest => normalizeString(digest).startsWith('configured:');
+        const purged = result => safeObject(result).ok !== false && !!result;
+        const record = reservations.removalRecord({
+            linkId,
+            removedAt: Date.now(),
+            transports: {
+                mailbox: { configured: configured(digestsAtRemoval.mailbox), ok: configured(digestsAtRemoval.mailbox) && purged(mailboxPurgeResult),
+                    digest: digestsAtRemoval.mailbox, reason: normalizeString(safeObject(mailboxPurgeResult).reason) },
+                local_network: { configured: configured(digestsAtRemoval.local_network),
+                    ok: configured(digestsAtRemoval.local_network) && purged(localNetworkPurgeResult),
+                    digest: digestsAtRemoval.local_network, reason: normalizeString(safeObject(localNetworkPurgeResult).reason) },
+                courier: { configured: true, ok: dropped?.ok === true, digest: digestsAtRemoval.courier }
+            }
+        });
+        // §13: the signed revision state goes with the record, for a later re-pair to continue.
+        const policy = safeObject(trusted.policy);
+        record.revisionState = Object.fromEntries(['outgoingManagedPolicies', 'outboundManagedPolicyHistory', 'inboundManagedAckHistory']
+            .filter(key => policy[key] !== undefined).map(key => [key, JSON.parse(JSON.stringify(policy[key]))]));
+        const removed = { ...safeObject(await readNanahStorage(reservations.REMOVED_KEY)), [linkId]: record };
+        await writeNanahStorage(reservations.REMOVED_KEY, removed);
     }
 
     function isActiveNanahSourceManagedLink(link) {
@@ -23933,7 +24274,150 @@ document.addEventListener('DOMContentLoaded', async () => {
         deviceAutoSync.schedule();
     }
 
+    // The worker is this page's sync engine. If it never answers (stopped, or still starting), each
+    // ask gives up after 15 s and is tried once more, then the caller recovers (the in-page pickup,
+    // or a visible error) instead of waiting forever (Android 997ac7c74 engine watchdog).
+    const NANAH_WORKER_ASK_TIMEOUT_MS = 15000;
+    function askNanahBackgroundWorkerOnce(message, timeoutMs) {
+        return new Promise(resolve => {
+            let settled = false;
+            const done = value => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
+            const timer = setTimeout(() => done(undefined), timeoutMs);
+            try {
+                if (typeof browser !== 'undefined' && browser.runtime?.sendMessage) {
+                    browser.runtime.sendMessage(message).then(value => done(value ?? null), () => done(null));
+                    return;
+                }
+                chrome.runtime.sendMessage(message, result => done(chrome.runtime.lastError ? null : (result ?? null)));
+            } catch (_) { done(null); }
+        });
+    }
+
+    async function askNanahBackgroundWorker(message, { timeoutMs = NANAH_WORKER_ASK_TIMEOUT_MS } = {}) {
+        const first = await askNanahBackgroundWorkerOnce(message, timeoutMs);
+        if (first !== undefined) return first;
+        console.warn(`FilterTube: sync worker did not answer ${normalizeString(message?.action)}; retrying once`);
+        const second = await askNanahBackgroundWorkerOnce(message, timeoutMs);
+        if (second !== undefined) return second;
+        console.warn(`FilterTube: sync worker unavailable for ${normalizeString(message?.action)}`);
+        return null;
+    }
+
+    // The pickup itself runs in the background worker (managed_sync_background.js), so it also
+    // happens with no dashboard open; this page only asks for one and shows the result. The
+    // in-page run stays as the fallback when the worker cannot answer.
     async function runNanahManagedOpenSync({ reason = 'dashboard_open' } = {}) {
+        const response = await askNanahBackgroundWorker({ action: 'FilterTube_ManagedPickupNow', reason });
+        if (!response || response.ok !== true) return runNanahManagedOpenSyncInPage({ reason });
+        await loadNanahManagedOpenSyncState();
+        if ((normalizeNonNegativeInteger(response.pulledItemCount) || 0) > 0) {
+            await checkNanahManagedMailboxServerHealth({ reason: 'post_receive', silent: true });
+        }
+        if (safeArray(response.appliedProfileIds).length > 0) {
+            await refreshFilterTubeUiAfterNanahImport();
+            UIComponents.showToast(tabViewUiText('dashboard.sync.toast.parentUpdateApplied', 'Parent sent an update'), 'success');
+        }
+        renderNanahTrustedLinks();
+        return nanahManagedOpenSyncState;
+    }
+
+    // ---- Parent outbox (SEAMLESS_SYNC_SPEC.md §4, §8). The worker owns the entries; this page
+    // hands sealed items over and shows the latest state per child link.
+    const NANAH_MANAGED_OUTBOX_KEY = 'ftManagedOutboxV1';
+    const NANAH_MANAGED_OUTBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+    let nanahManagedOutboxState = { version: 1, entries: [] };
+
+    function createNanahManagedOutboxProvider(targetProfile) {
+        const targetProfileName = normalizeString(safeObject(targetProfile).name);
+        return {
+            configured: true,
+            transport: 'outbox_courier',
+            requiresSealedMailboxItems: true,
+            uploadManagedMailboxItems: async (request) => {
+                const items = safeArray(safeObject(request).items).map(item => ({ item, targetProfileName }));
+                const response = await askNanahBackgroundWorker({ action: 'FilterTube_ManagedOutboxEnqueue', items });
+                if (!response || response.ok !== true) return { ok: false, reason: 'outbox_unavailable' };
+                return { ok: true, uploadedMailboxItemIds: safeArray(response.uploadedMailboxItemIds) };
+            }
+        };
+    }
+
+    async function loadNanahManagedOutboxState() {
+        const raw = safeObject(await readNanahStorage(NANAH_MANAGED_OUTBOX_KEY));
+        nanahManagedOutboxState = { version: 1, entries: safeArray(raw.entries) };
+    }
+
+    // §9.3: pack names come from this device's catalog, with the id as the fallback.
+    let nanahOutboxStudyCatalog = null;
+    try {
+        window.FilterTubeStudyPacks?.load?.().then(catalog => {
+            nanahOutboxStudyCatalog = catalog;
+            renderNanahTrustedLinks();
+        }).catch(() => {});
+    } catch (_) {
+    }
+
+    function formatNanahOutboxUnresolvedPacks(latest, device) {
+        const Packs = window.FilterTubeStudyPacks;
+        const names = safeArray(latest.unresolvedPackIds).map(id => {
+            const pack = nanahOutboxStudyCatalog && Packs?.packById ? Packs.packById(nanahOutboxStudyCatalog, id) : null;
+            return pack && Packs?.packName ? Packs.packName(pack, tabViewIntlLocale()) : id;
+        });
+        return tabViewUiText('dashboard.sync.outbox.appliedExceptPacks',
+            "Applied on {device}, except study packs that device doesn't have yet: {packs}. Update FilterTube there.",
+            { device, packs: names.join(', ') });
+    }
+
+    // Spec §13: the line summarises the newest Send (its entries share createdAt); the worst item
+    // wins, so a rejected item is never hidden behind up-to-date duplicates.
+    const NANAH_OUTBOX_STATE_RANK = { rejected: 6, expired: 5, queued: 4, delivered: 3, applied: 2, up_to_date: 1 };
+    function pickNanahOutboxStatusEntry(entries, linkId) {
+        const rows = safeArray(entries).filter(row => normalizeString(row?.linkId) === normalizeString(linkId));
+        if (!rows.length) return null;
+        const newest = Math.max(...rows.map(row => Number(row?.createdAt) || 0));
+        return rows.filter(row => (Number(row?.createdAt) || 0) === newest)
+            .sort((a, b) => (NANAH_OUTBOX_STATE_RANK[normalizeString(b?.state)] || 0) - (NANAH_OUTBOX_STATE_RANK[normalizeString(a?.state)] || 0))[0];
+    }
+
+    /** §8 status line for a parent→child link: the newest outbox entry for it, or nothing. */
+    function formatNanahManagedOutboxStatus(entry) {
+        const latest = pickNanahOutboxStatusEntry(nanahManagedOutboxState.entries, entry?.linkId);
+        if (!latest) return '';
+        const device = normalizeString(latest.remoteLabel) || normalizeString(entry?.deviceLabel)
+            || tabViewUiText('dashboard.sync.copy.trustedDevice', 'Trusted device');
+        const status = formatNanahManagedOutboxState(latest, device);
+        // §10.3: an ack from an older child has no MAC; its state is shown but marked.
+        return status && latest.unverified === true
+            ? tabViewUiText('dashboard.sync.outbox.unverified', '{status} (unverified)', { status })
+            : status;
+    }
+
+    function formatNanahManagedOutboxState(latest, device) {
+        switch (normalizeString(latest.state)) {
+            case 'queued':
+                return tabViewUiText('dashboard.sync.outbox.waiting', 'Waiting for {device} to open FilterTube', { device });
+            case 'delivered':
+                if (safeArray(latest.unresolvedPackIds).length) return formatNanahOutboxUnresolvedPacks(latest, device);
+                return tabViewUiText('dashboard.sync.outbox.delivered', 'Delivered');
+            case 'applied':
+                if (safeArray(latest.unresolvedPackIds).length) return formatNanahOutboxUnresolvedPacks(latest, device);
+                return tabViewUiText('dashboard.sync.outbox.applied', 'Applied');
+            case 'up_to_date':
+                if (safeArray(latest.unresolvedPackIds).length) return formatNanahOutboxUnresolvedPacks(latest, device);
+                return tabViewUiText('dashboard.sync.outbox.upToDate', 'Already up to date');
+            case 'rejected':
+                // Spec §8: the child's own reason code, so a rejection is never a mystery.
+                return tabViewUiText('dashboard.sync.outbox.notAppliedOn', "{device} didn't apply this update ({reason})", {
+                    device, reason: normalizeString(latest.reason) || 'rejected'
+                });
+            case 'expired':
+                return tabViewUiText('dashboard.sync.outbox.expired', 'Expired');
+            default:
+                return '';
+        }
+    }
+
+    async function runNanahManagedOpenSyncInPage({ reason = 'dashboard_open' } = {}) {
         const helper = createNanahManagedOpenSyncHelper();
         if (!helper) return null;
         const io = window.FilterTubeIO || {};
@@ -25379,7 +25863,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                             ? tabViewUiText('dashboard.sync.value.matchingParentUpdatesAllowed', 'Matching parent updates allowed')
                             : tabViewUiText('dashboard.sync.value.askBeforeApplying', 'Ask before applying')
                     }
-                ].forEach((item) => {
+                ].concat((() => {
+                    if (!managedSourceSender) return [];
+                    const outboxStatus = formatNanahManagedOutboxStatus(entry);
+                    return outboxStatus ? [{ labelKey: 'dashboard.sync.label.delivery', label: 'Delivery', value: outboxStatus }] : [];
+                })()).forEach((item) => {
                     const detail = document.createElement('span');
                     const label = document.createElement('small');
                     setTabViewLocalizedCopy(label, 'textContent', item.labelKey, item.label);
@@ -26072,6 +26560,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     async function resetNanahSession(closeClient = false, options = {}) {
+        // Held peer data belongs to the session being reset (§11 pairing order).
+        nanahInboundGate?.reset();
+        nanahInboundGate = null;
         // A closed link never leaves a live "Connecting…" or "Connected" on the session bar.
         try { reportParentSessionSync(null); } catch (e) { }
         if (closeClient && nanahClient) {
@@ -26589,14 +27080,65 @@ document.addEventListener('DOMContentLoaded', async () => {
             details,
             targetProfile
         });
-        const result = await adapter.applyIncomingEnvelope(envelope, {
+        const result = await runImportWithAuthorization(currentAuth => adapter.applyIncomingEnvelope(envelope, {
             strategy: strategyOverride || details.strategy,
             scope: details.scope,
-            auth,
+            auth: currentAuth,
             targetProfileId: details.scope === 'full' ? null : normalizeString(targetProfile.profileId) || null
-        });
+        }), auth);
+        if (!result) throw new Error('Master unlock cancelled');
         await refreshFilterTubeUiAfterNanahImport();
         return result;
+    }
+
+    // Lossless backup contract: the PIN a changed protected backup or a weakening import needs.
+    async function promptImportAuthorizationPin(code) {
+        const changed = code === (window.FilterTubeIO || {}).BACKUP_CHANGED_PIN_REQUIRED;
+        const pin = await showPromptModal({
+            title: changed
+                ? tabViewUiText('dashboard.backup.integrity.changedOutside', 'This backup was changed outside FilterTube')
+                : tabViewUiText('dashboard.backup.weakening.title', 'PIN needed'),
+            message: changed
+                ? tabViewUiText('dashboard.backup.integrity.pinMessage', 'Enter the PIN to import it.')
+                : tabViewUiText('dashboard.backup.weakening.message', 'This would loosen a protected profile. Enter the Master PIN or the parent\'s PIN to continue.'),
+            placeholder: tabViewUiText('dashboard.backup.prompt.masterPin.placeholder', 'Master PIN'),
+            inputType: 'password',
+            confirmText: tabViewUiText('dashboard.backup.action.authorize', 'Authorize'),
+            cancelText: tabViewUiText('dashboard.modal.cancel', 'Cancel')
+        });
+        return normalizeString(pin);
+    }
+
+    /** Runs an import; when it answers with a PIN request, asks once per request and retries. null: cancelled. */
+    async function runImportWithAuthorization(run, auth) {
+        const io = window.FilterTubeIO || {};
+        const pinCodes = [io.BACKUP_CHANGED_PIN_REQUIRED, io.WEAKENING_PIN_REQUIRED].filter(Boolean);
+        let currentAuth = auth ? { ...auth } : null;
+        for (let attempt = 0; ; attempt += 1) {
+            try {
+                return await run(currentAuth);
+            } catch (e) {
+                if (!pinCodes.includes(e?.code) || attempt >= 2) throw e;
+                const pin = await promptImportAuthorizationPin(e.code);
+                if (!pin) return null;
+                currentAuth = { ...(currentAuth || {}), authorizationPin: pin };
+            }
+        }
+    }
+
+    /** Shows "This backup was changed outside FilterTube" when it applies; false when the user stops. */
+    async function confirmBackupIntegrityNotice(io, payload, auth) {
+        if (typeof io.inspectBackupIntegrity !== 'function') return true;
+        const report = await io.inspectBackupIntegrity(payload, { auth });
+        if (!report?.changedOutside) return true;
+        return showConfirmModal({
+            title: tabViewUiText('dashboard.backup.integrity.changedOutside', 'This backup was changed outside FilterTube'),
+            message: report.protected
+                ? tabViewUiText('dashboard.backup.integrity.protectedMessage', 'It holds a protected profile, so the PIN is needed before anything is imported.')
+                : tabViewUiText('dashboard.backup.integrity.unprotectedMessage', 'Import it only if you trust where it came from.'),
+            confirmText: tabViewUiText('dashboard.modal.continue', 'Continue'),
+            cancelText: tabViewUiText('dashboard.modal.cancel', 'Cancel')
+        });
     }
 
     function formatManagedNanahBlockedReason(reason, fallback = 'validation failed') {
@@ -26694,6 +27236,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 await recordManagedNanahPolicyValidationHistory(envelope, decision, context);
                 await sendNanahManagedLivePolicyAck(envelope, decision);
                 UIComponents.showToast(tabViewUiText('dashboard.sync.toast.managedPolicyApplyUnavailable', 'Managed policy apply is unavailable'), 'error');
+                return;
+            }
+            // §9.2: another parent's timetable stays until that parent changes it.
+            const timetableOwner = normalizeString(safeObject(safeObject(safeObject(safeObject(localProfilesV4).profiles)[normalizeString(envelope?.targetProfileId)]).study).timetable?.setByParentId);
+            if (normalizeString(envelope?.scope).toLowerCase() === 'schedule' && Object.prototype.hasOwnProperty.call(safeObject(envelope?.payload), 'timetable')
+                && timetableOwner && timetableOwner !== normalizeString(envelope?.sourceProfileId)) {
+                const decision = { accepted: false, reason: 'timetable_owned_by_other_parent' };
+                await recordManagedNanahPolicyValidationHistory(envelope, decision, context);
+                await sendNanahManagedLivePolicyAck(envelope, decision);
+                UIComponents.showToast(tabViewUiText('dashboard.sync.toast.managedPolicyRejected', 'Managed policy rejected: {reason}', { reason: formatManagedNanahBlockedReason(decision.reason) }), 'error');
                 return;
             }
             const result = await adapter.applyManagedPolicyEnvelope(envelope, context);
@@ -27590,6 +28142,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Internet sync goes through the developer's signaling relay and a STUN server (Android
     // InternetSyncRelayConsent): the first use asks once, device-wide, with Continue / Not now.
     const INTERNET_SYNC_CONSENT_KEY = 'ftInternetSyncConsentV1';
+    async function isInternetSyncConsentAccepted() {
+        try {
+            return safeObject(await readNanahStorage(INTERNET_SYNC_CONSENT_KEY)).accepted === true;
+        } catch (_) {
+            return false;
+        }
+    }
+
     async function ensureInternetSyncConsent() {
         const storageLocal = (globalThis.FT_EXT ?? globalThis.browser ?? globalThis.chrome)?.storage?.local || null;
         try {
@@ -27665,14 +28225,27 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (nanahClient !== currentClient) return;
             nanahSessionState.connected = true;
             updateNanahUi();
+            nanahInboundGate?.drain();
             try {
                 await sendNanahHelloEnvelope();
             } catch (error) {
                 console.warn('FilterTube: failed to send Nanah hello', error);
             }
         });
+        // §11 pairing order: hold peer data until this side is connected and confirmed the phrase.
+        const inbound = window.FilterTubeNanahInboundGate?.create({
+            isOpen: () => nanahClient === currentClient && nanahSessionState.connected === true && nanahSessionState.sasConfirmed === true,
+            handle: envelope => handleNanahIncomingEnvelope(envelope),
+            onError: (error) => {
+                console.error('FilterTube: failed to handle Nanah envelope', error);
+                if (error?.nanahTrustRefusal === true) { showNanahTrustWriteRefusal(error); updateNanahUi(); return; }
+                UIComponents.showToast(tabViewUiText('dashboard.sync.toast.incomingNanahSyncFailed', 'Failed to process incoming Nanah sync'), 'error');
+            }
+        });
+        nanahInboundGate = inbound || null;
         client.on('data', (envelope) => {
             if (nanahClient !== currentClient) return;
+            if (inbound) { inbound.push(envelope); return; }
             Promise.resolve(handleNanahIncomingEnvelope(envelope)).catch((error) => {
                 console.error('FilterTube: failed to handle Nanah envelope', error);
                 UIComponents.showToast(tabViewUiText('dashboard.sync.toast.incomingNanahSyncFailed', 'Failed to process incoming Nanah sync'), 'error');
@@ -27915,6 +28488,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             return isCurrentNanahManagedTrustSession(trustSession);
         } });
+        // A refused save throws above, so "Paired" or "Managed link saved" never shows for it (§11).
         // Pairing ends with Kriti's jump (Android 4ff67ce1b); a peer link reads "Paired. Plans now sync both ways."
         UIComponents.showToast(linkType === 'managed_link' ? 'Managed link saved' : tabViewUiText('people.paired', 'Paired. Plans now sync both ways.'), 'success');
         { const toast = document.querySelector('.ft-toast'); if (toast) toast.dataset.ftMascot = 'jump'; }
@@ -30860,14 +31434,19 @@ document.addEventListener('DOMContentLoaded', async () => {
             const importOptions = {
                 strategy: 'merge',
                 scope: 'auto',
+                restoreStudyLock: true,
                 auth: {
                     ...(auth || {}),
                     restoreTrustedNanahState
                 }
             };
-            const importResult = restoreTrustedNanahState
-                ? await withNanahTrustedIdentityRestore(() => io.importV3(payload, importOptions))
-                : await io.importV3(payload, importOptions);
+            if (!(await confirmBackupIntegrityNotice(io, payload, importOptions.auth))) return;
+            const runImport = options => (restoreTrustedNanahState
+                ? withNanahTrustedIdentityRestore(() => io.importV3(payload, options))
+                : io.importV3(payload, options));
+            const importResult = await runImportWithAuthorization(
+                currentAuth => runImport({ ...importOptions, auth: currentAuth }), importOptions.auth);
+            if (!importResult) return;
 
             await StateManager.loadSettings({ notify: false, resetEnrichment: false, scheduleEnrichment: false });
             const enrichmentStarter = StateManager.startImportedChannelEnrichment
@@ -31765,6 +32344,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const node = document.getElementById('ftDeviceAutoSync');
         if (node) node.textContent = 'Auto-sync is unavailable. Existing manual sync is still available.';
     });
+    mirrorNanahManagedMailboxConfigToWorker(readNanahManagedMailboxServerConfig());
+    await loadNanahManagedOutboxState();
+    renderNanahTrustedLinks();
+    runtimeAPI?.storage?.onChanged?.addListener((changes, area) => {
+        if (area !== 'local' || !changes[NANAH_MANAGED_OUTBOX_KEY]) return;
+        void loadNanahManagedOutboxState().then(() => renderNanahTrustedLinks());
+    });
     void runNanahManagedBackgroundSync({ reason: 'dashboard_open' });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
@@ -31903,6 +32489,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     if (confirmed !== 'confirm') return;
                     await nanahClient.confirmSas();
                     nanahSessionState.sasConfirmed = true;
+                    nanahInboundGate?.drain();
                     reportParentSessionSync(window.FilterTubeParentMode?.SYNC.CONNECTED);
                     void sendNanahHelloEnvelope(true).then(() => sendNanahAutoSyncReadiness()).catch(() => {});
                     void deviceAutoSync?.run({ wake: true }).catch(() => {});
@@ -32075,7 +32662,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     await trustConnectedNanahDevice();
                 } catch (error) {
                     console.error('FilterTube: failed to trust Nanah device', error);
-                    UIComponents.showToast(error?.message || tabViewUiText('dashboard.sync.toast.trustDeviceFailed', 'Failed to trust device'), 'error');
+                    // §11: a refused trust save says why (a reserved old link, or the reason code).
+                    if (error?.nanahTrustRefusal === true) showNanahTrustWriteRefusal(error);
+                    else UIComponents.showToast(error?.message || tabViewUiText('dashboard.sync.toast.trustDeviceFailed', 'Failed to trust device'), 'error');
+                    updateNanahUi();
                 }
             });
         }
@@ -33993,6 +34583,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             el.checked = !!surfaceState[key];
             el.disabled = locked;
         });
+        kidsSettingCheckboxes.forEach(el => {
+            const key = el.getAttribute('data-ft-kids-setting');
+            if (!key) return;
+            const kids = (kidsManagedState || baseState)?.kids || {};
+            el.checked = kids[key] === true;
+            el.disabled = locked;
+        });
 
         syncSubscriptionsImportControls();
         updateChildProfileCapabilityControls();
@@ -35245,6 +35842,31 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
             await StateManager.updateSetting(key, el.checked);
+        });
+    });
+
+    // Kids-space settings (profile.kids.*): the same lock and protected-profile editing as the
+    // Kids controls around them.
+    kidsSettingCheckboxes.forEach(el => {
+        el.addEventListener('change', async () => {
+            if (isUiLocked() || el.disabled) {
+                updateCheckboxes();
+                return;
+            }
+            const key = el.getAttribute('data-ft-kids-setting');
+            if (key !== 'quietBlocking') return;
+            const value = el.checked === true;
+            if (window.__filtertubeIsManagedChildEditFor?.('kids') === true) {
+                const saved = await window.__filtertubeSaveManagedChildSurface?.('kids', async (target) => {
+                    target.quietBlocking = value;
+                    return true;
+                });
+                if (saved) UIComponents.showToast('Protected profile Kids setting saved', 'success');
+                updateCheckboxes();
+                return;
+            }
+            await StateManager.updateKidsQuietBlocking(value);
+            updateCheckboxes();
         });
     });
 

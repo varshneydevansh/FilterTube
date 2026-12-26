@@ -763,6 +763,10 @@ function getCompiledKeywordRegexes(rawList) {
                 if (keywordData.titleOnly === true) {
                     regex.__filtertubeTitleOnly = true;
                 }
+                // How the user wrote the rule, for the blocked card's reason (never the compiled pattern).
+                if (keywordData.matchMode === 'regex' || typeof keywordData.exact === 'boolean') {
+                    regex.__filtertubeKeyword = { matchMode: keywordData.matchMode === 'regex' ? 'regex' : 'literal', exact: keywordData.exact === true };
+                }
                 compiled.push(regex);
                 continue;
             }
@@ -1321,8 +1325,13 @@ function setLocalizedAdmissionOverlayMessage(overlay, state, message) {
     const renderMessage = localized => {
         const quiet = isQuietBlockingEnabled();
         if (typeof localizer?.render === 'function') {
-            localizer.render(overlay, state, localized, { quiet });
-            Object.assign(overlay.style, { position: 'absolute', width: '100%', height: '100%' });
+            // Contained in the player before the first draw, and kept there even if a draw throws.
+            overlay.setAttribute?.('data-filtertube-admission-contained', 'true');
+            try {
+                localizer.render(overlay, state, localized, { quiet });
+            } finally {
+                Object.assign(overlay.style, { position: 'absolute', width: '100%', height: '100%' });
+            }
         } else {
             const text = quiet ? '' : localized;
             if (overlay.textContent !== text) overlay.textContent = text;
@@ -1820,7 +1829,12 @@ function setDirectAccessOverlay(stateValue, message) {
     if (overlay.parentElement !== host) host.appendChild(overlay);
     host.setAttribute('data-filtertube-direct-access-overlay-host', 'true');
     const nextState = stateValue === 'blocked' ? 'blocked' : 'pending';
-    const nextMessage = String(message || (stateValue === 'blocked' ? 'Blocked by FilterTube' : 'Checking FilterTube rules…'));
+    let nextMessage = String(message || (stateValue === 'blocked' ? 'Blocked by FilterTube' : 'Checking FilterTube rules…'));
+    // A playlist or Mix with nothing allowed left that way says so on the card.
+    const queueEndLine = nextState === 'blocked' && typeof getQueueBlockedSkipEndLine === 'function'
+        ? getQueueBlockedSkipEndLine()
+        : '';
+    if (queueEndLine && !nextMessage.split('\n').includes(queueEndLine)) nextMessage = `${nextMessage}\n${queueEndLine}`;
     if (overlay.getAttribute('data-state') !== nextState) overlay.setAttribute('data-state', nextState);
     if (overlay.__filtertubeAdmissionSourceMessage !== nextMessage ||
         overlay.__filtertubeAdmissionSourceState !== nextState ||
@@ -2196,16 +2210,10 @@ function getCurrentWatchAdmissionDecision(settings, context = {}) {
                 const source = textFields.find(field => (
                     field && typeof field.text === 'string' && field.text && matchesKeyword(regex, field.text)
                 ));
-                return {
-                    pattern: regex.source || '',
-                    source: source?.label || 'video metadata'
-                };
+                return describeCurrentWatchKeywordMatch(regex, source?.label || 'video metadata');
             }
             if (includeOwner && !titleOnly && ownerName && matchesKeyword(regex, ownerName)) {
-                return {
-                    pattern: regex.source || '',
-                    source: 'channel identity'
-                };
+                return describeCurrentWatchKeywordMatch(regex, 'channel identity');
             }
         }
         return null;
@@ -2252,6 +2260,16 @@ function getCurrentWatchAdmissionDecision(settings, context = {}) {
     const ownerKeyword = keywordMatch(settings?.filterKeywords, true);
     if (ownerKeyword) return { blocked: true, kind: 'keyword', ...ownerKeyword };
     return { blocked: false, kind: 'none' };
+}
+
+/**
+ * A Watch-page keyword match as the user wrote the rule: { keyword, keywordMode, source }, where
+ * source is title / description / tags / channel / metadata. The compiled pattern never leaves here.
+ */
+function describeCurrentWatchKeywordMatch(regex, sourceLabel) {
+    const shared = globalThis.FilterTubeIdentity?.keywordMatchDecision;
+    if (typeof shared === 'function') return shared(regex, sourceLabel);
+    return { keyword: '', keywordMode: 'partial', source: 'metadata' };
 }
 
 // The Watch gate during Study (STUDY_ENFORCEMENT_SPEC P0.1): an off-list video never plays. The
@@ -2313,9 +2331,8 @@ function formatCurrentWatchAdmissionMessage(decision, ownerMeta = {}) {
         return `Blocked by View Count Filter\nViews: ${trimForOverlay(decision.viewCount)}`;
     }
     if (decision?.kind === 'keyword') {
-        const raw = decision.pattern || 'matched rule';
-        const source = trimForOverlay(decision.source || 'video metadata');
-        return `Blocked keyword\nMatched: ${trimForOverlay(raw)}${source ? `\nSource: ${source}` : ''}`;
+        const lines = globalThis.FilterTubeIdentity?.keywordMatchReasonLines;
+        return `Blocked keyword\n${typeof lines === 'function' ? lines(decision) : 'Matched: a blocked word'}`;
     }
     if (decision?.kind === 'allow-only') {
         const identity = ownerName || decision.videoId || '';
@@ -2365,7 +2382,7 @@ function showBlockedChannelPage(path, pageMeta, channelName, blockedBy) {
         const name = String(channelName || pageMeta?.name || channelId).replace(/\s+/g, ' ').trim().slice(0, 120);
         window.__filtertubeAskParentTarget = {
             kind: 'channel', videoId: null, channelId, title: name, channelName: name,
-            blockedBy: blockedBy === 'allow_list' ? 'allow_list' : 'channel'
+            blockedBy: blockedBy === 'allow_list' || blockedBy === 'study' ? 'allow_list' : 'channel'
         };
         let overlay = document.getElementById(FILTERTUBE_BLOCKED_CHANNEL_PAGE_ID);
         if (!overlay) {
@@ -2376,7 +2393,8 @@ function showBlockedChannelPage(path, pageMeta, channelName, blockedBy) {
             overlay.setAttribute('data-state', 'blocked');
             host.appendChild(overlay);
         }
-        const message = `${blockedBy === 'allow_list' ? 'Not in Allow only selected' : 'Blocked channel'}\n${name}`;
+        // During study the card is the study card (admission_overlay.js STUDY_LINES): not in the plan, back later.
+        const message = `${blockedBy === 'study' ? "This channel isn't in your study plan" : (blockedBy === 'allow_list' ? 'Not in Allow only selected' : 'Blocked channel')}\n${name}`;
         const quiet = isQuietBlockingEnabled();
         if (overlay.__filtertubeChannelPath !== path || overlay.__filtertubeAdmissionMessage !== message ||
             overlay.__filtertubeAdmissionQuiet !== quiet) {
@@ -2423,6 +2441,11 @@ function enforceCurrentChannelPageDirectAccess(settings) {
         // A child may ask a parent for this channel (Android: the ask from a blocked channel): the page
         // stays behind a blocked card with "Ask for this channel" and Back instead of leaving at once.
         if (settings?.askParentChild === true && showBlockedChannelPage(path, pageMeta, channelName, blockMatch ? 'channel' : 'allow_list')) return true;
+        // Allowed only and Study (the narrowed mode, narrowed_mode.js): a channel outside the list is held
+        // with a card that says why, instead of a silent jump to Home (Android study_channel_off).
+        const Narrowed = window.FilterTubeNarrowedMode;
+        if (!blockMatch && Narrowed?.pagePlan?.(Narrowed.modeOf(settings), 'channel')?.holdChannel
+            && showBlockedChannelPage(path, pageMeta, channelName, settings?.study?.phase === 'study' ? 'study' : 'allow_list')) return true;
         if (document.documentElement?.getAttribute('data-filtertube-direct-channel-redirect') === path) return true;
         document.documentElement?.setAttribute('data-filtertube-direct-channel-redirect', path);
         document.location.replace('/');
@@ -2430,6 +2453,159 @@ function enforceCurrentChannelPageDirectAccess(settings) {
     } catch (e) {
         return false;
     }
+}
+
+// Playlists and Mixes: a video blocked only once its Watch page loads (a description keyword or
+// other late metadata) moves the queue on when the queue brought it here (Next, Previous,
+// autoplay, media keys); a video the user opened directly keeps its blocked card. The decision
+// model and the session-only verdict cache live in queue_blocked_skip.js.
+let filterTubeQueueBlockedSkipController = null;
+const FILTERTUBE_QUEUE_ROW_HIDE_MARKERS = [
+    'data-filtertube-blocked-channel-id', 'data-filtertube-blocked-channel-handle', 'data-filtertube-blocked-channel-custom',
+    'data-filtertube-hidden-by-channel', 'data-filtertube-hidden-by-keyword', 'data-filtertube-hidden-by-duration',
+    'data-filtertube-hidden-by-upload-date', 'data-filtertube-hidden-by-category', 'data-filtertube-hidden-by-language',
+    'data-filtertube-hidden-by-mix-radio', 'data-filtertube-hidden-by-hide-all-shorts', 'data-filtertube-current-watch-blocked'
+];
+
+function getQueueBlockedSkipController() {
+    if (filterTubeQueueBlockedSkipController) return filterTubeQueueBlockedSkipController;
+    const api = window.FilterTubeQueueBlockedSkip;
+    if (!api || typeof api.createController !== 'function') return null;
+    const onWatch = () => String(document.location?.pathname || '') === '/watch';
+    const params = () => new URLSearchParams(document.location?.search || '');
+    const panelRows = () => getPlaylistPanelRows(getPlaylistPanelContainer() || document);
+    const rowLink = row => row?.querySelector?.('a[href*="watch?v="], a[href^="/watch?v="]') || null;
+    filterTubeQueueBlockedSkipController = api.createController({
+        document,
+        window,
+        now: () => Date.now(),
+        setTimeout: (callback, delay) => setTimeout(callback, delay),
+        clearTimeout: id => clearTimeout(id),
+        currentVideoId: () => (onWatch() ? getCurrentWatchVideoId() : ''),
+        currentList: () => (onWatch() ? (params().get('list') || '') : ''),
+        currentIndex: () => {
+            if (!onWatch()) return 0;
+            const index = Number(params().get('index'));
+            if (index > 0) return index;
+            const selected = panelRows().find(row => isSelectedPlaylistPanelRow(row));
+            return api.parseWatchHref(rowLink(selected)?.getAttribute?.('href')).index;
+        },
+        isEnabled: settings => isFilterTubeFilteringEnabled(settings),
+        latestSettings: () => currentSettings,
+        signature: settings => getCurrentVideoAdmissionRuleSignature(settings),
+        rows: panelRows,
+        rowVideoId: row => getPlaylistRowVideoId(row),
+        rowLink,
+        rowIsSelected: row => isSelectedPlaylistPanelRow(row),
+        rowBlockedByPage: (row, settings) => {
+            if (row.classList?.contains('filtertube-hidden') || row.hasAttribute?.('data-filtertube-hidden')) {
+                return row.getAttribute?.('data-filtertube-whitelist-pending') !== 'true';
+            }
+            // The row's own title and channel (allow-only mode waits for the Watch page instead).
+            if (settings?.listMode === 'whitelist') return false;
+            const title = String(row.querySelector?.('#video-title, .ytmPlaylistPanelVideoRendererTitle, .ytmPlaylistPanelVideoRendererV2Title, h4')?.textContent || '').trim();
+            const channel = getPlaylistRowChannelName(row);
+            if (!title && !channel) return false;
+            return Boolean(shouldHideContent(title, channel, settings, {
+                videoId: getPlaylistRowVideoId(row),
+                channelMeta: channel ? { name: channel } : {},
+                contentTag: String(row.tagName || '').toLowerCase()
+            }));
+        },
+        hideRow: (row, reason) => toggleVisibility(row, true, `Filtered video: ${String(reason || '').split('\n')[0]}`, true),
+        restoreRow: row => {
+            if (FILTERTUBE_QUEUE_ROW_HIDE_MARKERS.some(marker => row.hasAttribute?.(marker))) return;
+            toggleVisibility(row, false, '', true);
+        },
+        skipOutsideLists: settings => isBlockedAutoplaySkipAllowed(settings),
+        // The site's own autoplay switch (desktop player, then the mobile site's).
+        autoplayOn: () => {
+            const toggle = document.querySelector('.ytp-autonav-toggle-button, ytm-autonav-toggle-button-container [aria-pressed], .ytm-autonav-toggle-button-container [aria-pressed]');
+            const value = toggle?.getAttribute?.('aria-checked') ?? toggle?.getAttribute?.('aria-pressed');
+            return value === 'true';
+        },
+        isEnded: () => {
+            const media = document.querySelector('video.html5-main-video');
+            const player = document.querySelector('#movie_player, .html5-video-player');
+            if (player?.classList?.contains('ad-showing')) return false;
+            return Boolean(media?.ended || player?.classList?.contains('ended-mode'));
+        },
+        relatedCandidates: videoId => getBlockedAutoplayRelatedCandidates(videoId),
+        isStillBlocked: videoId => {
+            const admission = getDirectAccessState();
+            return admission.decision === 'blocked' && admission.videoId === videoId;
+        },
+        media: () => document.querySelector('video.html5-main-video'),
+        isQuiet: settings => isQuietBlockingEnabled(settings),
+        text: (key, fallback) => window.FilterTubeAdmissionOverlay?.text?.(key, fallback) || fallback,
+        loadLocale: () => window.FilterTubeAdmissionOverlay?.loadLocale?.(),
+        refreshBlockedCard: () => {
+            const overlay = document.getElementById('filtertube-direct-access-overlay');
+            const message = overlay?.__filtertubeAdmissionSourceMessage;
+            if (typeof message === 'string' && message) setDirectAccessOverlay('blocked', message);
+        }
+    });
+    filterTubeQueueBlockedSkipController.install();
+    return filterTubeQueueBlockedSkipController;
+}
+
+function getQueueBlockedSkipEndLine() {
+    try {
+        return filterTubeQueueBlockedSkipController?.endLineFor(getCurrentWatchVideoId()) || '';
+    } catch (e) {
+        return '';
+    }
+}
+
+// Every blocked regular Watch video passes here after its pause and card; the queue model decides
+// whether autoplay / Next moves on (queue_blocked_skip.js).
+function handleCurrentWatchBlocked(videoId, settings, message) {
+    try {
+        getQueueBlockedSkipController()?.onBlocked(videoId, settings, message);
+    } catch (e) {
+    }
+}
+
+// Outside a playlist or Mix, "Skip blocked autoplay videos" (#82, on by default for new installs)
+// lets autoplay and Next move past a blocked video; Disable autoplay keeps the site from moving.
+function isBlockedAutoplaySkipAllowed(settings) {
+    return Boolean(
+        isFilterTubeFilteringEnabled(settings) &&
+        settings.skipBlockedAutoplay === true &&
+        settings.disableAutoplay !== true
+    );
+}
+
+const FILTERTUBE_AUTOPLAY_SKIP_CARD_SELECTOR = [
+    'ytd-watch-next-secondary-results-renderer yt-lockup-view-model',
+    'ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer',
+    'ytm-single-column-watch-next-results-renderer ytm-video-with-context-renderer'
+].join(', ');
+
+// The Up next / related cards in page order, as skip candidates. A card FilterTube hides (or is still
+// checking in Allow only selected) is blocked; other playlists and Clips are not single videos.
+function getBlockedAutoplayRelatedCandidates(currentVideoId) {
+    const candidates = [];
+    const seen = new Set();
+    try {
+        for (const card of document.querySelectorAll(FILTERTUBE_AUTOPLAY_SKIP_CARD_SELECTOR)) {
+            const link = card.querySelector('a[href*="/watch?v="]');
+            const href = String(link?.getAttribute?.('href') || '');
+            if (!href || href.includes('/shorts/')) continue;
+            const match = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+            const videoId = match ? match[1] : '';
+            if (!videoId || videoId === currentVideoId || seen.has(videoId)) continue;
+            // Related cards now open as that video's own radio (list=RD<id>&start_radio=1); that
+            // still plays this video first. A link into another playlist is not a single video.
+            const list = (href.match(/[?&]list=([^&#]+)/) || [])[1] || '';
+            if (list && list !== `RD${videoId}`) continue;
+            seen.add(videoId);
+            const hidden = Boolean(card.closest?.('.filtertube-hidden, [data-filtertube-hidden], [data-filtertube-whitelist-pending="true"]'));
+            candidates.push({ videoId, link, precheckBlocked: hidden });
+        }
+    } catch (e) {
+    }
+    return candidates;
 }
 
 function enforceCurrentWatchOwnerBlock(settings) {
@@ -2446,9 +2622,8 @@ function enforceCurrentWatchOwnerBlock(settings) {
         }
         const directAccessState = getDirectAccessState();
         directAccessState.latestSettings = settings;
-        if (settings?.skipBlockedAutoplay === true && typeof installBlockedAutoplaySkipSignals === 'function') {
-            installBlockedAutoplaySkipSignals();
-        }
+        // Navigation signals (Next, Previous, end of video) are recorded from the first pass on.
+        if (typeof getQueueBlockedSkipController === 'function') getQueueBlockedSkipController();
         if (directAccessState.routeTransitionPending) {
             clearCurrentVideoAdmissionPresentation();
             try {
@@ -2467,7 +2642,10 @@ function enforceCurrentWatchOwnerBlock(settings) {
         }
         // The Kids site keeps its own watch flow, except during a Kids learning round: then a direct
         // watch link is checked like any other (only the round's packs play), not only by the data filter.
-        if (String(document.location?.hostname || '').includes('youtubekids.com') && !isKidsLearningRound(settings)) return;
+        if (String(document.location?.hostname || '').includes('youtubekids.com') && !isKidsLearningRound(settings)) {
+            enforceKidsCurrentWatch(settings);
+            return;
+        }
         const listMode = (settings && settings.listMode === 'whitelist') ? 'whitelist' : 'blocklist';
 
         const routeVideoId = getCurrentWatchVideoId();
@@ -2480,6 +2658,22 @@ function enforceCurrentWatchOwnerBlock(settings) {
             if (isShortRoute) clearCurrentShortAdmissionOverlay();
             return;
         }
+        // Playlists and Mixes: rows this tab already saw blocked under the same rules stay hidden in
+        // the panel, and such a video is blocked (and passed over) before it starts.
+        const queueSkip = !isShortRoute && !isEmbedRoute && typeof getQueueBlockedSkipController === 'function'
+            ? getQueueBlockedSkipController()
+            : null;
+        if (queueSkip) {
+            queueSkip.applyPanelVerdicts(settings);
+            const cachedVerdict = queueSkip.cachedVerdict(routeVideoId, settings);
+            if (cachedVerdict) {
+                const cachedMessage = cachedVerdict.reason || 'Blocked video';
+                pauseCurrentWatchForDirectAccess(routeVideoId, 'blocked');
+                setDirectAccessOverlay('blocked', cachedMessage);
+                handleCurrentWatchBlocked(routeVideoId, settings, cachedMessage);
+                return;
+            }
+        }
         // Views are optional evidence: a known low total can block immediately,
         // but missing totals never request metadata or create a pending state.
         const viewCountDecision = getCurrentWatchViewCountDecision(settings, settings?.videoMetaMap?.[routeVideoId] || {});
@@ -2491,7 +2685,7 @@ function enforceCurrentWatchOwnerBlock(settings) {
                 setCurrentShortAdmissionOverlay('blocked', message);
             } else {
                 setDirectAccessOverlay('blocked', message);
-                if (!isEmbedRoute && typeof scheduleBlockedAutoplaySkip === 'function') scheduleBlockedAutoplaySkip(routeVideoId, settings);
+                if (!isEmbedRoute && typeof handleCurrentWatchBlocked === 'function') handleCurrentWatchBlocked(routeVideoId, settings, message);
             }
             return;
         }
@@ -2662,8 +2856,9 @@ function enforceCurrentWatchOwnerBlock(settings) {
                     pauseCurrentShortPlayer();
                     setCurrentShortAdmissionOverlay('blocked', formatCurrentWatchAdmissionMessage(contentDecision, ownerMeta || {}));
                 } else {
-                    setDirectAccessOverlay('blocked', formatCurrentWatchAdmissionMessage(contentDecision, ownerMeta || {}));
-                    if (!isEmbedRoute && typeof scheduleBlockedAutoplaySkip === 'function') scheduleBlockedAutoplaySkip(routeVideoId, settings);
+                    const contentMessage = formatCurrentWatchAdmissionMessage(contentDecision, ownerMeta || {});
+                    setDirectAccessOverlay('blocked', contentMessage);
+                    if (!isEmbedRoute && typeof handleCurrentWatchBlocked === 'function') handleCurrentWatchBlocked(routeVideoId, settings, contentMessage);
                 }
                 return;
             }
@@ -2672,6 +2867,7 @@ function enforceCurrentWatchOwnerBlock(settings) {
         const shouldBlock = admissionDecision.blocked;
         if (!shouldBlock) {
             rememberCurrentVideoAdmission(ownerMeta.videoId, settings);
+            if (queueSkip) queueSkip.onAllowed(ownerMeta.videoId);
             releaseDirectAccessGuard(ownerMeta.videoId, true);
             if (isShortRoute) clearCurrentShortAdmissionOverlay();
             try {
@@ -2694,10 +2890,8 @@ function enforceCurrentWatchOwnerBlock(settings) {
         }
 
         pauseCurrentWatchForDirectAccess(ownerMeta.videoId, 'blocked');
-        setDirectAccessOverlay(
-            'blocked',
-            formatCurrentWatchAdmissionMessage(admissionDecision, ownerMeta)
-        );
+        const admissionMessage = formatCurrentWatchAdmissionMessage(admissionDecision, ownerMeta);
+        setDirectAccessOverlay('blocked', admissionMessage);
 
         try {
             ownerMeta.ownerRoot?.setAttribute?.('data-filtertube-current-watch-blocked', 'true');
@@ -2760,19 +2954,23 @@ function enforceCurrentWatchOwnerBlock(settings) {
 
         if (isEmbedRoute) return;
 
-        // A rejection owns only this video's admission, not navigation. Stay
-        // on the blocked video even when an allowed playlist successor exists.
-        // The one exception is the opt-in skipBlockedAutoplay (#82): a regular
-        // (non-playlist) video reached by autoplay may continue to the next
-        // visible allowed related video, at most 3 times in a row. That skip is
-        // generation-guarded and re-checks the live enabled state and video
-        // identity when it fires, so no delayed Next action survives Disable
-        // (#77). With the setting off (default) nothing is scheduled.
+        // A rejection owns this video's admission; it never clicks anything here.
+        // handleCurrentWatchBlocked decides what happens next
+        // (queue_blocked_skip.js): a video the user opened directly keeps this
+        // card. One that autoplay or Next brought here moves once to the first
+        // allowed video that way, at most 25 in a row:
+        // - in a playlist or Mix (always on): the next allowed row (Previous
+        //   goes back), never wrapping;
+        // - elsewhere, with "Skip blocked autoplay videos" (#82): the first
+        //   allowed Up next / related video.
+        // Skips are generation-guarded and re-check the live enabled state and
+        // video identity when they fire, so no delayed action survives
+        // Disable (#77).
         const shell = document.querySelector('ytm-watch, ytd-watch-flexy');
         if (shell) {
             shell.setAttribute('data-filtertube-current-watch-blocked', 'true');
         }
-        if (typeof scheduleBlockedAutoplaySkip === 'function') scheduleBlockedAutoplaySkip(ownerMeta.videoId, settings);
+        if (typeof handleCurrentWatchBlocked === 'function') handleCurrentWatchBlocked(ownerMeta.videoId, settings, admissionMessage);
         return;
     } catch (e) {
     }
@@ -2796,6 +2994,57 @@ function scheduleWatchCategoryPendingRecheck() {
     }, FILTERTUBE_CATEGORY_PENDING_TTL_MS + 120);
 }
 
+// ---- YouTube Kids: the playing video after a rules update (kids_current_watch_decision.js) ----
+// Armed when the page loads, when the video changes and when a rules update arrives; checked on each
+// pass while armed until the decision is definite. "Unknown" (metadata still loading) keeps playing
+// and stays armed, so the video stops once its data shows it is blocked.
+const filterTubeKidsCurrentWatch = { armed: true, videoId: '', blockedByUs: '' };
+
+function filterTubeArmKidsCurrentWatchRecheck() {
+    filterTubeKidsCurrentWatch.armed = true;
+}
+
+function enforceKidsCurrentWatch(settings) {
+    try {
+        const state = filterTubeKidsCurrentWatch;
+        const videoId = getCurrentWatchVideoId();
+        if (videoId !== state.videoId) {
+            if (state.blockedByUs && state.blockedByUs !== videoId) {
+                releaseDirectAccessGuard(state.blockedByUs, false);
+                clearDirectAccessOverlay();
+                state.blockedByUs = '';
+            }
+            state.videoId = videoId;
+            state.armed = true;
+        }
+        if (!videoId || !state.armed) return;
+        const decider = (typeof window !== 'undefined' && window.FilterTubeKidsCurrentWatchDecision) || null;
+        if (!decider) return;
+        const decision = decider.decide({
+            videoId,
+            settings,
+            matches: (title, channelId) => shouldHideContent(title, '', settings, {
+                videoId,
+                channelMeta: channelId ? { id: channelId, handle: '', customUrl: '', name: '' } : {},
+                contentTag: 'kids-watch-current'
+            })
+        });
+        if (decision.state === 'unknown') return;
+        state.armed = false;
+        if (decision.state === 'blocked') {
+            // The same blocked card as youtube.com; the play guard keeps it from starting again.
+            pauseCurrentWatchForDirectAccess(videoId, 'blocked');
+            setDirectAccessOverlay('blocked', 'Blocked by FilterTube');
+            state.blockedByUs = videoId;
+        } else if (state.blockedByUs === videoId) {
+            releaseDirectAccessGuard(videoId, false);
+            clearDirectAccessOverlay();
+            state.blockedByUs = '';
+        }
+    } catch (e) {
+    }
+}
+
 function getCurrentWatchVideoId() {
     try {
         const path = String(document.location?.pathname || '');
@@ -2811,178 +3060,13 @@ function getCurrentWatchVideoId() {
     }
 }
 
-// Issue #82: opt-in "Skip blocked autoplay videos" (skipBlockedAutoplay).
-// YouTube gives content scripts no stable autonav flag, so an arrival counts
-// as autoplay only when the main player ended (or was within 2 s of its end
-// at yt-navigate-start) on a different watch video less than 20 s earlier and
-// no trusted pointer/key input happened since. Direct URL loads never have
-// that signal; user clicks and Next presses are trusted input. Our own skips
-// continue the chain only for the exact video they navigated to.
-const FILTERTUBE_AUTOPLAY_SKIP_MAX = 3;
-const FILTERTUBE_AUTOPLAY_ARRIVAL_WINDOW_MS = 20000;
-const FILTERTUBE_AUTOPLAY_SKIP_DELAY_MS = 1200;
-const FILTERTUBE_AUTOPLAY_SKIP_CARD_SELECTOR = [
-    'ytd-watch-next-secondary-results-renderer yt-lockup-view-model',
-    'ytd-watch-next-secondary-results-renderer ytd-compact-video-renderer',
-    'ytm-single-column-watch-next-results-renderer ytm-video-with-context-renderer'
-].join(', ');
-
-function getBlockedAutoplaySkipState() {
-    return window.__filtertubeBlockedAutoplaySkipState || (window.__filtertubeBlockedAutoplaySkipState = {
-        generation: 0,
-        timer: 0,
-        signalsInstalled: false,
-        lastEndedVideoId: '',
-        lastEndedAt: 0,
-        lastUserInputAt: 0,
-        decidedKey: '',
-        chainTargetVideoId: '',
-        chainSkippedAt: 0,
-        chainCount: 0,
-        triedVideoIds: []
-    });
-}
-
-function isBlockedAutoplaySkipAllowed(settings) {
-    return Boolean(
-        isFilterTubeFilteringEnabled(settings) &&
-        settings.skipBlockedAutoplay === true &&
-        settings.disableAutoplay !== true
-    );
-}
-
-// Any settings delivery, Disable, or user input revokes a pending skip. A
-// later admission pass may decide again with the live settings; Disabled
-// passes never get that far, and user input also ends the autoplay signal.
+// A settings delivery or Disable revokes a skip that has not fired yet when the live settings no
+// longer allow it (queue_blocked_skip.js also re-checks them when a skip fires).
 function cancelBlockedAutoplaySkip() {
-    const state = getBlockedAutoplaySkipState();
-    state.generation++;
-    state.decidedKey = '';
-    if (state.timer) {
-        clearTimeout(state.timer);
-        state.timer = 0;
-    }
-}
-
-function recordBlockedAutoplayEnded(media) {
     try {
-        if (!media || String(media.tagName || '').toLowerCase() !== 'video') return;
-        const videoId = getCurrentWatchVideoId();
-        if (!videoId) return;
-        const state = getBlockedAutoplaySkipState();
-        state.lastEndedVideoId = videoId;
-        state.lastEndedAt = Date.now();
+        filterTubeQueueBlockedSkipController?.cancel();
     } catch (e) {
     }
-}
-
-function installBlockedAutoplaySkipSignals() {
-    const state = getBlockedAutoplaySkipState();
-    if (state.signalsInstalled) return;
-    state.signalsInstalled = true;
-    try {
-        document.addEventListener('ended', event => recordBlockedAutoplayEnded(event?.target), true);
-        document.addEventListener('yt-navigate-start', () => {
-            try {
-                const media = document.querySelector('video.html5-main-video');
-                const duration = Number(media?.duration);
-                if (media && (media.ended || (duration > 0 && Number(media.currentTime) >= duration - 2))) {
-                    recordBlockedAutoplayEnded(media);
-                }
-            } catch (e) {
-            }
-        }, true);
-        const onUserInput = event => {
-            if (event && event.isTrusted === false) return;
-            getBlockedAutoplaySkipState().lastUserInputAt = Date.now();
-            cancelBlockedAutoplaySkip();
-        };
-        document.addEventListener('pointerdown', onUserInput, true);
-        document.addEventListener('keydown', onUserInput, true);
-    } catch (e) {
-    }
-}
-
-function wasCurrentWatchReachedByAutoplay(videoId, now = Date.now()) {
-    const state = getBlockedAutoplaySkipState();
-    if (state.chainTargetVideoId === videoId && state.lastUserInputAt <= state.chainSkippedAt) return true;
-    return Boolean(
-        state.lastEndedAt &&
-        now - state.lastEndedAt <= FILTERTUBE_AUTOPLAY_ARRIVAL_WINDOW_MS &&
-        state.lastEndedVideoId &&
-        state.lastEndedVideoId !== videoId &&
-        state.lastUserInputAt <= state.lastEndedAt
-    );
-}
-
-function findBlockedAutoplaySkipTarget(currentVideoId, triedVideoIds) {
-    try {
-        for (const card of document.querySelectorAll(FILTERTUBE_AUTOPLAY_SKIP_CARD_SELECTOR)) {
-            if (card.closest?.('.filtertube-hidden, [data-filtertube-hidden], [data-filtertube-whitelist-pending="true"]')) continue;
-            if (typeof card.getClientRects === 'function' && card.getClientRects().length === 0) continue;
-            const link = card.querySelector('a[href*="/watch?v="]');
-            const href = String(link?.getAttribute?.('href') || '');
-            if (!href || href.includes('list=') || href.includes('/shorts/')) continue;
-            const match = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
-            const videoId = match ? match[1] : '';
-            if (!videoId || videoId === currentVideoId || triedVideoIds.includes(videoId)) continue;
-            return { link, videoId };
-        }
-    } catch (e) {
-    }
-    return null;
-}
-
-// Called after the watch page has paused a blocked regular video and shown
-// its overlay. Shorts, embeds, playlists and YouTube Kids never reach here.
-function scheduleBlockedAutoplaySkip(videoId, settings) {
-    if (!videoId || !isBlockedAutoplaySkipAllowed(settings)) return false;
-    const params = new URLSearchParams(document.location?.search || '');
-    if (!String(document.location?.pathname || '').startsWith('/watch') || params.has('list')) return false;
-    const state = getBlockedAutoplaySkipState();
-    const decidedKey = `${videoId}:${state.lastEndedAt}:${state.chainSkippedAt}`;
-    if (state.decidedKey === decidedKey) return false;
-    state.decidedKey = decidedKey;
-    if (!wasCurrentWatchReachedByAutoplay(videoId)) {
-        state.chainTargetVideoId = '';
-        state.chainCount = 0;
-        state.triedVideoIds = [];
-        return false;
-    }
-    if (state.chainTargetVideoId !== videoId) {
-        // A fresh autoplay arrival starts a new chain.
-        state.chainCount = 0;
-        state.triedVideoIds = [];
-    }
-    if (!state.triedVideoIds.includes(videoId)) state.triedVideoIds.push(videoId);
-    if (state.chainCount >= FILTERTUBE_AUTOPLAY_SKIP_MAX) return false;
-
-    if (state.timer) clearTimeout(state.timer);
-    const generation = ++state.generation;
-    state.timer = setTimeout(() => {
-        state.timer = 0;
-        try {
-            // Re-read live state: Disable, settings changes and navigation
-            // that happened during the delay all revoke this action.
-            if (state.generation !== generation) return;
-            const latest = currentSettings;
-            if (!isBlockedAutoplaySkipAllowed(latest)) return;
-            if (getCurrentWatchVideoId() !== videoId) return;
-            if (new URLSearchParams(document.location?.search || '').has('list')) return;
-            const admission = getDirectAccessState();
-            if (admission.decision !== 'blocked' || admission.videoId !== videoId) return;
-            const target = findBlockedAutoplaySkipTarget(videoId, state.triedVideoIds);
-            if (!target) return;
-            state.chainTargetVideoId = target.videoId;
-            state.chainSkippedAt = Date.now();
-            state.chainCount++;
-            state.triedVideoIds.push(target.videoId);
-            const skipLink = target.link;
-            skipLink.click();
-        } catch (e) {
-        }
-    }, FILTERTUBE_AUTOPLAY_SKIP_DELAY_MS);
-    return true;
 }
 
 function getCurrentWatchCategoryOverlayHost() {
@@ -3020,8 +3104,12 @@ function setCurrentWatchCategoryOverlay(state, message) {
     const overlayMessage = message || (state === 'blocked' ? 'Blocked by Category Filter' : 'Checking category…');
     const quiet = isQuietBlockingEnabled();
     if (window.FilterTubeAdmissionOverlay) {
-        window.FilterTubeAdmissionOverlay.render(overlay, normalizedState, overlayMessage, { quiet });
-        Object.assign(overlay.style, { position: 'absolute', width: '100%', height: '100%' });
+        overlay.setAttribute('data-filtertube-admission-contained', 'true');
+        try {
+            window.FilterTubeAdmissionOverlay.render(overlay, normalizedState, overlayMessage, { quiet });
+        } finally {
+            Object.assign(overlay.style, { position: 'absolute', width: '100%', height: '100%' });
+        }
     } else overlay.textContent = quiet ? '' : overlayMessage;
     return true;
 }
@@ -3453,6 +3541,7 @@ function isExplicitlyHiddenByFilterTube(element) {
         || element.getAttribute('data-filtertube-hidden-by-category')
         || element.getAttribute('data-filtertube-hidden-by-language')
         || element.getAttribute('data-filtertube-hidden-by-hide-all-shorts')
+        || element.getAttribute('data-filtertube-hidden-by-watch-verdict')
     );
     if (hasExplicitMarker) return true;
 
@@ -7687,6 +7776,7 @@ async function applyDOMFallback(settings, options = {}) {
                                 || targetToHide.getAttribute('data-filtertube-hidden-by-category')
                                 || targetToHide.getAttribute('data-filtertube-hidden-by-mix-radio')
                                 || targetToHide.getAttribute('data-filtertube-hidden-by-hide-all-shorts')
+                                || targetToHide.getAttribute('data-filtertube-hidden-by-watch-verdict')
                             );
                         } catch (e) {
                             return false;
@@ -8588,7 +8678,7 @@ function shouldHideContent(title, channel, settings, options = {}) {
             const compiled = getCompiledKeywordRegexes(whitelistKeywords);
             for (const regex of compiled) {
                 if (matchesKeyword(regex, title) && keywordDateFilterAllows(regex, publishTimestamp)) {
-                    logWhitelistDecision('allow:matched_keyword', { keyword: regex.source });
+                    logWhitelistDecision('allow:matched_keyword', { keyword: globalThis.FilterTubeIdentity?.keywordRuleLabel?.(regex) || '' });
                     return false;
                 }
             }

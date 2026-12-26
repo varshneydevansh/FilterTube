@@ -10,6 +10,7 @@ import { Reveal } from "@/components/reveal";
 import { BrowserLogoRail } from "@/components/browser-logo-rail";
 import { ScreenshotCarousel } from "@/components/screenshot-carousel";
 import { AppScreenStack } from "@/components/app-screen-stack";
+import { CapturePending } from "@/components/capture-pending";
 import { HeroVideo } from "@/components/hero-video";
 import { getTonePreset } from "@/components/scenic-tones";
 
@@ -93,7 +94,7 @@ function RelatedCard({ relatedPage }) {
   );
 }
 
-export function ScenicDetailPage({ page, relatedPages }) {
+export function ScenicDetailPage({ page, relatedPages, children = null }) {
   const tone = getTonePreset(page.tone);
   const Icon = page.icon;
   const isDark = page.tone === "ink";
@@ -265,6 +266,8 @@ export function ScenicDetailPage({ page, relatedPages }) {
         ) : null}
       </section>
 
+      {children}
+
       {page.appPreview ? (
         <section className="px-4 py-10 md:px-6 md:py-16">
           <div className="mx-auto max-w-[1400px]">
@@ -324,16 +327,22 @@ export function ScenicDetailPage({ page, relatedPages }) {
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">{rail.label}</p>
                 {rail.status ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-muted)]">{rail.status}</p> : null}
               </div>
-              <ScreenshotCarousel label={`${rail.label} screenshots`} layout={rail.layout} screenshots={rail.screenshots} />
+              {rail.screenshots.length ? (
+                <ScreenshotCarousel label={`${rail.label} screenshots`} layout={rail.layout} screenshots={rail.screenshots} />
+              ) : (
+                <div className="px-4 md:px-6">
+                  <CapturePending device={rail.device || rail.label} layout="rail" />
+                </div>
+              )}
             </div>
           ))}
         </section>
       ) : page.screenshots?.length ? (
-        <section className="py-10 md:py-16" aria-label={page.screenshotsLabel || "Android development screenshots"}>
+        <section className="py-10 md:py-16" aria-label={page.screenshotsLabel || "Android app screenshots"}>
           <div className="mx-auto max-w-[1400px] px-4 md:px-6">
             <Reveal>
               <SectionHeading
-                eyebrow={page.screenshotsEyebrow || "Installed Android development build"}
+                eyebrow={page.screenshotsEyebrow || "The Android app"}
                 title={page.screenshotsTitle}
                 description={page.screenshotsDescription}
               />

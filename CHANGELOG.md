@@ -2,7 +2,355 @@
 
 ## Unreleased
 
-No additional changes recorded after the 3.5.0 release.
+No additional changes recorded after the 3.6.5 release.
+
+## Version 3.6.5 — Videos Start And Resume Reliably Again
+
+Prepared November 22, 2026. An extension-only fix release; the apps stay at
+3.6.4.
+
+What was checked: the automated test lanes (`npm test`, with the same 16 known
+audit-pin failures as before these changes), `node build.js`, and repeated
+runs in Chromium with the built extension, moving between a dozen videos at a
+time with advert blocking and instant play on: every video started and none was
+left paused (before: about 5 in 6 froze, and 2 in 12 were left paused). Not yet
+checked: Firefox and Opera, and the store builds. The What's New text in every
+language is machine-drafted.
+
+### Playback
+
+- **Frozen videos start again.** With advert blocking on, the site's player
+  sometimes left a video opened from the recommendations unstarted: it showed
+  as playing, never loaded, and Play and Pause did nothing until a reload,
+  which also affected every following video (Firefox reviews). FilterTube now
+  notices that exact state after 1.5 seconds and reloads the same video through
+  the player's own controls, at most three times, from the link's start time.
+  It checks only after navigation and media events, so healthy pages carry no
+  extra timers.
+- **No more videos left paused by instant play.** Instant play pauses a video
+  while it prepares its own playback. When that preparation was cancelled or
+  fell back, nothing played the video again. It now plays the video again once,
+  unless you paused it yourself, left it, turned instant play off, or a rule,
+  time limit or parent setting is holding it.
+
+## Version 3.6.4 — Parent Updates In Seconds, The Study Timetable And A Bigger Catalog
+
+Prepared November 22, 2026. Extension changes since v3.6.3, released together
+with the FilterTube 3.6.4 apps.
+
+What was checked: the automated test lanes (`npm test`, with the same 15 known
+audit-pin failures as 3.6.3) and `node build.js`. The extension's sync and
+Study work was checked against the Android and iOS apps' tests while it was
+built. Not yet checked: a parent-to-child Send between two real browsers on
+different networks, the timetable and calendar file in Firefox and Opera, and
+the store builds. The new What's New text in every language is
+machine-drafted; yo, ha, jv, bho, apd, apc, wuu-Hans, pa-Arab, am and pcm want
+a native read.
+
+### Parent updates in seconds
+
+- **Background delivery.** When a parent taps Send, the child's browser picks
+  the change up in the background within seconds, from a short doorbell ring
+  and a courier connection, without the dashboard being open.
+- **No reload.** The open page shows "Parent sent an update" and applies the
+  new rules in place. The video that is playing keeps playing unless the new
+  rules block it, on the Kids site too.
+- **Steadier Send.** The first Send after pairing again is delivered on the
+  first try, each Send shows its own delivery status, a rejected update says
+  why, and acknowledgements and announcements are signed with the link's key.
+  A Send seals every area the link allows. Study plans travel over managed
+  sync, staying within what the child's device accepts.
+
+### Study
+
+- **Timetable.** Study settings has a Timetable: periods for each day of the
+  week, a week grid, day chips, period handles, Copy this day, Hide Clips and
+  comments during periods, and Add to my calendar (a weekly repeating
+  calendar file). Study's state follows the timetable.
+- **Day bar.** The plan's day bar fits its width with no sideways scrolling,
+  one plan editor replaces the length slider, and the steppers follow the
+  apps' rules.
+- **Catalog.** 415 packs for 81 countries: exams by level and category behind
+  More, school classes, 53 degree tracks and 27 interview tracks under three
+  tiles, with local channels first. India's list opens on UPSC and your state
+  PSC. The catalog matches the apps' byte for byte.
+- **Popup.** The popup shows today's plan with Edit in dashboard.
+
+### Backups and language
+
+- **Study lock on restore.** Restoring a backup brings back its Study lock, as
+  in the apps; a sync still leaves the running lock out.
+- **One language everywhere.** An open FilterTube page follows a language you
+  choose in another page.
+
+## Version 3.6.3 — Allowed Only And Study On Every Page, Auto-Next And Tamper-Checked Backups
+
+Prepared November 20, 2026. Extension changes since v3.6.2, released together
+with the FilterTube 3.6.3 apps. It is a fix-up release: older bugs found after
+3.6.2, the narrowed mode for Allowed only and Study, and the extension's side of
+the lossless backup format the apps now share.
+
+What was checked: the automated test lanes, including new regression tests for
+each fix below (the collaborator menu test fails on 3.6.2). Some fixes were
+reproduced in Chromium with the unpacked extension while they were made: the
+blank tab after an extension reload, the regex on the blocked card and the page
+log. Not yet checked: the narrowed mode walked through end to end on a real
+signed-in account, auto-next on Firefox (where issue #82 was reported), Firefox
+and Opera in general, Kids Quiet blocking on the Kids site, a backup moved
+between the extension and the apps by hand, and the store builds. The new
+strings in every language are machine-drafted; yo, ha, jv, bho, apd, apc,
+wuu-Hans, pa-Arab, am and pcm want a native read.
+
+### Allowed only and Study on every page
+
+- **One narrowed mode.** Allowed only and a Study round now share one layer
+  that decides, per page, what the page shows. Leaving the mode removes
+  FilterTube's elements and the page is exactly as it was.
+- **Home** is the feed FilterTube builds from your allowed channels or study
+  plan. The site's own grid, chip bar, shelves and loader stay hidden under it,
+  so empty "Shorts" headers and chips that load into nothing are gone. The
+  feed's chips are the plan's subjects or your allowed words.
+- **Search** has one calm line saying what waits until study ends (or stays
+  hidden in allowed-only mode), and says so when your plan's channels have
+  nothing for the query, with "Search all your study channels". The page is
+  never left blank, and a redraw of the same results no longer blinks.
+- **Watch** shows a small mode bar above the title: the plan, the round and
+  minutes left, why this video is shown, and End where the lock rules allow it.
+- **Channel pages** outside your list are held with a card that says why
+  ("This channel isn't in your study plan" or "Not on your allowed list")
+  instead of a silent jump to Home.
+- **The left pane** lists your study or allowed channels in place of Explore
+  and the site's channel list.
+- **Study feed ranking.** The study Home puts videos on your plan's topics
+  first, newest first, and during study leaves out posts that aren't lessons
+  and titles that name only another exam. Allowed-only mode leaves nothing of
+  your chosen channels out.
+- **Corrected study packs.** Exam packs point at each exam's own channels: GMAT
+  and SAT/ACT no longer include GRE channels, and general, marketing or
+  look-alike channels are removed. The catalog matches the apps' byte for byte.
+
+### Playback
+
+- **Auto-next goes on to the next allowed video** (fixes #82), in Allow only
+  selected too. With "Skip blocked autoplay videos" on, a blocked video reached
+  by autoplay or Next moves to the first allowed Up next or related video, at
+  most 25 in a row and never back to one this tab just played. If the site's
+  autoplay is on and nothing has moved 9 seconds after a video ends, FilterTube
+  goes on to the next allowed video. The setting is now on for new installs and
+  new or reset profiles; existing choices are kept.
+- **Playlists and Mixes skip late blocks.** A video blocked only once its Watch
+  page loads (a description keyword, for example) moves on to the next allowed
+  row when Next, the playlist's own advance or a skip brought it there. A video
+  you opened yourself keeps the blocked card. A short toast says "Skipped a
+  video your filters hide"; with nothing allowed left, the card says so.
+
+### Blocking and Kids
+
+- **The blocked card names the word you typed.** It reads `Matched: "AI"
+  (exact word)` and `Found in: the video description` instead of the compiled
+  pattern, in every language. The page log names the matching keyword, channel
+  or video too.
+- **Kids Quiet blocking.** Kids Mode › Content Controls has its own Quiet
+  blocking switch, off by default and parent-protected. Main's setting no
+  longer quiets the Kids site. Backups and Personal Auto-sync carry it.
+- **Collaborator multi-select is back.** For a video with three or more
+  collaborating channels, tapping a channel in the 3-dot menu ticks it again,
+  and "Done • Block N Selected" blocks the ticked ones. It had blocked the
+  tapped channel at once since v3.3.3 (June). Already-blocked channels no
+  longer count towards N.
+
+### Backups and sync
+
+- **Tamper-checked backups.** Every plain JSON export carries an integrity
+  block (keyed by the master PIN when one is set). The import screen says
+  "This backup was changed outside FilterTube" when a backup was altered, and a
+  protected backup that can't be verified needs the PIN.
+- **PIN for weakening imports.** A restore, merge or one-time Nanah import that
+  would weaken a protected profile (remove a block rule, add an allow rule,
+  loosen a mode or time limit, change its Study lock or PINs) asks for the
+  master PIN or that profile's parent PIN. A child's own PIN never counts.
+  Imports that don't weaken anything need no PIN.
+- **Lossless.** Backups carry app preferences and keep keys this extension does
+  not model, so a backup from Android or iPhone comes back with everything.
+  Main's content and category filters kept by the apps, the "Follow system"
+  theme and an unset "Skip blocked autoplay videos" now survive sync and
+  restore.
+
+### Dashboard
+
+- **Source colours are back.** Keywords and Channels rows show their source
+  tints again (from comments, Kids, collaborators), as in the popup, which now
+  shares the same rules. Rows no longer shrink under their chips.
+- **Join the community.** Home has a quiet row with Discord, Reddit and
+  Instagram, and About lists the same three first.
+- **Clearer text.** Eyebrow labels, page-describing intros and static badges
+  are gone, em dashes in warnings are replaced, and the Support trust
+  paragraph is one sentence, in every language.
+
+### Fixes
+
+- **No blank tab after an extension reload.** A blocked video in a tab that was
+  open while the extension reloaded or updated showed a flat grey window. The
+  blocked card now draws inside the player, and late redraws keep it there.
+  The bug dated from 3.4.0.
+- **No longer runs on YouTube Studio.** Studio matched the extension's site
+  pattern, so its reload and auto-next logic could refresh the creator
+  dashboard.
+
+## Version 3.6.2 — Kriti And Uljhan, Study, Ask A Parent And A New Home
+
+Prepared November 18, 2026. Extension changes since v3.5.0, released together
+with the FilterTube 3.6.2 apps. The extension skips 3.6.0 and 3.6.1, which were
+app-only releases, so its version matches the apps again. Most of this release
+brings the extension in line with what the Android app already does.
+
+What was checked: the automated test lanes, headless Chromium captures of the
+popup and the options page in light and dark, and walkthroughs of Ask a parent,
+live chat, the comment note, "Skip this video" and a Kids learning round on the
+live video site in Chromium with the unpacked extension, signed out. Not yet
+checked: Firefox and Opera by hand, a signed-in account, and the store builds.
+The new translations have not had a native review.
+
+### Dashboard and popup
+
+- **A new Home.** The dashboard (now called **Controls**, as in the apps) opens
+  on Home: a time-of-day hello with what was kept out today, your profile card,
+  the day's numbers, Study today, What Uljhan tried today, quick actions and the
+  FilterTube apps cards. Everything sits on one grid, and the sidebar fills the
+  window height with a coloured row and a live count for each area.
+- **Support line in the top bar.** The Ko-fi ask moved from the bottom of Home to
+  a small pill in the top bar. It wraps on narrow windows and is hidden on the
+  Support page, which carries the same ask. "Donate" is now called "Support".
+- **A less washed-out popup.** The popup's background shows through frosted
+  panels instead of a heavy white layer, and every line still meets WCAG AA
+  contrast in light and dark. The master switch clearly shows on or off, the
+  content controls list scrolls all the way down, and the Blocklist pill is
+  readable.
+- **FilterTube apps row.** The popup's Google Play link became a row with two
+  buttons: Android (Google Play) and "Now on iPhone" (the SideStore guide at
+  filtertube.in/ios). The dashboard's app cards have pictures of each platform.
+- **The paper look.** The options page and popup use the apps' crayon paper
+  design: paper cards, crayon icons, the apps' fonts shipped inside the
+  extension (no Google Fonts request any more), a true navy dark mode, rolling
+  numbers, and toasts at the bottom centre.
+- **Content Controls groups have their colours back**, and each switch can now
+  be opened directly from other pages.
+- **A welcome on first install**: three short pages explaining what FilterTube
+  does, that one block hides a thing everywhere, and that it stays free.
+
+### What Uljhan tried today
+
+- **A hidden log.** Home lists the last 30 things FilterTube hid, kept on this
+  device only.
+- **Allow and Change.** Allow lets one video through as an exact exception. For
+  something hidden by a content control, the row now names that control
+  (Clips, Duration, Upload date, Category, Language, View count, Auto playlists
+  and so on), and **Change** opens Content Controls (or Kids), scrolls to that
+  switch and highlights it once.
+
+### Kriti and Uljhan
+
+- **Two companions.** Kriti and Uljhan appear with a reason on every page the
+  extension owns: empty lists, loading, offline and back online, saved backups,
+  empty searches, locked profiles, the first filter, removals, and syncs that
+  land. A **Companion** setting chooses Lively, Quiet (the default) or Off, and
+  nothing moves when the system asks for reduced motion.
+- **Time-saved medal.** At 1, 10 and 100 hours of time saved, Kriti shows a
+  medal on Home, once each.
+- **Optional sounds**, off by default, with Gentle and Playful levels. Nothing
+  plays over a video or while the page is hidden.
+- **The sieve animation fix.** The looping sieve on Home and About was re-cut
+  from a new sheet, so Kriti is no longer clipped or shaking from frame to
+  frame, and About no longer shows the still picture stacked above the loop.
+- **About** now starts with why FilterTube exists, before introducing the two.
+
+### Study
+
+- **Study mode, as in the apps.** Pick ready-made packs for exams, school
+  classes and skills (175 packs, about 2,000 channels across 29 countries), set
+  a day plan, and during a round FilterTube shows only the plan's channels and
+  topics on top of your block list. Rest breaks hide the feed, with a countdown
+  and what comes next.
+- **The Study page.** A Day Ring, a step-by-step setup, a length slider for
+  today's plan (also on Home), Skip break with Undo, "Skip this video", the
+  end-of-session seal, and a page colour that follows the moment.
+- **Study holds its rules.** Changes that would loosen a running session or a
+  parent's plan are refused with an explanation. A moved clock holds a lock
+  instead of ending it. The popup and the header say Study while it runs.
+- **Search during Study and allowed-only mode** also searches your own allowed
+  or plan channels and shows their videos first.
+- **Private windows and uninstalling.** The Study page says when private windows
+  aren't covered and names the browser policies families can use. Removing the
+  extension now opens filtertube.in/uninstalled.
+
+### Ask a parent and Family
+
+- **Ask a parent.** On a blocked video or channel, a child can ask to watch it
+  or to allow the channel. A parent answers in Requests (with a fresh PIN),
+  with Allow once or Always allow this channel. Answers and requests travel in
+  the same signed format the apps use, and the toolbar badge counts waiting
+  requests. No notification permission is needed.
+- **Ask for time** during Study: 10, 20 or 30 minutes, from the popup.
+- **Parent mode.** Managing a Kids profile shows a framed session with a bar
+  saying whose space it is, a sync badge for a child on another device, and one
+  way out.
+- **A child's device that stopped reporting** is shown to the parent after
+  three days.
+
+### Filtering fixes
+
+- **View-count filtering works again on Chrome and Opera.** A loading mix-up
+  meant the page-scan part of "minimum views" silently did nothing there.
+- **Search suggestions follow your rules** in every mode, including allowed-only,
+  Study and Kids. On Chrome and Opera the dropdown safety net had also not been
+  running; it now does.
+- **Allowed-only Home no longer loads forever.** Home is built from your allowed
+  channels and words, and a feed where everything is hidden stops asking for
+  more after three tries.
+- **Allowed channels' Shorts show in allowed-only mode** once their channel is
+  known.
+- **Live chat** messages are checked against all your channel and keyword rules.
+- **Comments.** Blocking a commenter leaves "Comments from X hidden · Undo" in
+  place. In allowed-only mode only allowed commenters or words show.
+- **Closer to the apps.** Channels not yet known, collaborations still loading,
+  channel names, "Filter all", paused rules and Kids words are decided the same
+  way as in the Android app. The page scan no longer ignores accents, so it
+  agrees with the data-level filter.
+- **Quiet blocking (new, off by default).** A parent-locked setting that replaces
+  the branded block screen with a plain "This video isn't available" screen and
+  a Go back button, so children aren't upset by the block message.
+
+### Filters, profiles and sync
+
+- **Filters lists** use the apps' row layout, with Undo after a removal and one
+  filter button beside search for date and sort.
+- **Profiles** get crayon avatars, a "Switch profile" sheet, a role on every row
+  and a PIN prompt that shakes on a wrong PIN instead of closing.
+- **Connect a device** reads like the app's page, and FilterTube asks once
+  before the first internet sync uses the relay, saying what the relay can see.
+- **Sync fixes.** A parent's Study plan now reaches a child over Internet
+  Pickup, a parent's update waits until a Self-Control session ends instead of
+  being undone by it, a Kids profile accepts Nearby rules only after the
+  parent's PIN, and a merged keyword no longer appears twice.
+
+### Kids
+
+- Kids words, allowed videos and followed channels work as in the app, and
+  during Study the Kids site follows only Kids learning packs.
+- The "Kids Filters" header card is gone.
+
+### Wording and languages
+
+- FilterTube uses its own words for the site's labels: Clips, Following, Saved,
+  Popular, Auto playlist and Sangeet, in every language. The Help page says
+  Controls, not Dashboard.
+- Every new line is in all 38 interface languages, and the 3.6.x release notes
+  are translated too. These translations have not had a native review.
+
+### Website
+
+- The website at filtertube.in was refreshed with new screenshots, an iPhone
+  guide and Kriti and Uljhan; it is not part of the extension package.
 
 ## Version 3.5.0 — Android TV, YouTube Kids Profiles, Playlist Sync And Filtering Fixes
 

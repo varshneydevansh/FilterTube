@@ -229,7 +229,9 @@
             const input = {
                 plan: study.plan, focus: study.focus, breakMode: study.breakMode, now: at,
                 session: local.session, endedUntil: local.endedUntil, limitReached: options.limitReached === true,
-                parentLock: guarded.window, clockHold
+                parentLock: guarded.window, clockHold,
+                // The timetable (Android a614cc44e): a period is a round of its lane's packs; its times read in its zone.
+                timetable: study.timetable || null, zone: zoneId()
             };
             // The clock without any skip: where the breaks really are (Skip break and Undo read it).
             const plain = Engine.studyClock(input);
@@ -356,7 +358,10 @@
                     && Engine.breakSkipPreview ? Engine.breakSkipPreview(clock.segments,
                         (Array.isArray(clock.segments) ? clock.segments : []).find(item => item.kind === Engine.BREAK && item.end === clock.until)?.start) : null,
                 next: clock.next,
+                // During a timetable period these are the lane's packs (Android 7d655a511: status lists them).
                 packIds,
+                // The timetable period running now ({id, packIds, label?}), or null: the Study page names it.
+                timetableLane: clock.lane || null,
                 phase: applied.phase || 'normal',
                 failClosed: applied.failClosed === true,
                 setByParentId: clock.setByParentId || null,
@@ -568,7 +573,10 @@
                     names: object(pack?.names),
                     shortName: pack?.shortName || null,
                     kind: pack?.kind || null,
-                    variant: variant ? { id: variant.id, names: object(variant.names) } : null
+                    variant: variant ? { id: variant.id, names: object(variant.names) } : null,
+                    // For the study Home's subject chips (allowlist_feed.js homeChips, Android StudyHomeFeed.chips).
+                    chips: array(variant?.chips).length ? array(variant.chips) : array(pack?.chips),
+                    keywords: array(pack?.keywords)
                 };
             });
         }
@@ -878,8 +886,18 @@
             const apply = study => {
                 const next = { ...study };
                 for (const key of allowed) if (Object.prototype.hasOwnProperty.call(object(patch), key)) next[key] = clone(patch[key]);
+                // The person's own timetable (Android b74369747): never marked as a parent's; null removes it.
+                if (Object.prototype.hasOwnProperty.call(object(patch), 'timetable')) {
+                    if (isObject(next.timetable)) { next.timetable = { ...next.timetable }; delete next.timetable.setByParentId; }
+                    else delete next.timetable;
+                }
                 return next;
             };
+            // A parent's timetable is a parent plan: a child sees it, only that parent edits it (from Family).
+            if (Object.prototype.hasOwnProperty.call(object(patch), 'timetable')
+                && (text(profile.type) === 'child' || text(object(current?.timetable).setByParentId))) {
+                return { ok: false, error: 'set_by_parent' };
+            }
             // A child never sets study up for itself (Android StudySetupActivity); a parent does that from
             // Family control. It may only make what it has stricter.
             const isChild = text(profile.type) === 'child';
@@ -951,6 +969,9 @@
             }
             const allowed = ['activePackIds', 'packEdits', 'focus', 'plan', 'breakMode', 'weekView', 'packChannelsOnly', 'appControls', 'timetable'];
             const value = object(patch);
+            if (owner(current.timetable) && owner(current.timetable) !== context.parentId && Object.prototype.hasOwnProperty.call(value, 'timetable')) {
+                return { ok: false, error: 'set_by_other_parent' };
+            }
             if (owner(current.appControls) === context.parentId && Object.prototype.hasOwnProperty.call(value, 'appControls')) {
                 const candidate = isObject(value.appControls) ? { ...value.appControls, setByParentId: context.parentId } : value.appControls;
                 if (typeof Model.appControlsTighter === 'function' && !Model.appControlsTighter(current.appControls, candidate, now())) {
@@ -961,6 +982,7 @@
                 const next = { ...study };
                 for (const key of allowed) if (Object.prototype.hasOwnProperty.call(value, key)) next[key] = clone(value[key]);
                 if (next.plan) next.plan = { ...next.plan, setByParentId: context.parentId };
+                // A parent's timetable for a child is marked as theirs (Set by you); null removes it.
                 if (Object.prototype.hasOwnProperty.call(value, 'timetable')) {
                     if (isObject(next.timetable)) next.timetable = { ...next.timetable, setByParentId: context.parentId };
                     else delete next.timetable;
@@ -1071,6 +1093,12 @@
             if (action === 'FilterTube_StudyUndoSkipBreak') {
                 if (!extensionPage && !youtubeContent) return Promise.resolve({ ok: false, error: 'untrusted_sender' });
                 return undoSkipBreak(request);
+            }
+            // The page's mode bar (narrowed_view.js) offers End like the popup: only a self-started Gentle
+            // session ends, after its 30-second pause (requestEnd checks the lock rules), and Cancel undoes it.
+            if (action === 'FilterTube_StudyEndSession' || action === 'FilterTube_StudyCancelEnd') {
+                if (!extensionPage && !youtubeContent) return Promise.resolve({ ok: false, error: 'untrusted_sender' });
+                return action === 'FilterTube_StudyEndSession' ? requestEnd() : cancelEnd();
             }
             if (!extensionPage) return Promise.resolve({ ok: false, error: 'untrusted_sender' });
             if (action === 'FilterTube_StudyAckSessionEnd') return acknowledgeSessionEnd();

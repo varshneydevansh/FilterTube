@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Video zinaanza na kuendelea kwa uhakika tena",
+    "summary": "FilterTube 3.6.5 inarekebisha video zilizokwama au kufunguka zikiwa zimesitishwa unapohama kutoka video moja hadi nyingine huku kizuia matangazo kikiwa kimewashwa. Video iliyokwama sasa huanza tena yenyewe ndani ya takriban sekunde moja, na video ambayo FilterTube iliisitisha wakati wa kuiandaa huchezwa tena.",
+    "bannerSummary": "Inarekebisha video zilizokwama au kufunguka zikiwa zimesitishwa wakati wa kuhama kati ya video huku kizuia matangazo kikiwa kimewashwa.",
+    "ctaLabel": "Angalia mapya",
+    "highlights": [
+      "Video iliyofunguliwa kutoka kwenye mapendekezo au kiungo cha tovuti inaweza kukwama mwanzoni: ilionekana inacheza, haikupakia kamwe, na vitufe vya Cheza na Sitisha havikufanya kitu hadi ukurasa upakiwe upya. Sasa FilterTube huligundua hili na kuanza video tena yenyewe, kwa kawaida ndani ya sekunde moja au mbili, huku matangazo yakiendelea kuzuiwa.",
+      "Kukiwa na kucheza papo hapo kumewashwa, video ingeweza kufunguka ikiwa imesitishwa, au kusimama baada ya muda mfupi, wakati maandalizi ya FilterTube yenyewe ya video hayakukamilika. Sasa video huchezwa tena, isipokuwa wewe mwenyewe uliisitisha, ulitoka kwenye video, au sheria, kikomo cha muda au mpangilio wa mzazi inaizuia."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Masasisho ya wazazi ndani ya sekunde, ratiba ya Masomo na orodha kubwa zaidi ya Masomo",
+    "summary": "FilterTube 3.6.4 inafikisha mabadiliko ya mzazi kwenye kivinjari cha mtoto ndani ya sekunde, chinichini, ikiwa na ujumbe mfupi \"Mzazi ametuma sasisho\" kwenye ukurasa uliofunguliwa na bila kupakia upya. Masomo yanapata ratiba ya kila wiki inayoweza kuhamishiwa kwenye kalenda, upau wa siku unaolingana na upana wake, mpango wa leo kwenye dirisha ibukizi, na orodha ya vifurushi 415 kwa nchi 81.",
+    "bannerSummary": "Masasisho ya wazazi ndani ya sekunde, ratiba ya Masomo inayohamishiwa kwenye kalenda, na vifurushi 415 vya Masomo kwa nchi 81.",
+    "ctaLabel": "Angalia mapya",
+    "highlights": [
+      "Masasisho ya wazazi hufika ndani ya sekunde: mzazi akigusa Tuma, kivinjari cha mtoto huchukua mabadiliko chinichini, ukurasa uliofunguliwa unaonyesha \"Mzazi ametuma sasisho\" na sheria mpya zinatumika papo hapo, bila kupakia upya. Video inayochezwa inaendelea, isipokuwa sheria mpya ziizuie, hata kwenye tovuti ya Watoto.",
+      "Ratiba ya Masomo: kwenye mipangilio ya Masomo, mpe kila siku ya wiki vipindi vyake, kama hesabu saa 11 hadi saa 12 jioni. Masomo huanza na kuisha yenyewe, vipindi vya siku vinakaa kwenye upau wa mpango, wiki inaonekana kama gridi, na Ongeza kwenye kalenda yangu huhifadhi wiki kwa programu yako ya kalenda.",
+      "Orodha ya Masomo sasa ina vifurushi 415 kwa nchi 81: mitihani kwa ngazi na kategoria, madarasa ya shule, njia 53 za shahada na njia 27 za usaili, huku chaneli za hapa nchini zikitangulia. Orodha ya India hufunguka na UPSC na PSC ya jimbo lako.",
+      "Upau mpya wa siku unalingana na upana wake bila kusogeza pembeni, na kihariri kimoja cha mpango kinachukua nafasi ya kitelezi cha muda. Dirisha ibukizi linaonyesha mpango wa leo, pamoja na Hariri kwenye dashibodi.",
+      "Usawazishaji ni thabiti zaidi: Tuma ya kwanza baada ya kuoanisha inafika tena mara ya kwanza, kila Tuma ina hali yake, sasisho lililokataliwa linasema kwa nini, na kurejesha nakala rudufu kunarudisha kufuli yake ya Masomo, kama kwenye programu.",
+      "Ukurasa wa FilterTube ulio wazi unafuata lugha unayochagua kwenye ukurasa mwingine."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Vinavyoruhusiwa tu na Masomo kwenye kila ukurasa, uchezaji wa kiotomatiki hadi video inayofuata iliyoruhusiwa, na nakala rudufu zinazokaguliwa dhidi ya mabadiliko",
+    "summary": "FilterTube 3.6.3 inafanya Vinavyoruhusiwa tu na Masomo yabane ukurasa mzima: Nyumbani, utafutaji, Kutazama, kurasa za vituo na kidirisha cha kushoto vinaonyesha tu kile orodha au mpango wako unachoruhusu, na vinasema nini kinasubiri. Kuendelea kiotomatiki na orodha za kucheza huhamia video inayofuata iliyoruhusiwa, nakala rudufu hukaguliwa kwa mabadiliko yaliyofanywa nje ya FilterTube, na hitilafu kadhaa za zamani zimerekebishwa.",
+    "bannerSummary": "Vinavyoruhusiwa tu na Masomo kwenye kila ukurasa, uchezaji wa kiotomatiki hadi video inayofuata iliyoruhusiwa, na nakala rudufu zinazokaguliwa dhidi ya mabadiliko.",
+    "ctaLabel": "Angalia mapya",
+    "highlights": [
+      "Vinavyoruhusiwa tu na Masomo sasa vinabana kila ukurasa. Nyumbani huonyesha mlisho uliojengwa kutoka vituo vyako vilivyoruhusiwa au mpango wako wa masomo, utafutaji husema nini kinasubiri hadi masomo yaishe, Kutazama kuna upau mdogo wenye raundi na dakika zilizobaki, kituo kilicho nje ya orodha yako huonyesha kadi inayosema sababu, na kidirisha cha kushoto huorodhesha vituo vyako vya masomo au vilivyoruhusiwa. Hali ikiisha, ukurasa unarudi kuwa kama ulivyokuwa kabisa.",
+      "Nyumbani ya masomo huweka kwanza masomo yaliyo kwenye mada za mpango wako, na huacha machapisho yasiyo masomo na video za mitihani mingine. Vifurushi vya mitihani sasa vinaelekeza kwenye vituo vya kila mtihani.",
+      "Kuendelea kiotomatiki huhamia video inayofuata iliyoruhusiwa, pia katika \"Ruhusu vilivyochaguliwa pekee\" (tatizo la GitHub #82). \"Ruka video zilizozuiwa za uchezaji wa kiotomatiki\" imewashwa kwa usakinishaji mpya na inajumuisha pia Endelea. Katika orodha ya kucheza au Mix, video inayozuiwa tu baada ya ukurasa wake kupakia, kwa mfano kwa neno lililo kwenye maelezo yake, huhamia video inayofuata iliyoruhusiwa.",
+      "Nakala rudufu huhifadhi kila wasifu, kichujio na mpangilio, na zina ukaguzi wa uadilifu. Skrini ya kuleta hukuambia nakala rudufu inapobadilishwa nje ya FilterTube, na uletaji utakaodhoofisha wasifu uliolindwa unahitaji PIN ya mzazi.",
+      "Hali ya watoto ina swichi yake ya Kuzuia kimyakimya, kwa hivyo mpangilio wa Main haubadilishi tena kile kinachoonyeshwa kwenye tovuti ya watoto.",
+      "Kadi iliyozuiwa inataja neno ulilochapa, kwa mfano \"AI\" (neno kamili) lililopatikana kwenye maelezo ya video, badala ya muundo.",
+      "Marekebisho: vituo vitatu au zaidi vinavyoshirikiana vikiwepo, kugusa vituo kwenye menyu kunavichagua tena kwa \"Zuia N zilizochaguliwa\" (iliharibika tangu Juni). Safu za Maneno muhimu na Vituo zinaonyesha tena rangi za chanzo chake, video iliyozuiwa haiachi tena kichupo tupu baada ya kiendelezi kupakiwa upya au kusasishwa, na FilterTube haifanyi kazi tena kwenye kurasa za Studio za watayarishaji.",
+      "Nyumbani ina safu ya \"Jiunge na jumuiya\" yenye Discord, Reddit na Instagram, na maandishi ya dashibodi ni mafupi na wazi zaidi."
+    ]
+  },
   "3.6.2": {
     "headline": "Kutana na Kriti na Uljhan, kipanga Masomo kilichojengwa upya na Muulize mzazi",
-    "summary": "FilterTube 3.6.2 inapata mwonekano wake yenyewe, ikiwa na Kriti na Uljhan, aikoni za kalamu za rangi, michoro na sauti za hiari. Masomo yamejengwa upya kuzunguka kipanga siku chenye vifurushi vilivyo tayari kwa nchi 29, watoto wanaweza kumwomba mzazi video au chaneli, na kitazamaji, wasifu, kompyuta kibao na TV zinapata muundo mpya tulivu zaidi wenye maelezo ya faragha yaliyo wazi zaidi.",
+    "summary": "FilterTube 3.6.2 inapata mwonekano wake yenyewe, ikiwa na Kriti na Uljhan, aikoni za kalamu za rangi, michoro na sauti za hiari. Masomo yamejengwa upya kuzunguka kipanga siku chenye vifurushi vilivyo tayari kwa nchi 56, watoto wanaweza kumwomba mzazi video au chaneli, na kitazamaji, wasifu, kompyuta kibao na TV zinapata muundo mpya tulivu zaidi wenye maelezo ya faragha yaliyo wazi zaidi.",
     "bannerSummary": "Kriti na Uljhan, kipanga Masomo kilichojengwa upya, Muulize mzazi na kitazamaji tulivu zaidi.",
     "ctaLabel": "Angalia mapya",
     "highlights": [
-      "Masomo yamejengwa upya: ukurasa wa nyumbani wa Masomo wa karatasi wenye Pete ya Siku ya kalamu za rangi, kipanga siku, usanidi unaoeleza kila chaguo, na vifurushi vilivyo tayari kwa mitihani na madarasa ya shule katika nchi 29. Milisho hufuata tawi unalochagua, kwa hivyo GATE Civil inabaki Civil, na Utafutaji wakati wa masomo hutafuta tu katika chaneli za mpango wako.",
+      "Masomo yamejengwa upya: ukurasa wa nyumbani wa Masomo wa karatasi wenye Pete ya Siku ya kalamu za rangi, kipanga siku, usanidi unaoeleza kila chaguo, na vifurushi vilivyo tayari kwa mitihani na madarasa ya shule katika nchi 56. Milisho hufuata tawi unalochagua, kwa hivyo GATE Civil inabaki Civil, na Utafutaji wakati wa masomo hutafuta tu katika chaneli za mpango wako.",
       "Muulize mzazi: kitu kinapozuiwa, mtoto anaweza kuomba kutazama video hiyo au kuruhusu chaneli hiyo, na mzazi anajibu. Hali ya mzazi hufungua kipindi cha mzazi chenye fremu ndani ya wasifu wa Kids chenye njia moja wazi ya kutoka, na Mafunzo ya Kids kwa umri hujaza nafasi ya Kids na masomo yaliyochaguliwa kwa umri wakati wa masomo.",
       "Mwonekano mpya: Kriti na Uljhan wanakuweka pamoja wakati kurasa zinapakia, orodha zikiwa tupu, ukiwa nje ya mtandao au kitu kikiwa kimezuiwa. FilterTube ina aikoni zake za kalamu za rangi, michoro, avatari za michoro, aikoni za programu za Kriti, Uljhan na wawili hao za kuchagua, na sauti za hiari unazoweza kuweka kuwa Zima, Laini au Za kuchangamsha.",
       "Kitazamaji tulivu zaidi: mabango ya skrini nzima kwenye simu, ukurasa mpya wa orodha ya kucheza na karatasi ya akaunti, mng'ao wa Tazama unaofika hadi chini ya upau wa hali, Uljhan akileta zaidi unaposogeza, vuta ili kuonyesha upya, na taarifa moja wazi muunganisho ukiwa wa polepole au haupo.",
@@ -14,7 +54,9 @@
       "Faragha: Akaunti na Usawazishaji inaeleza kile ambacho kisambazaji cha usawazishaji kinaweza na kisichoweza kuona na inauliza kabla ya usawazishaji wa kwanza kupitia intaneti, jina la kifaa chako halitumwi tena unapopigia kifaa kingine, vijipicha vya DeArrow ni chaguo tofauti linaloanza likiwa limezimwa, vidakuzi vya akaunti huenda tu kwenye tovuti za huduma ya video yenyewe, na matoleo rasmi huweka kumbukumbu za utatuzi nje ya kumbukumbu ya mfumo.",
       "Kompyuta kibao na TV zinalingana na simu: Vichujio, Utafutaji na Muulize mzazi hutumia upana wote kwenye kompyuta kibao, na TV zinapata aikoni za kalamu za rangi kwenye reli, Masomo kwenye skrini kubwa na kadi ya Kuhusu TV hii yenye hali za Kamili na Nyepesi.",
       "Kuiunga mkono FilterTube kunabaki bure na kwa hiari: karatasi ya usaidizi ni ujumbe wa kirafiki, kamwe si kizuizi.",
-      "Marekebisho: ukaguzi wa PIN haugandishi tena skrini, kupakia zaidi katika Masomo hakufanyi tena ukurasa umulike, wahusika hawakatwi kamwe katikati ya mwendo, lebo nyingi zilizobaki za Kiingereza sasa zimetafsiriwa, na hitilafu za upakiaji za Sangeet hazitaji tena huduma ya video."
+      "Marekebisho: ukaguzi wa PIN haugandishi tena skrini, kupakia zaidi katika Masomo hakufanyi tena ukurasa umulike, wahusika hawakatwi kamwe katikati ya mwendo, lebo nyingi zilizobaki za Kiingereza sasa zimetafsiriwa, na hitilafu za upakiaji za Sangeet hazitaji tena huduma ya video.",
+      "Kwenye kiendelezi cha kivinjari, Vidhibiti sasa hufunguka kwenye Nyumbani mpya yenye takwimu za leo, Kusoma leo na Alichojaribu Uljhan leo, kinachotaja kidhibiti cha maudhui kilicho nyuma ya kila kilichofichwa na kukupeleka moja kwa moja kwenye swichi yake. Mstari wa msaada umehamia kwenye upau wa juu, mandharinyuma ya dirisha ibukizi yanaonekana kupitia paneli zenye ukungu, na kuna safu ya programu za FilterTube kwa Android na iPhone.",
+      "Marekebisho ya kiendelezi: kichujio cha idadi ya watazamaji kinafanya kazi tena kwenye Chrome na Opera, mapendekezo ya utafutaji yanafuata sheria zako katika kila hali, Nyumbani ya hali ya vilivyoruhusiwa pekee haipakii bila kikomo tena, gumzo la moja kwa moja na maoni yanafuata sheria zako zote, na mpangilio mpya wa Kuzuia kimyakimya unaofungwa na mzazi unaonyesha skrini rahisi ya \"Video hii haipatikani\" badala ya ile ya FilterTube."
     ]
   },
   "3.6.1": {

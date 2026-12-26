@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "I video tornano a partire e a riprendere in modo affidabile",
+    "summary": "FilterTube 3.6.5 corregge i video che si bloccavano o si aprivano in pausa passando da un video al successivo con il blocco delle pubblicità attivo. Un video bloccato ora riparte da solo in circa un secondo, e un video che FilterTube aveva messo in pausa durante la preparazione viene riprodotto di nuovo.",
+    "bannerSummary": "Corregge i video che si bloccavano o si aprivano in pausa passando da un video all'altro con il blocco delle pubblicità attivo.",
+    "ctaLabel": "Scopri le novità",
+    "highlights": [
+      "Un video aperto dai consigli o da un link del sito poteva bloccarsi all'inizio: sembrava in riproduzione, non si caricava mai, e Riproduci e Pausa non facevano nulla finché la pagina non veniva ricaricata. Ora FilterTube se ne accorge e fa ripartire il video da solo, di solito in uno o due secondi, mentre le pubblicità restano bloccate.",
+      "Con la riproduzione istantanea attiva, un video poteva aprirsi in pausa o fermarsi dopo un momento quando la preparazione di FilterTube non si completava. Ora il video riparte, a meno che tu non l'abbia messo in pausa, non sia uscito, o una regola, un limite di tempo o un'impostazione dei genitori lo trattenga."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Aggiornamenti dei genitori in pochi secondi, un orario di Studio e un catalogo di Studio molto più grande",
+    "summary": "FilterTube 3.6.4 porta le modifiche di un genitore al browser del figlio in pochi secondi, in background, con una breve nota «Il genitore ha inviato un aggiornamento» sulla pagina aperta e senza ricaricare. Studio ottiene un orario settimanale con esportazione nel calendario, una barra del giorno che si adatta alla larghezza, il piano di oggi nel popup e un catalogo di 415 pacchetti per 81 paesi.",
+    "bannerSummary": "Aggiornamenti dei genitori in pochi secondi, un orario di Studio con esportazione nel calendario e 415 pacchetti Studio per 81 paesi.",
+    "ctaLabel": "Scopri le novità",
+    "highlights": [
+      "Gli aggiornamenti dei genitori arrivano in pochi secondi: quando un genitore tocca Invia, il browser del figlio preleva la modifica in background, la pagina aperta mostra «Il genitore ha inviato un aggiornamento» e le nuove regole si applicano sul posto, senza ricaricare. Il video in riproduzione continua, a meno che le nuove regole lo blocchino, anche sul sito Bambini.",
+      "Orario di Studio: nelle impostazioni di Studio, dai a ogni giorno della settimana le sue ore, per esempio matematica dalle 17 alle 18. Studio parte e finisce da solo, le ore del giorno stanno sulla barra del piano, la settimana appare in una griglia e Aggiungi al mio calendario salva la settimana per la tua app di calendario.",
+      "Il catalogo di Studio ora ha 415 pacchetti per 81 paesi: esami per livello e categoria, classi scolastiche, 53 percorsi di laurea e 27 percorsi di colloquio, con i canali locali per primi. L'elenco dell'India si apre con UPSC e il PSC del tuo stato.",
+      "La nuova barra del giorno si adatta alla larghezza, senza scorrimento laterale, e un unico editor del piano sostituisce il cursore della durata. Il popup mostra il piano di oggi, con Modifica nella dashboard.",
+      "La sincronizzazione è più stabile: il primo Invia dopo l'abbinamento arriva di nuovo al primo colpo, ogni invio mostra il proprio stato, un aggiornamento rifiutato ne spiega il motivo e ripristinare un backup riporta anche il suo blocco di Studio, come nelle app.",
+      "Una pagina FilterTube aperta segue la lingua che scegli in un'altra pagina."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Solo consentiti e Studio in ogni pagina, riproduzione automatica verso il prossimo video consentito e backup con controllo delle modifiche",
+    "summary": "FilterTube 3.6.3 fa sì che Solo consentiti e Studio restringano l'intera pagina: Home, ricerca, Watch, pagine dei canali e riquadro a sinistra mostrano solo ciò che la tua lista o il tuo piano consente, e dicono cosa è in attesa. La riproduzione automatica e le playlist passano al prossimo video consentito, i backup vengono controllati per rilevare modifiche fatte fuori da FilterTube e sono stati corretti diversi vecchi bug.",
+    "bannerSummary": "Solo consentiti e Studio in ogni pagina, riproduzione automatica verso il prossimo video consentito e backup con controllo delle modifiche.",
+    "ctaLabel": "Scopri le novità",
+    "highlights": [
+      "Solo consentiti e Studio ora restringono ogni pagina. La Home mostra un feed costruito con i tuoi canali consentiti o il tuo piano di studio, la ricerca dice cosa attende la fine dello studio, Watch ha una piccola barra con il round e i minuti rimasti, un canale fuori dalla tua lista mostra una scheda che spiega il motivo, e il riquadro a sinistra elenca i tuoi canali di studio o consentiti. Quando la modalità finisce, la pagina torna esattamente com'era.",
+      "La Home di Studio mette per primo le lezioni sugli argomenti del tuo piano e lascia fuori i post che non sono lezioni e i video per altri esami. I pacchetti d'esame ora puntano ai canali propri di ciascun esame.",
+      "La riproduzione automatica passa al prossimo video consentito, anche in Consenti solo selezionati (issue #82 di GitHub). \"Salta i video bloccati nella riproduzione automatica\" è attivo per le nuove installazioni e vale anche per Avanti. In una playlist o in un Mix, un video che viene bloccato solo dopo il caricamento della sua pagina, per esempio per una parola nella descrizione, passa al prossimo consentito.",
+      "I backup conservano ogni profilo, filtro e impostazione e includono un controllo di integrità. La schermata di importazione ti avvisa quando un backup è stato modificato fuori da FilterTube, e un'importazione che indebolirebbe un profilo protetto richiede il PIN di un genitore.",
+      "La modalità Bambini ha un proprio interruttore Blocco discreto, quindi l'impostazione Principale non decide più cosa mostra il sito Bambini.",
+      "La scheda di blocco indica la parola che hai digitato, per esempio \"AI\" (parola esatta) trovata nella descrizione del video, invece di un modello.",
+      "Correzioni: con tre o più canali in collaborazione, toccare i canali nel menu li spunta di nuovo per \"Blocca i N selezionati\" (rotto da giugno). Le righe Parole chiave e Canali mostrano di nuovo i colori della fonte, un video bloccato non lascia più la scheda vuota dopo che l'estensione si ricarica o si aggiorna, e FilterTube non viene più eseguito sulle pagine Studio dei creator.",
+      "La Home ha una riga \"Unisciti alla community\" con Discord, Reddit e Instagram, e il testo della dashboard è più breve e chiaro."
+    ]
+  },
   "3.6.2": {
     "headline": "Ecco Kriti e Uljhan, un planner Study rifatto e Chiedi a un genitore",
-    "summary": "FilterTube 3.6.2 ha un aspetto tutto suo, con Kriti e Uljhan, icone a pastello, scarabocchi e suoni facoltativi. Study è rifatto attorno a un planner giornaliero con pacchetti pronti per 29 paesi, i bambini possono chiedere a un genitore un video o un canale, e il lettore, i profili, i tablet e le TV hanno un design più calmo con note sulla privacy più chiare.",
+    "summary": "FilterTube 3.6.2 ha un aspetto tutto suo, con Kriti e Uljhan, icone a pastello, scarabocchi e suoni facoltativi. Study è rifatto attorno a un planner giornaliero con pacchetti pronti per 56 paesi, i bambini possono chiedere a un genitore un video o un canale, e il lettore, i profili, i tablet e le TV hanno un design più calmo con note sulla privacy più chiare.",
     "bannerSummary": "Kriti e Uljhan, un planner Study rifatto, Chiedi a un genitore e un lettore più calmo.",
     "ctaLabel": "Scopri le novità",
     "highlights": [
-      "Study è rifatto: una home Study di carta con un anello del giorno a pastello, un planner giornaliero, una configurazione che spiega ogni scelta e pacchetti pronti per esami e classi scolastiche in 29 paesi. I feed seguono l’indirizzo che scegli, quindi GATE Civil resta Civil, e la ricerca durante lo studio cerca solo nei canali del tuo piano.",
+      "Study è rifatto: una home Study di carta con un anello del giorno a pastello, un planner giornaliero, una configurazione che spiega ogni scelta e pacchetti pronti per esami e classi scolastiche in 56 paesi. I feed seguono l’indirizzo che scegli, quindi GATE Civil resta Civil, e la ricerca durante lo studio cerca solo nei canali del tuo piano.",
       "Chiedi a un genitore: quando qualcosa è bloccato, un bambino può chiedere di guardare quel video o di consentire quel canale, e un genitore risponde. La modalità genitore apre una sessione genitore delimitata dentro un profilo Kids con un’unica uscita chiara, e l’apprendimento Kids per età riempie lo spazio Kids di lezioni scelte in base all’età durante lo studio.",
       "Un nuovo aspetto: Kriti e Uljhan ti fanno compagnia mentre le pagine si caricano, quando gli elenchi sono vuoti, sei offline o qualcosa è bloccato. FilterTube ha le sue icone a pastello, scarabocchi, avatar a scarabocchio, icone dell’app Kriti, Uljhan e duo tra cui scegliere, e suoni facoltativi che puoi impostare su Off, Delicati o Giocosi.",
       "Un lettore più calmo: locandine a tutto schermo sui telefoni, una nuova pagina playlist e un nuovo pannello account, il bagliore di Watch che arriva fin sotto la barra di stato, Uljhan che carica altro mentre scorri, trascina per aggiornare e un unico avviso chiaro quando la connessione è lenta o assente.",
@@ -14,7 +54,9 @@
       "Privacy: Account e sincronizzazione spiega cosa il relay di sincronizzazione può e non può vedere e chiede conferma prima della prima sincronizzazione via internet, il nome del dispositivo non viene più inviato quando fai squillare un altro dispositivo, le miniature DeArrow sono un’opzione separata disattivata all’inizio, i cookie dell’account vanno solo ai siti del servizio video stesso, e le build di rilascio tengono i log di debug fuori dal log di sistema.",
       "Tablet e TV come il telefono: Filtri, Cerca e Chiedi a un genitore usano tutta la larghezza sui tablet, e le TV hanno le icone a pastello nella barra laterale, Study sul grande schermo e una scheda Info su questa TV con le modalità Completa e Leggera.",
       "Sostenere FilterTube resta gratuito e facoltativo: il pannello di supporto è un messaggio amichevole, mai un ostacolo.",
-      "Correzioni: i controlli del PIN non bloccano più lo schermo, caricare altro in Study non fa più lampeggiare la pagina, le mascotte non vengono mai tagliate a metà movimento, molte etichette rimaste in inglese ora sono tradotte e gli errori di caricamento di Sangeet non nominano più il servizio video."
+      "Correzioni: i controlli del PIN non bloccano più lo schermo, caricare altro in Study non fa più lampeggiare la pagina, le mascotte non vengono mai tagliate a metà movimento, molte etichette rimaste in inglese ora sono tradotte e gli errori di caricamento di Sangeet non nominano più il servizio video.",
+      "Nell’estensione del browser, Controlli si apre su una nuova Home con i numeri di oggi, Studio di oggi e Cosa ha tentato Uljhan oggi, che indica il controllo dei contenuti dietro ogni contenuto nascosto e ti porta dritto al suo interruttore. La riga di supporto passa nella barra in alto, lo sfondo del popup si vede attraverso pannelli smerigliati e c’è una riga di app di FilterTube per Android e iPhone.",
+      "Correzioni dell’estensione: il filtro per numero di visualizzazioni funziona di nuovo su Chrome e Opera, i suggerimenti di ricerca seguono le tue regole in ogni modalità, la Home in modalità solo consentiti non resta più in caricamento, la chat dal vivo e i commenti seguono tutte le tue regole, e la nuova impostazione Blocco discreto, bloccata dai genitori, mostra una semplice schermata \"Questo video non è disponibile\" al posto di quella di FilterTube."
     ]
   },
   "3.6.1": {

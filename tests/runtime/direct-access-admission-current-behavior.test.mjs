@@ -15,6 +15,14 @@ function sliceBetween(source, startNeedle, endNeedle) {
   return source.slice(start, end);
 }
 
+function loadSharedIdentity() {
+  const context = {};
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(read('js/shared/identity.js'), context);
+  return context.FilterTubeIdentity;
+}
+
 function loadAdmissionDecision() {
   const source = read('js/content/dom_fallback.js');
   const block = sliceBetween(
@@ -23,6 +31,7 @@ function loadAdmissionDecision() {
     'function formatCurrentWatchAdmissionMessage(decision, ownerMeta = {}) {'
   );
   const context = {
+    FilterTubeIdentity: loadSharedIdentity(),
     getCompiledKeywordRegexes(list) {
       return list.map(entry => new RegExp(typeof entry === 'string' ? entry : entry.pattern, 'i'));
     },
@@ -108,7 +117,7 @@ test('Watch admission exposes the exact winning rule family without changing pre
   assert.equal(decide({ filterChannels: [{ id: 'UCED' }] }, baseContext).kind, 'channel');
   assert.deepEqual(
     { ...decide({ filterKeywords: ['official'] }, baseContext) },
-    { blocked: true, kind: 'keyword', pattern: 'official', source: 'YouTube metadata keywords' }
+    { blocked: true, kind: 'keyword', keyword: 'official', keywordMode: 'partial', source: 'tags' }
   );
   assert.equal(decide({ listMode: 'whitelist', whitelistChannels: [{ id: 'UCOTHER' }] }, baseContext).kind, 'allow-only');
   assert.equal(decide({
@@ -137,7 +146,7 @@ test('current-player overlays identify every video-admission rule family', () =>
 
   assert.match(formatter, /Blocked video\\nVideo ID:/);
   assert.match(formatter, /Blocked channel/);
-  assert.match(formatter, /Blocked keyword\\nMatched:/);
+  assert.match(formatter, /Blocked keyword\\n\$\{typeof lines === 'function' \? lines\(decision\) : 'Matched: a blocked word'\}/);
   assert.match(formatter, /Not in Allow only selected/);
   assert.match(formatter, /Blocked by Duration Filter/);
   assert.match(formatter, /Blocked by Upload Date Filter/);
@@ -728,7 +737,7 @@ test('YouTube embeds run in matching frames while search-engine pages stay out o
   assert.match(read('js/content/first_run_prompt.js'), /window\.top !== window/);
 });
 
-test('blocked playback stays on the current video even with an allowed playlist successor', () => {
+test('admission never navigates by itself; playlist skips belong to the queue model', () => {
   const dom = read('js/content/dom_fallback.js');
   const help = read('html/tab-view.html');
   const spec = read('docs/USER_FEEDBACK_RULES_AND_GUIDANCE_SPEC_2026-08-08.md');
@@ -740,8 +749,10 @@ test('blocked playback stays on the current video even with an allowed playlist 
 
   assert.doesNotMatch(admission, /findNextAllowedWatchPlaylistLink\(|\.click\(|openWatchPlaylistPanelIfCollapsed\(/);
   assert.doesNotMatch(admission, /toggleVisibility\(shell, true/);
-  assert.match(admission, /rejection owns only this video's admission/);
-  assert.match(help, /does not automatically choose another video/);
+  assert.match(admission, /A rejection owns this video's admission; it never clicks anything here/);
+  // A video the user opened keeps its card; a playlist or Mix step moves on (queue_blocked_skip.js).
+  assert.match(help, /If you opened that video yourself, it stays on it/);
+  assert.match(help, /stops at the end of the list/);
   assert.match(help, /does not read or remove ordinary video links on Google Search or other websites/);
   assert.match(spec, /external search-result links remain visible/);
   assert.match(spec, /youtube-nocookie\.com\/embed\//);

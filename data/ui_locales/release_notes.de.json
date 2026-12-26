@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Videos starten und laufen wieder zuverlässig weiter",
+    "summary": "FilterTube 3.6.5 behebt Videos, die beim Wechsel von einem Video zum nächsten bei aktiviertem Werbeblocker einfroren oder pausiert öffneten. Ein hängendes Video startet jetzt nach etwa einer Sekunde von selbst neu, und ein Video, das FilterTube bei der Vorbereitung angehalten hat, wird wieder abgespielt.",
+    "bannerSummary": "Behebt Videos, die beim Wechsel zwischen Videos mit aktiviertem Werbeblocker einfroren oder pausiert öffneten.",
+    "ctaLabel": "Neuigkeiten ansehen",
+    "highlights": [
+      "Ein Video, das aus den Empfehlungen oder über einen Link auf der Seite geöffnet wurde, konnte gleich am Anfang einfrieren: Es wirkte, als würde es laufen, lud aber nie, und Wiedergabe und Pause taten nichts, bis die Seite neu geladen wurde. FilterTube erkennt das jetzt und startet das Video von selbst neu, meist nach ein bis zwei Sekunden, und Werbung bleibt blockiert.",
+      "Bei aktivem Sofortstart konnte ein Video pausiert öffnen oder nach einem Moment stoppen, wenn die eigene Vorbereitung von FilterTube nicht abgeschlossen wurde. Das Video läuft jetzt wieder, es sei denn, du hast es selbst angehalten, verlassen oder eine Regel, ein Zeitlimit oder eine Einstellung der Eltern hält es auf."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Eltern-Updates in Sekunden, ein Lernen-Stundenplan und ein viel größerer Lernen-Katalog",
+    "summary": "FilterTube 3.6.4 bringt Änderungen der Eltern innerhalb von Sekunden im Hintergrund in den Browser des Kindes, mit einem kurzen Hinweis „Eltern-Update erhalten“ auf der offenen Seite und ohne Neuladen. Lernen bekommt einen Wochenstundenplan mit Kalenderexport, eine Tagesleiste, die sich ihrer Breite anpasst, den heutigen Plan im Popup und einen Katalog mit 415 Paketen für 81 Länder.",
+    "bannerSummary": "Eltern-Updates in Sekunden, ein Lernen-Stundenplan mit Kalenderexport und 415 Lernen-Pakete für 81 Länder.",
+    "ctaLabel": "Neuigkeiten ansehen",
+    "highlights": [
+      "Eltern-Updates kommen in Sekunden an: Tippt ein Elternteil auf Senden, holt der Browser des Kindes die Änderung im Hintergrund ab, die offene Seite zeigt „Eltern-Update erhalten“ und die neuen Regeln gelten sofort, ohne Neuladen. Das laufende Video läuft weiter, es sei denn, die neuen Regeln sperren es, auch auf der Kinder-Seite.",
+      "Lernen-Stundenplan: In den Lernen-Einstellungen bekommt jeder Wochentag seine Stunden, etwa Mathe von 17 bis 18 Uhr. Lernen startet und endet von selbst, die Stunden des Tages liegen auf der Leiste des Plans, die Woche erscheint als Raster, und Zu meinem Kalender hinzufügen speichert die Woche für deine Kalender-App.",
+      "Der Lernen-Katalog hat jetzt 415 Pakete für 81 Länder: Prüfungen nach Stufe und Kategorie, Schulklassen, 53 Studienrichtungen und 27 Vorstellungsgespräch-Tracks, mit lokalen Kanälen zuerst. Die Liste für Indien beginnt mit UPSC und dem PSC deines Bundesstaats.",
+      "Die neue Tagesleiste passt sich ihrer Breite an, ohne seitliches Scrollen, und ein einziger Plan-Editor ersetzt den Längen-Regler. Das Popup zeigt den heutigen Plan, mit Im Dashboard bearbeiten.",
+      "Die Synchronisierung ist stabiler: Das erste Senden nach dem Koppeln kommt wieder gleich beim ersten Mal an, jedes Senden zeigt seinen eigenen Status, ein abgelehntes Update nennt den Grund, und beim Wiederherstellen eines Backups kommt auch seine Lernen-Sperre zurück, wie in den Apps.",
+      "Eine geöffnete FilterTube-Seite übernimmt die Sprache, die du auf einer anderen Seite wählst."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Nur erlaubt und Lernen auf jeder Seite, Autoplay zum nächsten erlaubten Video und Backups mit Manipulationsprüfung",
+    "summary": "FilterTube 3.6.3 sorgt dafür, dass Nur erlaubt und Lernen die ganze Seite eingrenzen: Start, Suche, Watch, Kanalseiten und die linke Leiste zeigen nur, was deine Liste oder dein Plan erlaubt, und sagen, was wartet. Autoplay und Playlists gehen zum nächsten erlaubten Video weiter, Backups werden auf Änderungen außerhalb von FilterTube geprüft, und mehrere ältere Fehler sind behoben.",
+    "bannerSummary": "Nur erlaubt und Lernen auf jeder Seite, Autoplay zum nächsten erlaubten Video und Backups mit Manipulationsprüfung.",
+    "ctaLabel": "Neuigkeiten ansehen",
+    "highlights": [
+      "Nur erlaubt und Lernen grenzen jetzt jede Seite ein. Start zeigt einen Feed aus deinen erlaubten Kanälen oder deinem Lernplan, die Suche sagt, was bis zum Ende des Lernens wartet, Watch hat eine kleine Leiste mit der Runde und den verbleibenden Minuten, ein Kanal außerhalb deiner Liste zeigt eine Karte, die erklärt, warum, und die linke Leiste listet deine Lern- oder erlaubten Kanäle auf. Wenn der Modus endet, ist die Seite genau wie vorher.",
+      "Der Lernen-Start zeigt zuerst Lektionen zu den Themen deines Plans und lässt Beiträge, die keine Lektionen sind, sowie Videos für andere Prüfungen weg. Prüfungspakete verweisen jetzt auf die eigenen Kanäle jeder Prüfung.",
+      "Autoplay geht zum nächsten erlaubten Video weiter, auch bei Nur Auswahl zulassen (GitHub-Issue #82). \"Blockierte Autoplay-Videos überspringen\" ist bei Neuinstallationen aktiv und gilt auch für Weiter. In einer Playlist oder einem Mix geht ein Video, das erst blockiert wird, wenn seine Seite geladen ist, zum Beispiel wegen eines Worts in der Beschreibung, zum nächsten erlaubten weiter.",
+      "Backups behalten jedes Profil, jeden Filter und jede Einstellung und tragen eine Integritätsprüfung. Der Importbildschirm sagt dir, wenn ein Backup außerhalb von FilterTube geändert wurde, und ein Import, der ein geschütztes Profil schwächen würde, braucht die Eltern-PIN.",
+      "Der Kindermodus hat einen eigenen Schalter für Stilles Blockieren, sodass die Einstellung Hauptbereich nicht mehr bestimmt, was die Kinderseite zeigt.",
+      "Die Blockkarte nennt das Wort, das du eingegeben hast, zum Beispiel \"AI\" (exaktes Wort) in der Videobeschreibung, statt eines Musters.",
+      "Korrekturen: Bei drei oder mehr zusammenarbeitenden Kanälen setzt das Antippen der Kanäle im Menü wieder Häkchen für \"Ausgewählte (N) blockieren\" (seit Juni defekt). Zeilen bei Schlüsselwörtern und Kanälen zeigen wieder ihre Quellfarben, ein blockiertes Video lässt den Tab nach dem Neuladen oder Aktualisieren der Erweiterung nicht mehr leer, und FilterTube läuft nicht mehr auf den Studio-Seiten für Ersteller.",
+      "Start hat eine Zeile \"Werde Teil der Community\" mit Discord, Reddit und Instagram, und der Text des Dashboards ist kürzer und klarer."
+    ]
+  },
   "3.6.2": {
     "headline": "Lerne Kriti und Uljhan kennen, einen neu gebauten Lernplaner und Eltern fragen",
-    "summary": "FilterTube 3.6.2 bekommt einen eigenen Look mit Kriti und Uljhan, Wachsmalstift-Symbolen, Kritzeleien und optionalen Klängen. Lernen ist rund um einen Tagesplaner mit fertigen Paketen für 29 Länder neu aufgebaut, Kinder können Eltern um ein Video oder einen Kanal bitten, und Player, Profile, Tablets und Fernseher bekommen ein ruhigeres Design mit klareren Datenschutzhinweisen.",
+    "summary": "FilterTube 3.6.2 bekommt einen eigenen Look mit Kriti und Uljhan, Wachsmalstift-Symbolen, Kritzeleien und optionalen Klängen. Lernen ist rund um einen Tagesplaner mit fertigen Paketen für 56 Länder neu aufgebaut, Kinder können Eltern um ein Video oder einen Kanal bitten, und Player, Profile, Tablets und Fernseher bekommen ein ruhigeres Design mit klareren Datenschutzhinweisen.",
     "bannerSummary": "Kriti und Uljhan, ein neu gebauter Lernplaner, Eltern fragen und ein ruhigerer Player.",
     "ctaLabel": "Neuigkeiten ansehen",
     "highlights": [
-      "Lernen ist neu aufgebaut: eine Lernstartseite im Papier-Look mit einem Tagesring aus Wachsmalstift, ein Tagesplaner, eine Einrichtung, die jede Auswahl erklärt, und fertige Pakete für Prüfungen und Schulklassen in 29 Ländern. Feeds folgen der gewählten Fachrichtung, damit GATE Civil auch Civil bleibt, und die Suche während des Lernens sucht nur in den Kanälen deines Plans.",
+      "Lernen ist neu aufgebaut: eine Lernstartseite im Papier-Look mit einem Tagesring aus Wachsmalstift, ein Tagesplaner, eine Einrichtung, die jede Auswahl erklärt, und fertige Pakete für Prüfungen und Schulklassen in 56 Ländern. Feeds folgen der gewählten Fachrichtung, damit GATE Civil auch Civil bleibt, und die Suche während des Lernens sucht nur in den Kanälen deines Plans.",
       "Eltern fragen: Wenn etwas blockiert ist, kann ein Kind darum bitten, dieses Video anzusehen oder diesen Kanal zu erlauben, und ein Elternteil antwortet. Der Elternmodus öffnet eine eingerahmte Elternsitzung innerhalb eines Kinderprofils mit einem klaren Ausgang, und Kinder-Lernen nach Alter füllt den Kinderbereich während des Lernens mit altersgerecht ausgewählten Lektionen.",
       "Ein neuer Look: Kriti und Uljhan leisten dir Gesellschaft, während Seiten laden, Listen leer sind, du offline bist oder etwas blockiert ist. FilterTube hat eigene Wachsmalstift-Symbole, Kritzeleien, Kritzel-Avatare, Kriti-, Uljhan- und Duo-App-Symbole zur Auswahl sowie optionale Klänge, die du auf Aus, Sanft oder Verspielt stellen kannst.",
       "Ein ruhigerer Player: randlose Poster auf Smartphones, eine neue Playlist-Seite und ein neues Kontoblatt, das Leuchten der Wiedergabeseite reicht bis unter die Statusleiste, Uljhan holt beim Scrollen mehr nach, Ziehen zum Aktualisieren und ein einziger klarer Hinweis, wenn die Verbindung langsam ist oder fehlt.",
@@ -14,7 +54,9 @@
       "Datenschutz: Konten & Synchronisierung erklärt, was das Sync-Relay sehen kann und was nicht, und fragt vor der ersten Synchronisierung über das Internet. Dein Gerätename wird beim Klingeln eines anderen Geräts nicht mehr gesendet, DeArrow-Vorschaubilder sind eine separate Zustimmung, die standardmäßig aus ist, Konto-Cookies gehen nur an die eigenen Websites des Videodienstes, und Release-Builds halten Debug-Protokolle aus dem Systemprotokoll heraus.",
       "Tablets und Fernseher ziehen mit dem Smartphone gleich: Filter, Suche und Eltern fragen nutzen auf Tablets die volle Breite, und Fernseher bekommen die Wachsmalstift-Symbole in der Seitenleiste, Lernen auf dem großen Bildschirm und eine Karte „Über diesen Fernseher“ mit den Modi Voll und Leicht.",
       "FilterTube zu unterstützen bleibt kostenlos und freiwillig: Das Unterstützungsblatt ist ein freundlicher Hinweis, niemals eine Sperre.",
-      "Korrekturen: PIN-Prüfungen frieren den Bildschirm nicht mehr ein, das Nachladen in Lernen lässt die Seite nicht mehr aufblitzen, Maskottchen werden nie mitten in der Bewegung abgeschnitten, viele verbliebene englische Beschriftungen sind jetzt übersetzt, und Ladefehler in Sangeet nennen den Videodienst nicht mehr."
+      "Korrekturen: PIN-Prüfungen frieren den Bildschirm nicht mehr ein, das Nachladen in Lernen lässt die Seite nicht mehr aufblitzen, Maskottchen werden nie mitten in der Bewegung abgeschnitten, viele verbliebene englische Beschriftungen sind jetzt übersetzt, und Ladefehler in Sangeet nennen den Videodienst nicht mehr.",
+      "In der Browsererweiterung öffnet die Steuerung jetzt einen neuen Start mit den Zahlen von heute, Lernen heute und Was Uljhan heute versucht hat: Dort steht, welche Inhaltssteuerung hinter jedem Ausblenden steckt, und ein Klick führt direkt zu ihrem Schalter. Der Unterstützungshinweis wandert in die obere Leiste, der Hintergrund des Pop-ups scheint durch mattierte Flächen, und eine Zeile FilterTube-Apps führt zu Android und iPhone.",
+      "Korrekturen in der Erweiterung: Der Filter nach Aufrufzahl funktioniert in Chrome und Opera wieder, Suchvorschläge folgen in jedem Modus deinen Regeln, der Start im Nur-erlaubt-Modus lädt nicht mehr endlos, Live-Chat und Kommentare folgen allen deinen Regeln, und die neue, von Eltern gesperrte Einstellung Stilles Blockieren zeigt statt des FilterTube-Bildschirms einen schlichten Bildschirm „Dieses Video ist nicht verfügbar“."
     ]
   },
   "3.6.1": {

@@ -93,7 +93,7 @@ test('injectMainWorldScripts injects seed only for firefox fallback and requests
   const bridge = read('js/content/bridge_injection.js');
   const injector = functionBody(bridge, 'injectMainWorldScripts');
 
-  assert.match(injector, /const scriptsToInject = \['shared\/identity', 'shared\/view_count', 'filter_logic'\]/);
+  assert.match(injector, /const scriptsToInject = \['shared\/identity', 'shared\/view_count', 'shared\/search_filters', 'filter_logic'\]/);
   assert.match(injector, /if \(isFirefox\) scriptsToInject\.push\('seed'\)/);
   assert.match(injector, /scriptsToInject\.push\('injector'\)/);
   assert.match(injector, /if \(!isFirefox && api\.scripting\?\.executeScript\)/);

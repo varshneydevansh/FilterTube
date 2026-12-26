@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Bidiyo na sake farawa da ci gaba da dogaro",
+    "summary": "FilterTube 3.6.5 yana gyara bidiyon da ke daskarewa ko buɗewa a dakatar lokacin da kake wucewa daga bidiyo ɗaya zuwa na gaba tare da toshe tallace-tallace a kunne. Bidiyon da ya makale yanzu yana sake farawa da kansa cikin kusan daƙiƙa ɗaya, kuma bidiyon da FilterTube ya dakatar yayin shirya shi ana sake kunna shi.",
+    "bannerSummary": "Yana gyara bidiyon da ke daskarewa ko buɗewa a dakatar lokacin wucewa tsakanin bidiyo tare da toshe tallace-tallace a kunne.",
+    "ctaLabel": "Duba sababbin abubuwa",
+    "highlights": [
+      "Bidiyon da aka buɗe daga shawarwari ko hanyar haɗi a shafin na iya daskarewa a farko: yana nuna kamar ana kunna shi, bai taɓa lodawa ba, kuma maɓallan Kunna da Dakatar ba sa yin komai har sai an sake lodin shafin. Yanzu FilterTube yana lura da wannan kuma yana sake fara bidiyon da kansa, yawanci cikin daƙiƙa ɗaya ko biyu, tallace-tallace kuwa suna ci gaba da kasancewa a toshe.",
+      "Tare da kunna kai-tsaye a kunne, bidiyo na iya buɗewa a dakatar, ko tsayawa bayan ɗan lokaci, idan shirya bidiyon da FilterTube da kansa yake yi bai kammala ba. Yanzu bidiyon yana sake kunnawa, sai dai idan kai da kanka ka dakatar da shi, ka bar shi, ko wata doka, iyakar lokaci ko saitin iyaye na riƙe shi."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Sabuntawar iyaye cikin daƙiƙu, jadawalin Karatu da babban jerin Karatu",
+    "summary": "FilterTube 3.6.4 yana kai sauye-sauyen iyaye zuwa burauzar yaro cikin daƙiƙu, a bayan fage, tare da ɗan taƙaitaccen saƙon \"Iyaye sun aiko da sabuntawa\" a shafin da ke buɗe, ba tare da sake lodawa ba. Karatu ya sami jadawalin mako-mako da za a iya fitarwa zuwa kalanda, sandar rana da ta dace da faɗinta, tsarin yau a popup, da jerin fakiti 415 na ƙasashe 81.",
+    "bannerSummary": "Sabuntawar iyaye cikin daƙiƙu, jadawalin Karatu da za a fitar zuwa kalanda, da fakitin Karatu 415 na ƙasashe 81.",
+    "ctaLabel": "Duba sababbin abubuwa",
+    "highlights": [
+      "Sabuntawar iyaye na isa cikin daƙiƙu: da zarar iyaye sun taɓa Aika, burauzar yaro tana ɗaukar canjin a bayan fage, shafin da ke buɗe yana nuna \"Iyaye sun aiko da sabuntawa\", sababbin dokoki kuma suna aiki nan take, ba tare da sake lodawa ba. Bidiyon da ake kunnawa yana ci gaba, sai dai idan sababbin dokokin sun toshe shi, haka ma a shafin Yara.",
+      "Jadawalin Karatu: a saitunan Karatu, ba kowace rana ta mako lokutan karatunta, kamar lissafi daga ƙarfe 5 zuwa 6 na yamma. Karatu yana farawa yana ƙarewa da kansa, lokutan ranar suna kan sandar tsari, ana ganin mako a cikin tebur, kuma Ƙara zuwa kalandata yana adana makon don manhajar kalandarka.",
+      "Jerin Karatu yanzu yana da fakiti 415 na ƙasashe 81: jarrabawa ta mataki da rukuni, ajujuwan makaranta, hanyoyin digiri 53 da hanyoyin hira 27, tashoshin gida a gaba. Jerin Indiya yana buɗewa da UPSC da PSC na jiharka.",
+      "Sabuwar sandar rana tana dacewa da faɗinta ba tare da gungurawa gefe ba, kuma editan tsari ɗaya ya maye gurbin silaidar tsawon lokaci. Popup yana nuna tsarin yau, tare da Gyara a dashboard.",
+      "Aiki tare ya fi tsayawa: Aika na farko bayan haɗawa yana sake isa a karon farko, kowanne Aika yana da matsayinsa, sabuntawar da aka ƙi tana faɗin dalili, kuma dawo da ajiya yana dawo da makullin Karatunsa, kamar a manhajoji.",
+      "Shafin FilterTube da ke buɗe yana bin harshen da ka zaɓa a wani shafi."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Waɗanda aka yarda kawai da Karatu a kowane shafi, tafiya kai tsaye zuwa bidiyo na gaba da aka yarda, da madadin da ake bincika don gano sauyi",
+    "summary": "FilterTube 3.6.3 yana sa Waɗanda aka yarda kawai da Karatu su taƙaita shafin gaba ɗaya: Gida, bincike, Kallo, shafukan tasha da sashen hagu suna nuna abin da jerinka ko tsarinka ya yarda kawai, kuma suna faɗin abin da ke jira. Tafiya kai tsaye da jerin waƙa suna ci gaba zuwa bidiyo na gaba da aka yarda, ana bincika madadin don gano sauye-sauyen da aka yi a wajen FilterTube, kuma an gyara wasu tsofaffin kurakurai.",
+    "bannerSummary": "Waɗanda aka yarda kawai da Karatu a kowane shafi, tafiya kai tsaye zuwa bidiyo na gaba da aka yarda, da madadin da ake bincika don gano sauyi.",
+    "ctaLabel": "Duba sababbin abubuwa",
+    "highlights": [
+      "Waɗanda aka yarda kawai da Karatu yanzu suna taƙaita kowane shafi. Gida yana nuna rafi da aka gina daga tashoshinka da aka yarda ko tsarin karatunka, bincike yana faɗin abin da ke jira har sai karatu ya ƙare, Kallo yana da ƙaramin sandar da ke nuna zagaye da mintocin da suka rage, tashar da ke wajen jerinka tana nuna kati da ke faɗin dalili, kuma sashen hagu yana jera tashoshin karatunka ko na waɗanda aka yarda. Idan yanayin ya ƙare, shafin yana komawa yadda yake daidai.",
+      "Gida na karatu yana sanya darussan da ke kan batutuwan tsarinka a gaba, kuma yana barin rubuce-rubucen da ba darussa ba da bidiyon wasu jarrabawa. Fakitin jarrabawa yanzu suna nuni zuwa tashoshin kowace jarrabawa.",
+      "Tafiya kai tsaye tana zuwa bidiyo na gaba da aka yarda, a cikin \"Ba da izini ga zaɓaɓɓu kaɗai\" ma (batun GitHub #82). \"Tsallake bidiyoyin kunnawa kai tsaye da aka toshe\" yana kunne ga sababbin shigarwa kuma yana rufe Na gaba ma. A cikin jerin waƙa ko Mix, bidiyon da ake toshewa kawai bayan shafinsa ya yi lodi, misali saboda kalma a bayaninsa, yana ci gaba zuwa bidiyo na gaba da aka yarda.",
+      "Madadin yana adana kowane bayanin martaba, tace da saiti kuma yana da binciken cikakken yanayi. Allon shigo da kaya yana gaya maka lokacin da aka canza madadin a wajen FilterTube, kuma shigo da kayan da zai raunana bayanin martaba da aka kare yana buƙatar PIN na iyaye.",
+      "Yanayin yara yana da maɓallin Toshewa a natse nasa, don haka saitin Babban ba ya yanke shawarar abin da shafin yara yake nunawa kuma.",
+      "Katin da aka toshe yana ambaton kalmar da ka rubuta, misali \"AI\" (kalma ta ainihi) da aka samu a bayanin bidiyo, maimakon tsari.",
+      "Gyare-gyare: idan akwai tashoshi uku ko fiye masu haɗin gwiwa, taɓa tashoshi a menu yana sake yi musu alama don \"Toshe N ɗin da aka zaɓa\" (ya lalace tun Yuni). Layukan Mahimman kalmomi da Tashoshi suna sake nuna launukan tushensu, bidiyon da aka toshe ba ya sa shafin ya zama fanko bayan an sake loda ƙarin ko an sabunta shi, kuma FilterTube ba ya aiki a shafukan Studio na masu ƙirƙira kuma.",
+      "Gida yana da layin \"Shiga cikin al’umma\" tare da Discord, Reddit da Instagram, kuma rubutun dashboard ya fi guntu da bayyana."
+    ]
+  },
   "3.6.2": {
     "headline": "Ku haɗu da Kriti da Uljhan, sabon tsarin Study da Tambayi iyaye",
-    "summary": "FilterTube 3.6.2 ya samu kamanninsa na kansa, tare da Kriti da Uljhan, gumakan fensirin launi, zane-zane da sautuka na zaɓi. An sake gina Study a kan tsarin ayyukan rana tare da fakitin da aka shirya don ƙasashe 29, yara za su iya roƙon iyaye bidiyo ko tasha, kuma mai kallo, bayanan martaba, kwamfutar hannu da TV sun samu sabon zane mai natsuwa tare da bayanan sirri masu bayyana.",
+    "summary": "FilterTube 3.6.2 ya samu kamanninsa na kansa, tare da Kriti da Uljhan, gumakan fensirin launi, zane-zane da sautuka na zaɓi. An sake gina Study a kan tsarin ayyukan rana tare da fakitin da aka shirya don ƙasashe 56, yara za su iya roƙon iyaye bidiyo ko tasha, kuma mai kallo, bayanan martaba, kwamfutar hannu da TV sun samu sabon zane mai natsuwa tare da bayanan sirri masu bayyana.",
     "bannerSummary": "Kriti da Uljhan, sabon tsarin Study, Tambayi iyaye da mai kallo mai natsuwa.",
     "ctaLabel": "Duba sababbin abubuwa",
     "highlights": [
-      "An sake gina Study: shafin farko na Study irin na takarda tare da Day Ring na fensirin launi, tsarin ayyukan rana, saitin da ke bayyana kowane zaɓi, da fakitin da aka shirya don jarrabawa da ajujuwan makaranta a ƙasashe 29. Ciyarwa suna bin reshen da ka zaɓa, don haka GATE Civil yana nan Civil, kuma Bincike lokacin karatu yana duba tashoshin shirinka kawai.",
+      "An sake gina Study: shafin farko na Study irin na takarda tare da Day Ring na fensirin launi, tsarin ayyukan rana, saitin da ke bayyana kowane zaɓi, da fakitin da aka shirya don jarrabawa da ajujuwan makaranta a ƙasashe 56. Ciyarwa suna bin reshen da ka zaɓa, don haka GATE Civil yana nan Civil, kuma Bincike lokacin karatu yana duba tashoshin shirinka kawai.",
       "Tambayi iyaye: idan an toshe wani abu, yaro zai iya roƙon kallon wannan bidiyon ko a ba da izinin wannan tashar, kuma iyaye za su amsa. Yanayin iyaye yana buɗe zaman iyaye mai firam a cikin bayanin martaba na Kids tare da hanyar fita guda ɗaya bayyananna, kuma koyon Kids bisa shekaru yana cika sararin Kids da darussan da aka zaɓa bisa shekaru lokacin karatu.",
       "Sabon kamanni: Kriti da Uljhan suna tare da kai lokacin da shafuka ke lodawa, jerin abubuwa babu komai, kana layi a kashe ko an toshe wani abu. FilterTube yana da gumakan fensirin launi nasa, zane-zane, hotunan zane, gumakan manhaja na Kriti, Uljhan da na su biyu don zaɓa, da sautuka na zaɓi da za ka iya saita zuwa A kashe, A hankali ko Na wasa.",
       "Mai kallo mai natsuwa: fosta masu cike allo a wayoyi, sabon shafin jerin waƙoƙi da takardar asusu, hasken Watch yana kai har ƙarƙashin sandar matsayi, Uljhan yana kawo ƙari yayin da kake gungurawa, ja don sabuntawa, da sanarwa guda ɗaya bayyananna idan haɗin yana jinkiri ko a kashe.",
@@ -14,7 +54,9 @@
       "Sirri: Accounts & Sync yana bayyana abin da relay na daidaitawa zai iya gani da wanda ba zai iya gani ba kuma yana tambaya kafin daidaitawa ta farko ta intanet, ba a ƙara aika sunan na'urarka lokacin da kake buga ƙararrawar wata na'ura, hotunan DeArrow zaɓi ne daban da ke farawa a kashe, kukis na asusu suna zuwa shafukan sabis ɗin bidiyo kansa kawai, kuma ginin fitarwa yana ajiye bayanan gyara kurakurai a waje da rajistar tsarin.",
       "Kwamfutar hannu da TV sun yi daidai da waya: Matatu, Bincike da Tambayi iyaye suna amfani da cikakken faɗi a kwamfutar hannu, kuma TV suna samun gumakan fensirin launi a gefe, Study a babban allo da katin Game da wannan TV tare da yanayin Cikakke da Mai sauƙi.",
       "Tallafa wa FilterTube ya kasance kyauta kuma na zaɓi: takardar tallafi saƙo ne na abokantaka, ba shamaki ba.",
-      "Gyare-gyare: duba PIN ba ya ƙara daskarar da allo, loda ƙari a Study ba ya ƙara sa shafi ya yi ƙyalli, ba a taɓa yanke mascot a tsakiyar motsi, yawancin lakabin Turanci da suka rage yanzu an fassara su, kuma kurakuran lodawa na Sangeet ba sa ƙara ambaton sabis ɗin bidiyo."
+      "Gyare-gyare: duba PIN ba ya ƙara daskarar da allo, loda ƙari a Study ba ya ƙara sa shafi ya yi ƙyalli, ba a taɓa yanke mascot a tsakiyar motsi, yawancin lakabin Turanci da suka rage yanzu an fassara su, kuma kurakuran lodawa na Sangeet ba sa ƙara ambaton sabis ɗin bidiyo.",
+      "A cikin ƙarin burauza, Ikon sarrafawa yanzu yana buɗewa a sabon Gida mai lambobin yau, Karatun yau da Abin da Uljhan ya gwada yau, wanda ke faɗin wane ikon sarrafa abun ciki ne ya ɓoye kowane abu kuma ya kai ka kai tsaye zuwa makunninsa. Layin tallafi ya koma sandar sama, bayan taga mai fitowa yana bayyana ta cikin faranti masu hazo, kuma akwai layin Manhajojin FilterTube don Android da iPhone.",
+      "Gyare-gyaren ƙarin: tace ta yawan kallo yana aiki kuma a Chrome da Opera, shawarwarin bincike suna bin dokokinka a kowane yanayi, Gida a yanayin waɗanda aka yarda kawai ba ya ci gaba da lodawa kuma, hira kai tsaye da sharhi suna bin duk dokokinka, kuma sabon saitin Toshewa a natse da iyaye ke kullewa yana nuna allo mai sauƙi na \"Babu wannan bidiyon\" maimakon na FilterTube."
     ]
   },
   "3.6.1": {

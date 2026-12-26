@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Video lại bắt đầu và tiếp tục phát ổn định",
+    "summary": "FilterTube 3.6.5 sửa lỗi video bị đứng hoặc mở ra ở trạng thái tạm dừng khi chuyển từ video này sang video khác lúc đang bật chặn quảng cáo. Video bị kẹt giờ tự bắt đầu lại trong khoảng một giây, và video mà FilterTube đã tạm dừng khi đang chuẩn bị sẽ được phát lại.",
+    "bannerSummary": "Sửa lỗi video bị đứng hoặc mở ra ở trạng thái tạm dừng khi chuyển giữa các video lúc đang bật chặn quảng cáo.",
+    "ctaLabel": "Xem điểm mới",
+    "highlights": [
+      "Video mở từ phần đề xuất hoặc một liên kết trên trang có thể bị đứng ngay từ đầu: trông như đang phát nhưng không bao giờ tải, và nút Phát và Tạm dừng không làm gì cho đến khi tải lại trang. Giờ FilterTube nhận ra điều này và tự bắt đầu lại video, thường trong một hai giây, trong khi quảng cáo vẫn bị chặn.",
+      "Khi bật phát tức thì, video có thể mở ra ở trạng thái tạm dừng, hoặc dừng sau một lúc, khi phần chuẩn bị video của chính FilterTube chưa hoàn tất. Giờ video phát lại, trừ khi bạn tự tạm dừng, rời khỏi video, hoặc có quy tắc, giới hạn thời gian hay cài đặt của phụ huynh đang giữ lại."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Cập nhật của phụ huynh trong vài giây, thời khóa biểu Học tập và danh mục Học tập lớn hơn nhiều",
+    "summary": "FilterTube 3.6.4 đưa thay đổi của phụ huynh đến trình duyệt của con trong vài giây, chạy nền, với một dòng ngắn “Phụ huynh đã gửi bản cập nhật” trên trang đang mở và không cần tải lại. Học tập có thêm thời khóa biểu theo tuần có thể xuất sang lịch, thanh ngày vừa khít chiều rộng, kế hoạch hôm nay trong cửa sổ bật lên và danh mục 415 gói cho 81 quốc gia.",
+    "bannerSummary": "Cập nhật của phụ huynh trong vài giây, thời khóa biểu Học tập có xuất sang lịch và 415 gói Học tập cho 81 quốc gia.",
+    "ctaLabel": "Xem điểm mới",
+    "highlights": [
+      "Cập nhật của phụ huynh đến trong vài giây: khi phụ huynh chạm Gửi, trình duyệt của con nhận thay đổi ở chế độ nền, trang đang mở hiện “Phụ huynh đã gửi bản cập nhật” và quy tắc mới áp dụng ngay tại chỗ, không cần tải lại. Video đang phát vẫn tiếp tục, trừ khi quy tắc mới chặn nó, kể cả trên trang Trẻ em.",
+      "Thời khóa biểu Học tập: trong cài đặt Học tập, hãy gán tiết học cho từng ngày trong tuần, ví dụ môn toán từ 5 đến 6 giờ chiều. Học tập tự bắt đầu và tự kết thúc, các tiết trong ngày nằm trên thanh kế hoạch, cả tuần hiển thị dạng lưới, và Thêm vào lịch của tôi sẽ lưu cả tuần cho ứng dụng lịch của bạn.",
+      "Danh mục Học tập giờ có 415 gói cho 81 quốc gia: kỳ thi theo cấp và nhóm, các lớp phổ thông, 53 lộ trình học vị và 27 lộ trình phỏng vấn, kênh địa phương xếp trước. Danh sách của Ấn Độ mở đầu bằng UPSC và PSC của bang bạn.",
+      "Thanh ngày mới vừa khít chiều rộng, không phải cuộn ngang, và một trình sửa kế hoạch duy nhất thay cho thanh trượt thời lượng. Cửa sổ bật lên hiển thị kế hoạch hôm nay, kèm Sửa trong bảng điều khiển.",
+      "Đồng bộ ổn định hơn: lần Gửi đầu tiên sau khi ghép đôi lại đến ngay lần đầu, mỗi lần Gửi có trạng thái riêng, bản cập nhật bị từ chối sẽ nêu lý do, và khôi phục bản sao lưu cũng khôi phục khóa Học tập của nó, như trong các ứng dụng.",
+      "Trang FilterTube đang mở sẽ theo ngôn ngữ bạn chọn ở trang khác."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Chỉ được phép và Học tập trên mọi trang, tự chuyển sang video được phép tiếp theo, và bản sao lưu được kiểm tra xem có bị can thiệp",
+    "summary": "FilterTube 3.6.3 giúp Chỉ được phép và Học tập thu hẹp toàn bộ trang: Trang chủ, tìm kiếm, trang Xem, trang kênh và ngăn bên trái chỉ hiện những gì danh sách hoặc kế hoạch của bạn cho phép, và cho biết còn gì đang chờ. Tự chuyển tiếp và danh sách phát sẽ sang video được phép tiếp theo, bản sao lưu được kiểm tra xem có bị thay đổi bên ngoài FilterTube không, và nhiều lỗi cũ đã được sửa.",
+    "bannerSummary": "Chỉ được phép và Học tập trên mọi trang, tự chuyển sang video được phép tiếp theo, và bản sao lưu được kiểm tra xem có bị can thiệp.",
+    "ctaLabel": "Xem điểm mới",
+    "highlights": [
+      "Chỉ được phép và Học tập giờ thu hẹp mọi trang. Trang chủ hiện một nguồn cấp được tạo từ các kênh được phép hoặc kế hoạch học tập của bạn, tìm kiếm cho biết điều gì phải chờ đến khi học xong, trang Xem có một thanh nhỏ cho biết vòng học và số phút còn lại, kênh nằm ngoài danh sách hiện một thẻ nói rõ lý do, và ngăn bên trái liệt kê các kênh học tập hoặc kênh được phép của bạn. Khi chế độ kết thúc, trang trở về đúng như trước.",
+      "Trang chủ Học tập đặt các bài học thuộc chủ đề trong kế hoạch của bạn lên trước, và bỏ đi những bài đăng không phải bài học cùng các video cho kỳ thi khác. Các gói kỳ thi giờ trỏ tới kênh riêng của từng kỳ thi.",
+      "Tự chuyển tiếp sẽ sang video được phép tiếp theo, kể cả trong Chỉ cho phép mục đã chọn (GitHub issue #82). “Bỏ qua video tự động phát bị chặn” được bật cho bản cài mới và cũng áp dụng cho Tiếp theo. Trong danh sách phát hoặc Mix, video chỉ bị chặn sau khi trang tải xong, ví dụ do một từ trong phần mô tả, sẽ chuyển sang video được phép tiếp theo.",
+      "Bản sao lưu giữ lại mọi hồ sơ, bộ lọc và cài đặt, kèm kiểm tra tính toàn vẹn. Màn hình nhập sẽ báo khi bản sao lưu bị thay đổi bên ngoài FilterTube, và việc nhập làm yếu đi một hồ sơ được bảo vệ cần có PIN phụ huynh.",
+      "Chế độ trẻ em có công tắc Chặn âm thầm riêng, nên cài đặt Chính không còn quyết định trang Trẻ em hiển thị gì.",
+      "Thẻ bị chặn nêu từ bạn đã nhập, ví dụ “AI” (đúng từ) tìm thấy trong mô tả video, thay vì một mẫu.",
+      "Sửa lỗi: khi có từ ba kênh cộng tác trở lên, chạm vào các kênh trong menu lại đánh dấu chúng cho “Chặn N mục đã chọn” (hỏng từ tháng 6). Các hàng Từ khóa và Kênh lại hiện màu theo nguồn, video bị chặn không còn làm tab trống trơn sau khi tiện ích tải lại hoặc cập nhật, và FilterTube không còn chạy trên các trang Studio dành cho nhà sáng tạo.",
+      "Trang chủ có hàng “Tham gia cộng đồng” với Discord, Reddit và Instagram, và chữ trên bảng điều khiển ngắn gọn, rõ ràng hơn."
+    ]
+  },
   "3.6.2": {
     "headline": "Gặp gỡ Kriti và Uljhan, trình lập kế hoạch Học tập được làm lại và Hỏi phụ huynh",
-    "summary": "FilterTube 3.6.2 có diện mạo riêng với Kriti và Uljhan, biểu tượng bút sáp, hình vẽ nguệch ngoạc và âm thanh tùy chọn. Học tập được làm lại xoay quanh trình lập kế hoạch ngày với các gói soạn sẵn cho 29 quốc gia, trẻ em có thể xin phụ huynh cho xem một video hoặc kênh, còn trình xem, hồ sơ, máy tính bảng và TV được thiết kế lại nhẹ nhàng hơn với ghi chú quyền riêng tư rõ ràng hơn.",
+    "summary": "FilterTube 3.6.2 có diện mạo riêng với Kriti và Uljhan, biểu tượng bút sáp, hình vẽ nguệch ngoạc và âm thanh tùy chọn. Học tập được làm lại xoay quanh trình lập kế hoạch ngày với các gói soạn sẵn cho 56 quốc gia, trẻ em có thể xin phụ huynh cho xem một video hoặc kênh, còn trình xem, hồ sơ, máy tính bảng và TV được thiết kế lại nhẹ nhàng hơn với ghi chú quyền riêng tư rõ ràng hơn.",
     "bannerSummary": "Kriti và Uljhan, trình lập kế hoạch Học tập được làm lại, Hỏi phụ huynh và trình xem nhẹ nhàng hơn.",
     "ctaLabel": "Xem điểm mới",
     "highlights": [
-      "Học tập được làm lại: trang chủ Học tập kiểu giấy với Vòng ngày bằng bút sáp, trình lập kế hoạch ngày, phần thiết lập giải thích từng lựa chọn và các gói soạn sẵn cho kỳ thi và lớp học ở 29 quốc gia. Nguồn cấp theo nhánh bạn chọn, nên GATE Civil vẫn chỉ là Civil, và Tìm kiếm trong lúc học chỉ tìm trong các kênh thuộc kế hoạch của bạn.",
+      "Học tập được làm lại: trang chủ Học tập kiểu giấy với Vòng ngày bằng bút sáp, trình lập kế hoạch ngày, phần thiết lập giải thích từng lựa chọn và các gói soạn sẵn cho kỳ thi và lớp học ở 56 quốc gia. Nguồn cấp theo nhánh bạn chọn, nên GATE Civil vẫn chỉ là Civil, và Tìm kiếm trong lúc học chỉ tìm trong các kênh thuộc kế hoạch của bạn.",
       "Hỏi phụ huynh: khi nội dung bị chặn, trẻ có thể xin xem video đó hoặc xin cho phép kênh đó, và phụ huynh sẽ trả lời. Chế độ phụ huynh mở một phiên phụ huynh có khung bên trong hồ sơ Trẻ em với một lối ra rõ ràng duy nhất, và Học theo độ tuổi cho Trẻ em lấp đầy không gian Trẻ em bằng bài học chọn theo độ tuổi trong giờ học.",
       "Diện mạo mới: Kriti và Uljhan ở bên bạn khi trang đang tải, danh sách trống, bạn ngoại tuyến hoặc có nội dung bị chặn. FilterTube có biểu tượng bút sáp, hình vẽ nguệch ngoạc, ảnh đại diện vẽ nguệch ngoạc riêng, các biểu tượng ứng dụng Kriti, Uljhan và bộ đôi để chọn, cùng âm thanh tùy chọn có thể đặt là Tắt, Nhẹ nhàng hoặc Vui nhộn.",
       "Trình xem nhẹ nhàng hơn: áp phích tràn viền trên điện thoại, trang danh sách phát và bảng tài khoản mới, ánh sáng của trang Xem lan lên dưới thanh trạng thái, Uljhan tải thêm khi bạn cuộn, kéo để làm mới, và một thông báo rõ ràng duy nhất khi kết nối chậm hoặc ngoại tuyến.",
@@ -14,7 +54,9 @@
       "Quyền riêng tư: Tài khoản & Đồng bộ giải thích máy chủ chuyển tiếp đồng bộ có thể và không thể thấy gì, đồng thời hỏi trước lần đồng bộ qua internet đầu tiên; tên thiết bị của bạn không còn được gửi khi đổ chuông thiết bị khác; hình thu nhỏ DeArrow là tùy chọn bật riêng, mặc định tắt; cookie tài khoản chỉ được gửi đến các trang của chính dịch vụ video; và bản phát hành giữ nhật ký gỡ lỗi ngoài nhật ký hệ thống.",
       "Máy tính bảng và TV giống điện thoại: Bộ lọc, Tìm kiếm và Hỏi phụ huynh dùng toàn bộ chiều rộng trên máy tính bảng, còn TV có biểu tượng bút sáp ở thanh bên, Học tập trên màn hình lớn và thẻ Giới thiệu về TV này với chế độ Đầy đủ và Nhẹ.",
       "Ủng hộ FilterTube vẫn miễn phí và không bắt buộc: bảng ủng hộ là một lời nhắn thân thiện, không bao giờ là rào chắn.",
-      "Sửa lỗi: kiểm tra PIN không còn làm đơ màn hình, tải thêm trong Học tập không còn làm trang nhấp nháy, linh vật không bao giờ bị cắt giữa chuyển động, nhiều nhãn tiếng Anh còn sót nay đã được dịch, và lỗi tải của Sangeet không còn nêu tên dịch vụ video."
+      "Sửa lỗi: kiểm tra PIN không còn làm đơ màn hình, tải thêm trong Học tập không còn làm trang nhấp nháy, linh vật không bao giờ bị cắt giữa chuyển động, nhiều nhãn tiếng Anh còn sót nay đã được dịch, và lỗi tải của Sangeet không còn nêu tên dịch vụ video.",
+      "Trong tiện ích trình duyệt, Điều khiển giờ mở ra Trang chủ mới với các con số hôm nay, Học hôm nay và Hôm nay Uljhan đã thử gì, cho biết điều khiển nội dung nào đứng sau mỗi lần ẩn và đưa bạn thẳng tới công tắc của nó. Dòng ủng hộ chuyển lên thanh trên cùng, nền cửa sổ bật lên hiện qua các bảng mờ, kèm một hàng ứng dụng FilterTube cho Android và iPhone.",
+      "Sửa lỗi tiện ích: bộ lọc theo lượt xem hoạt động lại trên Chrome và Opera, gợi ý tìm kiếm tuân theo quy tắc của bạn ở mọi chế độ, Trang chủ ở chế độ chỉ cho phép không còn tải mãi, trò chuyện trực tiếp và bình luận tuân theo mọi quy tắc của bạn, và cài đặt Chặn âm thầm mới do phụ huynh khóa sẽ hiện màn hình đơn giản \"Video này không có sẵn\" thay cho màn hình của FilterTube."
     ]
   },
   "3.6.1": {

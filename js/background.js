@@ -30,6 +30,14 @@ try {
 }
 
 try {
+    if (typeof importScripts === 'function' && !globalThis.FilterTubeBackupIntegrity) {
+        importScripts('shared/backup_integrity.js');
+    }
+} catch (e) {
+    console.warn('FilterTube Background: Failed to load backup integrity helpers', e);
+}
+
+try {
     if (typeof importScripts === 'function' && !globalThis.FilterTubeImportedChannelEnrichment) {
         importScripts('imported_channel_enrichment.js');
     }
@@ -236,7 +244,8 @@ function buildAutoBackupPayload({ settings, profilesV3, theme }) {
         },
         ...(effectiveProfilesV4 ? { profilesV4: effectiveProfilesV4 } : {}),
         settings: {
-            theme: theme === 'dark' ? 'dark' : 'light',
+            // The stored choice, "system" (Follow system) included.
+            theme: (theme === 'dark' || theme === 'light' || theme === 'system') ? theme : 'system',
             sync: {
                 enabled: false,
                 deviceName: null
@@ -266,7 +275,7 @@ function buildAutoBackupPayload({ settings, profilesV3, theme }) {
                 hideEndscreenVideowall: !!s.hideEndscreenVideowall,
                 hideEndscreenCards: !!s.hideEndscreenCards,
                 disableAutoplay: !!s.disableAutoplay,
-                skipBlockedAutoplay: !!s.skipBlockedAutoplay,
+                skipBlockedAutoplay: s.skipBlockedAutoplay !== false,
                 quietBlocking: !!s.quietBlocking,
                 alwaysUseOriginalAudio: !!s.alwaysUseOriginalAudio,
                 disableAnnotations: !!s.disableAnnotations,
@@ -368,7 +377,8 @@ function readAutoBackupState() {
             'ftProfilesV3',
             'ftThemePreference'
         ], items => {
-            const theme = items?.ftThemePreference === 'dark' ? 'dark' : 'light';
+            const storedTheme = items?.ftThemePreference;
+            const theme = (storedTheme === 'dark' || storedTheme === 'light' || storedTheme === 'system') ? storedTheme : 'system';
 
             const storedProfilesV4 = items?.ftProfilesV4;
             const hasProfilesV4 = isValidProfilesV4(storedProfilesV4);
@@ -463,7 +473,8 @@ function readAutoBackupState() {
                 hideEndscreenVideowall: boolFromV4('hideEndscreenVideowall', !!items?.hideEndscreenVideowall),
                 hideEndscreenCards: boolFromV4('hideEndscreenCards', !!items?.hideEndscreenCards),
                 disableAutoplay: boolFromV4('disableAutoplay', !!items?.disableAutoplay),
-                skipBlockedAutoplay: boolFromV4('skipBlockedAutoplay', !!items?.skipBlockedAutoplay),
+                // Unset reads as on (the default), never as off.
+                skipBlockedAutoplay: boolFromV4('skipBlockedAutoplay', items?.skipBlockedAutoplay !== false),
                 quietBlocking: boolFromV4('quietBlocking', !!items?.quietBlocking),
                 alwaysUseOriginalAudio: boolFromV4('alwaysUseOriginalAudio', !!items?.alwaysUseOriginalAudio),
                 disableAnnotations: boolFromV4('disableAnnotations', !!items?.disableAnnotations),
@@ -1097,6 +1108,17 @@ async function createAutoBackupInBackground(triggerType, options = {}) {
     payload.meta.backupType = 'auto';
     payload.meta.trigger = triggerType || 'unknown';
     payload.meta.backupLocation = 'FilterTube Backup';
+    // Lossless backup contract: this device's preferences (allowlist) and the integrity block.
+    const backupIntegrity = globalThis.FilterTubeBackupIntegrity || null;
+    if (backupIntegrity && payload.profilesV4) {
+        const preferenceValues = await storageGet([...backupIntegrity.EXTENSION_PREFERENCE_KEYS]);
+        payload.profilesV4 = {
+            ...payload.profilesV4,
+            appPreferences: backupIntegrity.withExtensionPreferences(
+                safeObject(settings?.ftProfilesV4)?.appPreferences, safeObject(preferenceValues))
+        };
+    }
+    if (backupIntegrity && backupIntegrity.available()) await backupIntegrity.attach(payload);
 
     const safePart = (value) => {
         const raw = typeof value === 'string' ? value.trim() : '';
@@ -1334,6 +1356,21 @@ function handleAutoSyncAuthorization(request, sender, respond) {
 }
 try { globalThis.FilterTubeAutoSyncWakeup?.install({ api: browserAPI, promiseApi: IS_FIREFOX }); }
 catch (_) { /* Wakeup failure cannot interfere with filtering. */ }
+
+// Seamless parent->child sync (docs/sync/SEAMLESS_SYNC_SPEC.md): doorbell, outbox and pickup run
+// here, not in the dashboard. Firefox loads these files from the manifest's background scripts.
+try {
+    if (typeof importScripts === 'function' && !globalThis.FilterTubeManagedSyncBackground) {
+        importScripts('io_manager.js', 'nanah_sync_adapter.js', 'nanah_managed_open_sync.js', 'nanah_managed_mailbox_client.js',
+            'managed_action_history.js', 'managed_seamless_auth.js', 'managed_update_receiver.js', 'managed_doorbell.js', 'managed_courier.js', 'managed_sync_background.js');
+    }
+    globalThis.FilterTubeManagedSyncBackground?.install({
+        api: browserAPI,
+        promiseApi: IS_FIREFOX,
+        isTrustedUiSender,
+        getSelfControlSession: () => getActiveSelfControlSession()
+    });
+} catch (_) { /* Sync failure cannot interfere with filtering. */ }
 
 const SHORTS_PARTIAL_STREAM_LIMIT = 51200;
 const WATCH_PARTIAL_STREAM_LIMIT = 2000000;
@@ -3495,7 +3532,7 @@ function buildProfilesV4FromLegacyState(items, storageUpdates = {}) {
                     hideEndscreenVideowall: !!items?.hideEndscreenVideowall,
                     hideEndscreenCards: !!items?.hideEndscreenCards,
                     disableAutoplay: !!items?.disableAutoplay,
-                    skipBlockedAutoplay: !!items?.skipBlockedAutoplay,
+                    skipBlockedAutoplay: items?.skipBlockedAutoplay !== false,
                     quietBlocking: !!items?.quietBlocking,
                     alwaysUseOriginalAudio: !!items?.alwaysUseOriginalAudio,
                     disableAnnotations: !!items?.disableAnnotations,
@@ -4056,7 +4093,7 @@ async function getCompiledSettings(sender = null, profileType = null, forceRefre
                             // Validation happens again here so malformed imported rows never
                             // enter either JSON-first or DOM matching.
                             new RegExp(word, regexFlags);
-                            compiledEntry = { pattern: word, flags: regexFlags };
+                            compiledEntry = { pattern: word, flags: regexFlags, matchMode: 'regex' };
                         } catch (e) {
                             continue;
                         }
@@ -4833,8 +4870,13 @@ async function getCompiledSettings(sender = null, profileType = null, forceRefre
             compiledSettings.hideEndscreenVideowall = boolFromV4('hideEndscreenVideowall', items.hideEndscreenVideowall || false);
             compiledSettings.hideEndscreenCards = boolFromV4('hideEndscreenCards', items.hideEndscreenCards || false);
             compiledSettings.disableAutoplay = boolFromV4('disableAutoplay', items.disableAutoplay || false);
-            compiledSettings.skipBlockedAutoplay = boolFromV4('skipBlockedAutoplay', items.skipBlockedAutoplay || false);
+            compiledSettings.skipBlockedAutoplay = boolFromV4('skipBlockedAutoplay', items.skipBlockedAutoplay !== false);
             compiledSettings.quietBlocking = boolFromV4('quietBlocking', items.quietBlocking || false);
+            // The Kids space has its own Quiet blocking (profile.kids.quietBlocking, off by default);
+            // Main's setting never quiets the Kids site, and the Kids one never quiets Main.
+            if (shouldUseKidsProfile) {
+                compiledSettings.quietBlocking = activeKids.quietBlocking === true;
+            }
             compiledSettings.alwaysUseOriginalAudio = boolFromV4('alwaysUseOriginalAudio', items.alwaysUseOriginalAudio || false);
             compiledSettings.disableAnnotations = boolFromV4('disableAnnotations', items.disableAnnotations || false);
             compiledSettings.hideTopHeader = boolFromV4('hideTopHeader', items.hideTopHeader || false);
@@ -4963,6 +5005,9 @@ browserAPI.runtime.onInstalled.addListener(function (details) {
             hideAllShorts: false,
             hideSponsoredCards: true,
             contentOnlyPlayback: true,
+            // #82: autoplay and Next move past a blocked video (playlists and Mixes always do).
+            // New installs only; an existing choice is never changed.
+            skipBlockedAutoplay: true,
             showQuickBlockButton: true,
             showBlockMenuItem: true,
             [SHOW_UPDATE_REFRESH_PROMPT_KEY]: true,

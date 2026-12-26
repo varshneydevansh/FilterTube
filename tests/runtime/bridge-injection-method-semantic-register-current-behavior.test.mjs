@@ -508,7 +508,7 @@ test('bridge injection register pins current behavior boundaries and missing aut
   assert.match(fallbackPath, /\(document\.head \|\| document\.documentElement\)\.appendChild\(script\)/);
   assert.doesNotMatch(fallbackPath, /\.remove\(/);
 
-  assert.match(orchestrationPath, /const scriptsToInject = \['shared\/identity', 'shared\/view_count', 'filter_logic'\]/);
+  assert.match(orchestrationPath, /const scriptsToInject = \['shared\/identity', 'shared\/view_count', 'shared\/search_filters', 'filter_logic'\]/);
   assert.match(orchestrationPath, /if \(isFirefox\) scriptsToInject\.push\('seed'\)/);
   assert.match(orchestrationPath, /scriptsToInject\.push\('injector'\)/);
   assert.match(orchestrationPath, /if \(!isFirefox && api\.scripting\?\.executeScript\)/);

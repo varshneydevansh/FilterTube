@@ -3,7 +3,7 @@
     "name": "__MSG_extensionName__",
     "description": "__MSG_extensionDescription__",
     "default_locale": "en",
-    "version": "3.5.0",
+    "version": "3.6.5",
     "minimum_chrome_version": "111",
     "background": {
         "service_worker": "js/background.js"
@@ -31,7 +31,7 @@
                 "*://*.youtube.com/*",
                 "*://*.youtubekids.com/*"
             ],
-            "exclude_matches": ["*://*.youtube.com/embed/*"],
+            "exclude_matches": ["*://*.youtube.com/embed/*", "*://studio.youtube.com/*"],
             "js": [
                 "js/shared/view_count.js", "js/shared/search_filters.js", "js/shared/search_suggestions_filter.js", "js/content/search_suggestions_dom.js", "js/shared/feed_guard.js",
                 "js/seed.js"
@@ -44,7 +44,7 @@
                 "*://*.youtube.com/*",
                 "*://*.youtubekids.com/*"
             ],
-            "exclude_matches": ["*://*.youtube.com/embed/*"],
+            "exclude_matches": ["*://*.youtube.com/embed/*", "*://studio.youtube.com/*"],
             "js": [
                 "js/shared/ext_api.js",
                 "js/shared/identity.js", "js/shared/view_count_isolated.js", "js/shared/search_filters_isolated.js", "js/content/admission_overlay.js",
@@ -52,20 +52,21 @@
                 "js/content/menu.js",
                 "js/content/dom_helpers.js",
                 "js/content/dom_extractors.js",
-                "js/content/dom_fallback.js",
+                "js/content/queue_blocked_skip.js",
+                "js/shared/kids_current_watch_decision.js", "js/content/dom_fallback.js",
                 "js/content/block_channel.js",
                 "js/content/bridge_injection.js",
                 "js/content/bridge_settings.js",
                 "js/content/handle_resolver.js",
                 "js/content/collab_dialog.js",
-                "js/content/release_notes_prompt.js",
+                "js/content/release_notes_prompt.js", "js/content/managed_update_banner.js",
                 "js/content/first_run_prompt.js",
                 "js/shared/content_playback_source.js",
                 "js/shared/content_playback_resolver.js",
                 "js/content/content_playback_admission.js",
                 "js/content/content_playback_native.js",
                 "js/content/content_playback.js",
-                "js/content/video_notes.js", "js/shared/app_controls_web.js", "js/content/study_overlay.js", "js/shared/paced_fetch.js", "js/shared/channel_search.js", "js/content/channel_search_shelf.js", "js/shared/allowlist_feed.js", "js/content/allowlist_feed_view.js",
+                "js/content/video_notes.js", "js/shared/app_controls_web.js", "js/content/study_overlay.js", "js/shared/paced_fetch.js", "js/shared/channel_search.js", "js/content/channel_search_shelf.js", "js/shared/narrowed_mode.js", "js/content/narrowed_view.js", "js/shared/allowlist_feed.js", "js/content/allowlist_feed_view.js",
                 "js/shared/hidden_log.js", "js/content_bridge.js"
             ],
             "run_at": "document_start",
@@ -94,13 +95,13 @@
                 "js/content/menu.js",
                 "js/content/dom_helpers.js",
                 "js/content/dom_extractors.js",
-                "js/content/dom_fallback.js",
+                "js/shared/kids_current_watch_decision.js", "js/content/dom_fallback.js",
                 "js/content/block_channel.js",
                 "js/content/bridge_injection.js",
                 "js/content/bridge_settings.js",
                 "js/content/handle_resolver.js",
                 "js/content/collab_dialog.js",
-                "js/content/release_notes_prompt.js",
+                "js/content/release_notes_prompt.js", "js/content/managed_update_banner.js",
                 "js/content/first_run_prompt.js",
                 "js/content_bridge.js"
             ],
@@ -137,7 +138,7 @@
     "web_accessible_resources": [
         {
             "resources": [
-                "html/video-notes.html",
+                "html/video-notes.html", "html/managed_courier.html",
                 "js/injector.js",
                 "js/content/content_playback_response.js",
                 "js/filter_logic.js",

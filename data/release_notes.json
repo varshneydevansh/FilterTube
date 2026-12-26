@@ -3,12 +3,55 @@
     "_comment": "Shared release notes source for the dashboard What's New tab and the YouTube release banner. Keep entries sorted newest-first by version."
   },
   {
+    "version": "3.6.5",
+    "headline": "Videos start and resume reliably again",
+    "summary": "FilterTube 3.6.5 fixes videos that froze or opened paused when you moved from one video to the next with advert blocking on. A stuck video now starts again on its own within about a second, and a video that FilterTube paused while preparing it is played again.",
+    "bannerSummary": "Fixes videos that froze or opened paused when moving between videos with advert blocking on.",
+    "highlights": [
+      "A video opened from the recommendations or a link on the site could freeze at the start: it showed as playing, never loaded, and Play and Pause did nothing until the page was reloaded. FilterTube now notices this and starts the video again on its own, usually within a second or two, while adverts stay blocked.",
+      "With instant play on, a video could open paused, or stop after a moment, when FilterTube's own preparation of the video did not finish. The video now plays again, unless you paused it yourself, left it, or a rule, time limit or parent setting is holding it."
+    ],
+    "detailsUrl": "https://github.com/varshneydevansh/FilterTube/releases/tag/v3.6.5"
+  },
+  {
+    "version": "3.6.4",
+    "headline": "Parent updates in seconds, a Study timetable and a much bigger Study catalog",
+    "summary": "FilterTube 3.6.4 brings a parent's changes to a child's browser within seconds, in the background, with a short \"Parent sent an update\" note on the open page and no reload. Study gets a weekly timetable with calendar export, a day bar that fits its width, today's plan in the popup, and a catalog of 415 packs for 81 countries.",
+    "bannerSummary": "Parent updates in seconds, a Study timetable with calendar export, and 415 Study packs for 81 countries.",
+    "highlights": [
+      "Parent updates arrive in seconds: when a parent taps Send, the child's browser picks the change up in the background, the open page shows \"Parent sent an update\" and the new rules apply in place, with no reload. The video that is playing keeps playing, unless the new rules block it, on the Kids site too.",
+      "Study timetable: in Study settings, give each day of the week its periods, such as maths 5 to 6 pm. Study starts and ends on its own, the day's periods sit on the plan's bar, the week shows as a grid, and Add to my calendar saves the week for your calendar app.",
+      "The Study catalog now has 415 packs for 81 countries: exams by level and category, school classes, 53 degree tracks and 27 interview tracks, with local channels first. India's list opens on UPSC and your state PSC.",
+      "The new day bar fits its width with no sideways scrolling, and one plan editor replaces the length slider. The popup shows today's plan, with Edit in dashboard.",
+      "Sync is steadier: the first Send after pairing again arrives the first time, each Send shows its own status, a rejected update says why, and restoring a backup brings back its Study lock, as in the apps.",
+      "An open FilterTube page follows a language you choose in another page."
+    ],
+    "detailsUrl": "https://github.com/varshneydevansh/FilterTube/releases/tag/v3.6.4"
+  },
+  {
+    "version": "3.6.3",
+    "headline": "Allowed only and Study across every page, auto-next to the next allowed video, and tamper-checked backups",
+    "summary": "FilterTube 3.6.3 makes Allowed only and Study narrow the whole page: Home, search, Watch, channel pages and the left pane show only what your list or plan allows, and say what waits. Auto-next and playlists move on to the next allowed video, backups are checked for changes made outside FilterTube, and several older bugs are fixed.",
+    "bannerSummary": "Allowed only and Study across every page, auto-next to the next allowed video, and tamper-checked backups.",
+    "highlights": [
+      "Allowed only and Study now narrow every page. Home shows a feed built from your allowed channels or study plan, search says what waits until study ends, Watch has a small bar with the round and minutes left, a channel outside your list shows a card that says why, and the left pane lists your study or allowed channels. When the mode ends, the page is exactly as it was.",
+      "The study Home puts lessons on your plan's topics first and leaves out posts that aren't lessons and videos for other exams. Exam packs now point at each exam's own channels.",
+      "Auto-next goes on to the next allowed video, in Allow only selected too (GitHub issue #82). \"Skip blocked autoplay videos\" is on for new installs and also covers Next. In a playlist or Mix, a video that is blocked only once its page loads, for example by a word in its description, moves on to the next allowed one.",
+      "Backups keep every profile, filter and setting and carry an integrity check. The import screen tells you when a backup was changed outside FilterTube, and an import that would weaken a protected profile needs a parent PIN.",
+      "Kids Mode has its own Quiet blocking switch, so the Main setting no longer decides what the Kids site shows.",
+      "The blocked card names the word you typed, for example \"AI\" (exact word) found in the video description, instead of a pattern.",
+      "Fixes: with three or more collaborating channels, tapping channels in the menu ticks them again for \"Block N Selected\" (broken since June). Keywords and Channels rows show their source colours again, a blocked video no longer turns the tab blank after the extension reloads or updates, and FilterTube no longer runs on the creator Studio pages.",
+      "Home has a \"Join the community\" row with Discord, Reddit and Instagram, and the dashboard's text is shorter and clearer."
+    ],
+    "detailsUrl": "https://github.com/varshneydevansh/FilterTube/releases/tag/v3.6.3"
+  },
+  {
     "version": "3.6.2",
     "headline": "Meet Kriti and Uljhan, a rebuilt Study planner and Ask a parent",
-    "summary": "FilterTube 3.6.2 gets its own look, with Kriti and Uljhan, crayon icons, doodles and optional sounds. Study is rebuilt around a day planner with ready-made packs for 29 countries, children can ask a parent for a video or channel, and the viewer, profiles, tablets and TVs get a calmer redesign with clearer privacy notes.",
+    "summary": "FilterTube 3.6.2 gets its own look, with Kriti and Uljhan, crayon icons, doodles and optional sounds. Study is rebuilt around a day planner with ready-made packs for 56 countries, children can ask a parent for a video or channel, and the viewer, profiles, tablets and TVs get a calmer redesign with clearer privacy notes.",
     "bannerSummary": "Kriti and Uljhan, a rebuilt Study planner, Ask a parent and a calmer viewer.",
     "highlights": [
-      "Study is rebuilt: a paper Study home with a crayon Day Ring, a day planner, a setup that explains each choice, and ready-made packs for exams and school classes in 29 countries. Feeds follow the branch you pick, so GATE Civil stays Civil, and Search during study looks only in your plan's channels.",
+      "Study is rebuilt: a paper Study home with a crayon Day Ring, a day planner, a setup that explains each choice, and ready-made packs for exams and school classes in 56 countries. Feeds follow the branch you pick, so GATE Civil stays Civil, and Search during study looks only in your plan's channels.",
       "Ask a parent: when something is blocked, a child can ask to watch that video or allow that channel, and a parent answers. Parent mode opens a framed parent session inside a Kids profile with one clear way out, and Kids learning by age fills the Kids space with age-picked lessons during study.",
       "A new look: Kriti and Uljhan keep you company while pages load, lists are empty, you're offline or something is blocked. FilterTube has its own crayon icons, doodles and doodle avatars, optional sounds you can set to Off, Gentle or Playful, and Kriti and Uljhan are the new app icon; the classic funnel is still in Settings › Appearance.",
       "A calmer viewer: full-bleed posters on phones, a new playlist page and account sheet, the Watch glow reaching up under the status bar, Uljhan fetching more as you scroll, pull to refresh, and one clear notice when the connection is slow or offline.",
@@ -17,7 +60,9 @@
       "Privacy: Accounts & Sync explains what the sync relay can and can't see and asks before the first internet sync, your device name is no longer sent when ringing another device, DeArrow thumbnails are a separate opt-in that starts off, account cookies go only to the video service's own sites, and release builds keep debug logs out of the system log.",
       "Tablets and TVs match the phone: Filters, Search and Ask a parent use the full width on tablets, and TVs get the crayon icons in the rail, Study on the big screen and an About this TV card with Full and Light modes.",
       "Supporting FilterTube stays free and optional: the support sheet is a friendly note, never a gate.",
-      "Fixes: PIN checks no longer freeze the screen, loading more in Study no longer flashes the page, Study plans and locks a parent sends now reach Android children over every route, mascots are never cut off mid-motion, many remaining English labels are now translated, and Sangeet's load errors no longer name the video service."
+      "Fixes: PIN checks no longer freeze the screen, loading more in Study no longer flashes the page, Study plans and locks a parent sends now reach Android children over every route, mascots are never cut off mid-motion, many remaining English labels are now translated, and Sangeet's load errors no longer name the video service.",
+      "In the browser extension, Controls opens on a new Home with today's numbers, Study today and What Uljhan tried today, which names the content control behind each hide and takes you straight to its switch. The support line moves to the top bar, and the popup's background shows through frosted panels, with a FilterTube apps row for Android and iPhone.",
+      "Extension fixes: view-count filtering works again on Chrome and Opera, search suggestions follow your rules in every mode, an allowed-only Home no longer keeps loading, live chat and comments follow all your rules, and a new parent-locked Quiet blocking setting shows a plain \"This video isn't available\" screen instead of FilterTube's own."
     ],
     "detailsUrl": "https://github.com/varshneydevansh/FilterTube/releases/tag/v3.6.2"
   },

@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Muling maaasahan ang pagsisimula at pagpapatuloy ng mga video",
+    "summary": "Inaayos ng FilterTube 3.6.5 ang mga video na nag-freeze o nagbukas na naka-pause kapag lumilipat mula sa isang video papunta sa susunod na may naka-on na pag-block ng advert. Kusa nang nagsisimula muli ang natigil na video sa loob ng humigit-kumulang isang segundo, at muling pini-play ang video na ipinause ng FilterTube habang inihahanda ito.",
+    "bannerSummary": "Inaayos ang mga video na nag-freeze o nagbukas na naka-pause kapag lumilipat sa pagitan ng mga video na may naka-on na pag-block ng advert.",
+    "ctaLabel": "Tingnan ang mga bago",
+    "highlights": [
+      "Ang video na binuksan mula sa mga rekomendasyon o isang link sa site ay maaaring mag-freeze sa simula: mukhang pini-play, hindi kailanman nagloload, at walang ginagawa ang Play at Pause hanggang sa i-reload ang page. Napapansin na ito ngayon ng FilterTube at kusa nitong sinisimulan muli ang video, kadalasan sa loob ng isa o dalawang segundo, habang nananatiling naka-block ang mga advert.",
+      "Kapag naka-on ang instant play, maaaring magbukas ang video na naka-pause, o huminto pagkaraan ng ilang sandali, kapag hindi natapos ang sariling paghahanda ng FilterTube sa video. Pini-play na ulit ang video ngayon, maliban kung ikaw mismo ang nag-pause, umalis dito, o pinipigilan ito ng isang patakaran, limitasyon sa oras o setting ng magulang."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Update ng magulang sa loob ng ilang segundo, timetable ng Pag-aaral, at mas malaking catalog ng Pag-aaral",
+    "summary": "Dinadala ng FilterTube 3.6.4 ang mga pagbabago ng magulang sa browser ng bata sa loob ng ilang segundo, sa background, na may maikling paalala na \"Nagpadala ng update ang magulang\" sa bukas na page at walang reload. May lingguhang iskedyul na ang Pag-aaral na puwedeng i-export sa calendar, day bar na kasya sa lapad nito, plano ngayong araw sa popup, at catalog na 415 pack para sa 81 bansa.",
+    "bannerSummary": "Update ng magulang sa loob ng ilang segundo, iskedyul ng Pag-aaral na puwedeng i-export sa calendar, at 415 pack ng Pag-aaral para sa 81 bansa.",
+    "ctaLabel": "Tingnan ang mga bago",
+    "highlights": [
+      "Dumarating sa loob ng ilang segundo ang mga update ng magulang: kapag pinindot ng magulang ang Ipadala, kinukuha ng browser ng bata ang pagbabago sa background, ipinapakita ng bukas na page ang \"Nagpadala ng update ang magulang\", at agad na umiiral ang mga bagong patakaran, walang reload. Tuloy ang video na pinapanood, maliban kung i-block ito ng mga bagong patakaran, pati sa site ng Bata.",
+      "Iskedyul ng Pag-aaral: sa mga setting ng Pag-aaral, bigyan ang bawat araw ng linggo ng mga oras ng klase, tulad ng math mula 5 hanggang 6 ng hapon. Kusang nagsisimula at natatapos ang Pag-aaral, nasa bar ng plano ang mga oras ng araw, grid ang itsura ng linggo, at ise-save ng Idagdag sa calendar ko ang linggo para sa calendar app mo.",
+      "May 415 pack na ang catalog ng Pag-aaral para sa 81 bansa: mga pagsusulit ayon sa antas at kategorya, mga baitang sa paaralan, 53 track ng degree at 27 track ng interview, at nauuna ang mga lokal na channel. Nagbubukas ang listahan ng India sa UPSC at PSC ng estado mo.",
+      "Kasya sa lapad nito ang bagong day bar, walang pag-scroll pagilid, at isang editor ng plano ang pumalit sa slider ng haba. Ipinapakita ng popup ang plano ngayong araw, kasama ang I-edit sa dashboard.",
+      "Mas steady na ang sync: dumarating na ulit agad ang unang Ipadala pagkatapos ng pairing, may sariling status ang bawat Ipadala, sinasabi ng tinanggihang update kung bakit, at ibinabalik ng pag-restore ng backup ang lock nito sa Pag-aaral, tulad sa mga app.",
+      "Sinusunod ng bukas na FilterTube page ang wikang pinili mo sa ibang page."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Allowed only at Study sa bawat page, auto-next sa susunod na pinapayagang video, at mga backup na sinusuri laban sa pakikialam",
+    "summary": "Ginagawa ng FilterTube 3.6.3 na pinapaliit ng Allowed only at Study ang buong page: ang Home, search, Watch, mga page ng channel at kaliwang pane ay nagpapakita lang ng pinapayagan ng listahan o plano mo, at sinasabi kung ano ang naghihintay. Lumilipat ang auto-next at mga playlist sa susunod na pinapayagang video, sinusuri ang mga backup para sa mga pagbabagong ginawa sa labas ng FilterTube, at naayos ang ilang lumang bug.",
+    "bannerSummary": "Allowed only at Study sa bawat page, auto-next sa susunod na pinapayagang video, at mga backup na sinusuri laban sa pakikialam.",
+    "ctaLabel": "Tingnan ang mga bago",
+    "highlights": [
+      "Pinapaliit na ngayon ng Allowed only at Study ang bawat page. Ang Home ay nagpapakita ng feed na binuo mula sa mga pinapayagan mong channel o study plan, sinasabi ng search kung ano ang naghihintay hanggang matapos ang pag-aaral, may maliit na bar ang Watch na nagpapakita ng round at natitirang minuto, ang channel na wala sa listahan mo ay nagpapakita ng card na nagsasabi kung bakit, at inililista ng kaliwang pane ang iyong mga channel sa pag-aaral o pinapayagan. Kapag natapos ang mode, eksaktong gaya ng dati ang page.",
+      "Inuuna ng study Home ang mga aralin sa mga paksa ng plano mo at inaalis ang mga post na hindi aralin at mga video para sa ibang exam. Itinuturo na ngayon ng mga exam pack ang sariling mga channel ng bawat exam.",
+      "Lumilipat ang auto-next sa susunod na pinapayagang video, pati sa Pahintulutan lang ang napili (GitHub issue #82). Naka-on ang \"Laktawan ang mga naka-block na video sa autoplay\" para sa mga bagong install at sakop din nito ang Susunod. Sa isang playlist o Mix, ang video na naba-block lang kapag na-load na ang page nito, halimbawa dahil sa isang salita sa description, ay lumilipat sa susunod na pinapayagan.",
+      "Pinapanatili ng mga backup ang bawat profile, filter at setting at may kasamang integrity check. Sinasabi ng import screen kapag nabago ang isang backup sa labas ng FilterTube, at ang import na magpapahina sa protektadong profile ay nangangailangan ng PIN ng magulang.",
+      "May sariling switch na Tahimik na pag-block ang Mode para sa mga bata, kaya hindi na ang setting na Main ang nagpapasya kung ano ang ipinapakita ng Kids site.",
+      "Pinapangalanan ng blocked card ang salitang itinype mo, halimbawa ang \"AI\" (eksaktong salita) na nakita sa description ng video, sa halip na isang pattern.",
+      "Mga ayos: kapag tatlo o higit pang nagtutulungang channel, ang pag-tap sa mga channel sa menu ay muling nagmamarka sa mga ito para sa \"I-block ang N napili\" (sira mula pa noong Hunyo). Muling ipinapakita ng mga row ng Mga keyword at Mga channel ang kanilang mga kulay ng pinagmulan, hindi na nagiging blangko ang tab dahil sa naka-block na video matapos mag-reload o mag-update ang extension, at hindi na tumatakbo ang FilterTube sa mga page ng creator Studio.",
+      "May row na \"Sumali sa komunidad\" ang Home na may Discord, Reddit at Instagram, at mas maikli at mas malinaw na ang teksto ng dashboard."
+    ]
+  },
   "3.6.2": {
     "headline": "Kilalanin sina Kriti at Uljhan, ang binagong Study planner at Magtanong sa magulang",
-    "summary": "May sariling hitsura na ang FilterTube 3.6.2, kasama sina Kriti at Uljhan, mga icon na krayola, mga doodle at opsyonal na tunog. Binago ang Study batay sa isang planner ng araw na may mga handang pack para sa 29 na bansa, puwedeng humiling ang mga bata sa magulang ng video o channel, at mas payapa ang bagong disenyo ng viewer, mga profile, tablet at TV na may mas malinaw na mga paalala sa privacy.",
+    "summary": "May sariling hitsura na ang FilterTube 3.6.2, kasama sina Kriti at Uljhan, mga icon na krayola, mga doodle at opsyonal na tunog. Binago ang Study batay sa isang planner ng araw na may mga handang pack para sa 56 na bansa, puwedeng humiling ang mga bata sa magulang ng video o channel, at mas payapa ang bagong disenyo ng viewer, mga profile, tablet at TV na may mas malinaw na mga paalala sa privacy.",
     "bannerSummary": "Sina Kriti at Uljhan, binagong Study planner, Magtanong sa magulang at mas payapang viewer.",
     "ctaLabel": "Tingnan ang mga bago",
     "highlights": [
-      "Binago ang Study: isang papel na Study home na may krayolang Day Ring, planner ng araw, setup na nagpapaliwanag ng bawat pagpili, at mga handang pack para sa mga exam at klase sa paaralan sa 29 na bansa. Sumusunod ang mga feed sa sangay na pipiliin mo, kaya nananatiling Civil ang GATE Civil, at sa mga channel lang ng plano mo naghahanap ang Search habang nag-aaral.",
+      "Binago ang Study: isang papel na Study home na may krayolang Day Ring, planner ng araw, setup na nagpapaliwanag ng bawat pagpili, at mga handang pack para sa mga exam at klase sa paaralan sa 56 na bansa. Sumusunod ang mga feed sa sangay na pipiliin mo, kaya nananatiling Civil ang GATE Civil, at sa mga channel lang ng plano mo naghahanap ang Search habang nag-aaral.",
       "Magtanong sa magulang: kapag may naka-block, puwedeng humiling ang bata na mapanood ang video na iyon o payagan ang channel na iyon, at sasagot ang magulang. Nagbubukas ang Parent mode ng naka-frame na session ng magulang sa loob ng isang Kids profile na may iisang malinaw na labasan, at pinupuno ng Kids learning ayon sa edad ang Kids space ng mga aralin na pinili ayon sa edad habang nag-aaral.",
       "Bagong hitsura: sinasamahan ka nina Kriti at Uljhan habang naglo-load ang mga page, kapag walang laman ang mga listahan, offline ka o may naka-block. May sariling mga icon na krayola ang FilterTube, mga doodle, doodle avatar, mga app icon na Kriti, Uljhan at duo na mapagpipilian, at opsyonal na tunog na maitatakda sa Off, Mahinahon o Masaya.",
       "Mas payapang viewer: full-bleed na poster sa mga telepono, bagong page ng playlist at account sheet, ang Watch glow na umaabot hanggang sa ilalim ng status bar, si Uljhan na kumukuha ng higit pa habang nag-i-scroll ka, pull to refresh, at iisang malinaw na abiso kapag mabagal o offline ang koneksyon.",
@@ -14,7 +54,9 @@
       "Privacy: Ipinapaliwanag ng Accounts & Sync kung ano ang nakikita at hindi nakikita ng sync relay at nagtatanong bago ang unang sync sa internet, hindi na ipinapadala ang pangalan ng device mo kapag pinapatunog ang ibang device, hiwalay na opt-in ang mga DeArrow thumbnail na naka-off sa simula, sa sariling mga site lang ng video service pumupunta ang mga account cookie, at hindi isinasama ng mga release build ang debug log sa system log.",
       "Kapareho na ng telepono ang mga tablet at TV: buong lapad ang gamit ng Filters, Search at Magtanong sa magulang sa mga tablet, at may mga icon na krayola sa rail ang mga TV, Study sa malaking screen, at isang card na Tungkol sa TV na ito na may mga mode na Full at Light.",
       "Libre at opsyonal pa rin ang pagsuporta sa FilterTube: isang magiliw na paalala ang support sheet, hindi kailanman harang.",
-      "Mga ayos: hindi na nagpapa-freeze ng screen ang pag-check ng PIN, hindi na kumukurap ang page kapag naglo-load ng higit pa sa Study, hindi na napuputol ang mga mascot sa gitna ng galaw, naisalin na ang maraming natitirang English na label, at hindi na binabanggit ng mga error sa pag-load ng Sangeet ang video service."
+      "Mga ayos: hindi na nagpapa-freeze ng screen ang pag-check ng PIN, hindi na kumukurap ang page kapag naglo-load ng higit pa sa Study, hindi na napuputol ang mga mascot sa gitna ng galaw, naisalin na ang maraming natitirang English na label, at hindi na binabanggit ng mga error sa pag-load ng Sangeet ang video service.",
+      "Sa browser extension, bumubukas na ang Mga Kontrol sa bagong Home na may mga numero ngayong araw, Pag-aaral ngayong araw, at Ang sinubukan ni Uljhan ngayon, na nagsasabi kung aling kontrol sa nilalaman ang nasa likod ng bawat pagtatago at dadalhin ka diretso sa switch nito. Lumipat sa itaas na bar ang linya ng suporta, sumisilip ang background ng popup sa mga malabong panel, at may hanay ng mga app ng FilterTube para sa Android at iPhone.",
+      "Mga ayos sa extension: gumagana na ulit ang filter ayon sa bilang ng views sa Chrome at Opera, sinusunod ng mga mungkahi sa paghahanap ang iyong mga patakaran sa bawat mode, hindi na walang tigil na naglo-load ang Home sa mode na pinapayagan lang, sinusunod ng live chat at mga komento ang lahat ng iyong patakaran, at ang bagong setting na Tahimik na pag-block, na nila-lock ng magulang, ay nagpapakita ng simpleng screen na \"Hindi available ang video na ito\" sa halip na sariling screen ng FilterTube."
     ]
   },
   "3.6.1": {

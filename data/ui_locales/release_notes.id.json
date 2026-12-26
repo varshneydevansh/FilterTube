@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Video kembali mulai dan lanjut dengan andal",
+    "summary": "FilterTube 3.6.5 memperbaiki video yang macet atau terbuka dalam keadaan terjeda saat berpindah dari satu video ke video berikutnya dengan pemblokir iklan aktif. Video yang macet kini mulai lagi sendiri dalam sekitar satu detik, dan video yang dijeda FilterTube saat disiapkan diputar kembali.",
+    "bannerSummary": "Memperbaiki video yang macet atau terbuka dalam keadaan terjeda saat berpindah antarvideo dengan pemblokir iklan aktif.",
+    "ctaLabel": "Lihat Yang Baru",
+    "highlights": [
+      "Video yang dibuka dari rekomendasi atau tautan di situs bisa macet di awal: tampak sedang diputar, tidak pernah dimuat, dan Putar serta Jeda tidak berfungsi sampai halaman dimuat ulang. FilterTube kini menyadarinya dan memulai video lagi sendiri, biasanya dalam satu atau dua detik, sementara iklan tetap diblokir.",
+      "Dengan putar instan aktif, video bisa terbuka dalam keadaan terjeda, atau berhenti sesaat kemudian, saat persiapan video oleh FilterTube sendiri tidak selesai. Video kini diputar lagi, kecuali Anda sendiri yang menjedanya, keluar darinya, atau ada aturan, batas waktu, atau pengaturan orang tua yang menahannya."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Pembaruan dari orang tua dalam hitungan detik, jadwal Belajar, dan katalog Belajar yang jauh lebih besar",
+    "summary": "FilterTube 3.6.4 membawa perubahan dari orang tua ke browser anak dalam hitungan detik, di latar belakang, dengan catatan singkat \"Orang tua mengirim pembaruan\" di halaman yang terbuka dan tanpa muat ulang. Belajar mendapat jadwal mingguan dengan ekspor ke kalender, bilah hari yang menyesuaikan lebarnya, rencana hari ini di popup, dan katalog 415 paket untuk 81 negara.",
+    "bannerSummary": "Pembaruan dari orang tua dalam hitungan detik, jadwal Belajar dengan ekspor ke kalender, dan 415 paket Belajar untuk 81 negara.",
+    "ctaLabel": "Lihat Yang Baru",
+    "highlights": [
+      "Pembaruan dari orang tua tiba dalam hitungan detik: saat orang tua mengetuk Kirim, browser anak mengambil perubahannya di latar belakang, halaman yang terbuka menampilkan \"Orang tua mengirim pembaruan\" dan aturan baru langsung berlaku di tempat, tanpa muat ulang. Video yang sedang diputar tetap berjalan, kecuali aturan baru memblokirnya, termasuk di situs Anak.",
+      "Jadwal Belajar: di pengaturan Belajar, beri setiap hari dalam seminggu jam pelajarannya, misalnya matematika pukul 17.00 sampai 18.00. Belajar mulai dan berhenti sendiri, jam pelajaran hari itu tampil di bilah rencana, satu minggu tampil sebagai kisi, dan Tambahkan ke kalender saya menyimpan satu minggu untuk aplikasi kalender Anda.",
+      "Katalog Belajar kini punya 415 paket untuk 81 negara: ujian menurut jenjang dan kategori, kelas sekolah, 53 jalur gelar, dan 27 jalur wawancara, dengan kanal lokal di urutan pertama. Daftar India dibuka dengan UPSC dan PSC negara bagian Anda.",
+      "Bilah hari yang baru menyesuaikan lebarnya tanpa geser ke samping, dan satu editor rencana menggantikan penggeser durasi. Popup menampilkan rencana hari ini, dengan Ubah di dasbor.",
+      "Sinkronisasi lebih stabil: Kirim pertama setelah penyandingan kembali tiba di percobaan pertama, setiap pengiriman punya status sendiri, pembaruan yang ditolak menyebutkan alasannya, dan memulihkan cadangan mengembalikan kunci Belajar-nya, seperti di aplikasi.",
+      "Halaman FilterTube yang terbuka mengikuti bahasa yang Anda pilih di halaman lain."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Hanya yang diizinkan dan Study di setiap halaman, putar otomatis ke video diizinkan berikutnya, dan cadangan yang diperiksa dari perubahan",
+    "summary": "FilterTube 3.6.3 membuat Hanya yang diizinkan dan Study mempersempit seluruh halaman: Beranda, pencarian, Watch, halaman channel, dan panel kiri hanya menampilkan apa yang diizinkan daftar atau rencana Anda, dan memberi tahu apa yang menunggu. Putar otomatis berikutnya dan playlist berlanjut ke video diizinkan berikutnya, cadangan diperiksa apakah diubah di luar FilterTube, dan beberapa bug lama diperbaiki.",
+    "bannerSummary": "Hanya yang diizinkan dan Study di setiap halaman, putar otomatis ke video diizinkan berikutnya, dan cadangan yang diperiksa dari perubahan.",
+    "ctaLabel": "Lihat Yang Baru",
+    "highlights": [
+      "Hanya yang diizinkan dan Study kini mempersempit setiap halaman. Beranda menampilkan feed yang dibuat dari channel yang Anda izinkan atau rencana Study, pencarian memberi tahu apa yang menunggu sampai Study selesai, Watch memiliki bilah kecil berisi ronde dan sisa menit, channel di luar daftar Anda menampilkan kartu yang menjelaskan alasannya, dan panel kiri mencantumkan channel Study atau channel yang diizinkan. Saat mode berakhir, halaman kembali persis seperti semula.",
+      "Beranda Study menempatkan pelajaran sesuai topik rencana Anda lebih dulu, dan menyisihkan postingan yang bukan pelajaran serta video untuk ujian lain. Paket ujian kini mengarah ke channel milik tiap ujian.",
+      "Putar otomatis berikutnya berlanjut ke video diizinkan berikutnya, termasuk di Izinkan hanya yang dipilih (GitHub issue #82). \"Lewati video putar otomatis yang diblokir\" aktif untuk pemasangan baru dan juga mencakup Berikutnya. Di playlist atau Mix, video yang baru diblokir setelah halamannya dimuat, misalnya karena kata di deskripsinya, berlanjut ke video diizinkan berikutnya.",
+      "Cadangan menyimpan setiap profil, filter, dan pengaturan serta disertai pemeriksaan integritas. Layar impor memberi tahu Anda saat cadangan diubah di luar FilterTube, dan impor yang akan melemahkan profil terlindungi memerlukan PIN orang tua.",
+      "Mode Anak memiliki sakelar Pemblokiran senyap sendiri, jadi pengaturan Utama tidak lagi menentukan apa yang ditampilkan situs Kids.",
+      "Kartu yang diblokir menyebut kata yang Anda ketik, misalnya \"AI\" (kata persis) yang ditemukan di deskripsi video, bukan sebuah pola.",
+      "Perbaikan: dengan tiga channel kolaborasi atau lebih, mengetuk channel di menu kembali mencentangnya untuk \"Blokir N yang Dipilih\" (rusak sejak Juni). Baris Kata kunci dan Channel kembali menampilkan warna sumbernya, video yang diblokir tidak lagi membuat tab kosong setelah ekstensi dimuat ulang atau diperbarui, dan FilterTube tidak lagi berjalan di halaman Studio kreator.",
+      "Beranda memiliki baris \"Gabung komunitas\" dengan Discord, Reddit, dan Instagram, dan teks dasbor menjadi lebih singkat dan jelas."
+    ]
+  },
   "3.6.2": {
     "headline": "Kenalan dengan Kriti dan Uljhan, perencana Study yang dibangun ulang, dan Tanya orang tua",
-    "summary": "FilterTube 3.6.2 punya tampilan sendiri, dengan Kriti dan Uljhan, ikon krayon, coretan, dan suara opsional. Study dibangun ulang di sekitar perencana harian dengan paket siap pakai untuk 29 negara, anak dapat meminta video atau channel kepada orang tua, dan penampil, profil, tablet, serta TV mendapat desain ulang yang lebih tenang dengan catatan privasi yang lebih jelas.",
+    "summary": "FilterTube 3.6.2 punya tampilan sendiri, dengan Kriti dan Uljhan, ikon krayon, coretan, dan suara opsional. Study dibangun ulang di sekitar perencana harian dengan paket siap pakai untuk 56 negara, anak dapat meminta video atau channel kepada orang tua, dan penampil, profil, tablet, serta TV mendapat desain ulang yang lebih tenang dengan catatan privasi yang lebih jelas.",
     "bannerSummary": "Kriti dan Uljhan, perencana Study yang dibangun ulang, Tanya orang tua, dan penampil yang lebih tenang.",
     "ctaLabel": "Lihat Yang Baru",
     "highlights": [
-      "Study dibangun ulang: beranda Study bergaya kertas dengan Cincin Hari krayon, perencana harian, penyiapan yang menjelaskan setiap pilihan, dan paket siap pakai untuk ujian dan kelas sekolah di 29 negara. Feed mengikuti jurusan yang Anda pilih, jadi GATE Civil tetap Civil, dan Penelusuran saat belajar hanya mencari di channel dalam rencana Anda.",
+      "Study dibangun ulang: beranda Study bergaya kertas dengan Cincin Hari krayon, perencana harian, penyiapan yang menjelaskan setiap pilihan, dan paket siap pakai untuk ujian dan kelas sekolah di 56 negara. Feed mengikuti jurusan yang Anda pilih, jadi GATE Civil tetap Civil, dan Penelusuran saat belajar hanya mencari di channel dalam rencana Anda.",
       "Tanya orang tua: saat sesuatu diblokir, anak dapat meminta untuk menonton video itu atau mengizinkan channel itu, lalu orang tua menjawab. Mode orang tua membuka sesi orang tua yang berbingkai di dalam profil Kids dengan satu jalan keluar yang jelas, dan Belajar Kids menurut usia mengisi ruang Kids dengan pelajaran sesuai usia selama belajar.",
       "Tampilan baru: Kriti dan Uljhan menemani Anda saat halaman dimuat, daftar kosong, Anda offline, atau sesuatu diblokir. FilterTube punya ikon krayon sendiri, coretan, avatar coretan, ikon aplikasi Kriti, Uljhan, dan duo untuk dipilih, serta suara opsional yang dapat diatur ke Mati, Lembut, atau Ceria.",
       "Penampil yang lebih tenang: poster penuh di ponsel, halaman playlist dan lembar akun baru, cahaya Watch yang naik hingga di bawah bilah status, Uljhan yang memuat lebih banyak saat Anda menggulir, tarik untuk memuat ulang, dan satu pemberitahuan jelas saat koneksi lambat atau offline.",
@@ -14,7 +54,9 @@
       "Privasi: Akun & Sinkronisasi menjelaskan apa yang dapat dan tidak dapat dilihat relai sinkronisasi dan bertanya sebelum sinkronisasi internet pertama, nama perangkat Anda tidak lagi dikirim saat membunyikan perangkat lain, thumbnail DeArrow adalah opsi terpisah yang awalnya mati, cookie akun hanya dikirim ke situs layanan video itu sendiri, dan build rilis menjaga log debug tetap di luar log sistem.",
       "Tablet dan TV menyamai ponsel: Filter, Penelusuran, dan Tanya orang tua memakai lebar penuh di tablet, dan TV mendapat ikon krayon di rel samping, Study di layar besar, serta kartu Tentang TV ini dengan mode Lengkap dan Ringan.",
       "Mendukung FilterTube tetap gratis dan opsional: lembar dukungan adalah catatan ramah, bukan penghalang.",
-      "Perbaikan: pemeriksaan PIN tidak lagi membekukan layar, memuat lebih banyak di Study tidak lagi membuat halaman berkedip, maskot tidak pernah terpotong di tengah gerakan, banyak label bahasa Inggris yang tersisa kini diterjemahkan, dan pesan galat pemuatan Sangeet tidak lagi menyebut layanan video."
+      "Perbaikan: pemeriksaan PIN tidak lagi membekukan layar, memuat lebih banyak di Study tidak lagi membuat halaman berkedip, maskot tidak pernah terpotong di tengah gerakan, banyak label bahasa Inggris yang tersisa kini diterjemahkan, dan pesan galat pemuatan Sangeet tidak lagi menyebut layanan video.",
+      "Di ekstensi browser, Kontrol kini terbuka di Beranda baru dengan angka hari ini, Belajar hari ini, dan Yang dicoba Uljhan hari ini, yang menyebutkan kontrol konten di balik setiap penyembunyian dan langsung membawa Anda ke sakelarnya. Baris dukungan pindah ke bilah atas, latar popup terlihat menembus panel buram, dan ada baris aplikasi FilterTube untuk Android dan iPhone.",
+      "Perbaikan ekstensi: filter jumlah tayangan kembali berfungsi di Chrome dan Opera, saran pencarian mengikuti aturan Anda di setiap mode, Beranda mode hanya-yang-diizinkan tidak lagi terus memuat, chat langsung dan komentar mengikuti semua aturan Anda, dan setelan baru Pemblokiran senyap yang dikunci orang tua menampilkan layar sederhana \"Video ini tidak tersedia\" alih-alih layar FilterTube sendiri."
     ]
   },
   "3.6.1": {

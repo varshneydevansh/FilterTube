@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Os vídeos voltam a começar e a retomar com confiança",
+    "summary": "O FilterTube 3.6.5 corrige os vídeos que travavam ou abriam pausados ao passar de um vídeo para o seguinte com o bloqueio de anúncios ativado. Um vídeo travado agora recomeça sozinho em cerca de um segundo, e um vídeo que o FilterTube pausou durante a preparação volta a ser reproduzido.",
+    "bannerSummary": "Corrige os vídeos que travavam ou abriam pausados ao passar entre vídeos com o bloqueio de anúncios ativado.",
+    "ctaLabel": "Ver novidades",
+    "highlights": [
+      "Um vídeo aberto pelas recomendações ou por um link do site podia travar logo no início: aparecia como em reprodução, nunca carregava, e Reproduzir e Pausar não faziam nada até a página ser recarregada. Agora o FilterTube percebe isso e reinicia o vídeo sozinho, em geral em um ou dois segundos, com os anúncios continuando bloqueados.",
+      "Com a reprodução instantânea ativada, um vídeo podia abrir pausado ou parar depois de um instante quando a preparação do próprio FilterTube não terminava. Agora o vídeo volta a tocar, a menos que você mesmo o tenha pausado, saído dele ou que uma regra, um limite de tempo ou uma configuração dos responsáveis o esteja segurando."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Atualizações dos pais em segundos, um horário de Estudo e um catálogo de Estudo bem maior",
+    "summary": "O FilterTube 3.6.4 leva as mudanças de um responsável ao navegador da criança em segundos, em segundo plano, com um aviso curto de «Os pais enviaram uma atualização» na página aberta e sem recarregar. O Estudo ganha um horário semanal com exportação para o calendário, uma barra do dia que se ajusta à largura, o plano de hoje no pop-up e um catálogo de 415 pacotes para 81 países.",
+    "bannerSummary": "Atualizações dos pais em segundos, um horário de Estudo com exportação para o calendário e 415 pacotes de Estudo para 81 países.",
+    "ctaLabel": "Ver novidades",
+    "highlights": [
+      "As atualizações dos pais chegam em segundos: quando um responsável toca em Enviar, o navegador da criança recebe a mudança em segundo plano, a página aberta mostra «Os pais enviaram uma atualização» e as novas regras valem na hora, sem recarregar. O vídeo que está tocando continua, a menos que as novas regras o bloqueiem, também no site Infantil.",
+      "Horário de Estudo: nas configurações de Estudo, dê a cada dia da semana as suas aulas, como matemática das 17h às 18h. O Estudo começa e termina sozinho, as aulas do dia aparecem na barra do plano, a semana aparece em grade e Adicionar à minha agenda salva a semana para o seu app de calendário.",
+      "O catálogo de Estudo agora tem 415 pacotes para 81 países: provas por nível e categoria, séries escolares, 53 trilhas de graduação e 27 de entrevista, com os canais locais primeiro. A lista da Índia abre com UPSC e o PSC do seu estado.",
+      "A nova barra do dia se ajusta à largura, sem rolagem lateral, e um único editor de plano substitui o controle deslizante de duração. O pop-up mostra o plano de hoje, com Editar no painel.",
+      "A sincronização está mais estável: o primeiro Enviar depois de parear volta a chegar de primeira, cada envio mostra o próprio status, uma atualização recusada diz o motivo, e restaurar um backup traz de volta o bloqueio de Estudo, como nos apps.",
+      "Uma página aberta do FilterTube acompanha o idioma que você escolhe em outra página."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Só permitidos e Estudo em todas as páginas, reprodução automática para o próximo vídeo permitido e backups com verificação de alterações",
+    "summary": "O FilterTube 3.6.3 faz com que Só permitidos e Estudo restrinjam a página inteira: Início, pesquisa, a página de reprodução, páginas de canal e o painel esquerdo mostram apenas o que sua lista ou seu plano permite e dizem o que está aguardando. A reprodução automática e as playlists passam para o próximo vídeo permitido, os backups são verificados quanto a alterações feitas fora do FilterTube e vários bugs antigos foram corrigidos.",
+    "bannerSummary": "Só permitidos e Estudo em todas as páginas, reprodução automática para o próximo vídeo permitido e backups com verificação de alterações.",
+    "ctaLabel": "Ver novidades",
+    "highlights": [
+      "Só permitidos e Estudo agora restringem todas as páginas. O Início mostra um feed montado com seus canais permitidos ou seu plano de estudo, a pesquisa diz o que aguarda até o estudo terminar, a página de reprodução tem uma barrinha com a rodada e os minutos restantes, um canal fora da sua lista mostra um cartão que explica o motivo, e o painel esquerdo lista seus canais de estudo ou permitidos. Quando o modo termina, a página volta a ficar exatamente como era.",
+      "O Início de Estudo coloca primeiro as aulas sobre os tópicos do seu plano e deixa de fora publicações que não são aulas e vídeos de outras provas. Os pacotes de provas agora apontam para os canais próprios de cada prova.",
+      "A reprodução automática passa para o próximo vídeo permitido, também em Permitir apenas selecionadas (issue #82 do GitHub). \"Pular vídeos bloqueados na reprodução automática\" vem ativado em novas instalações e também vale para Próximo. Em uma playlist ou Mix, um vídeo que só é bloqueado depois que a página dele carrega, por exemplo por uma palavra na descrição, passa para o próximo permitido.",
+      "Os backups mantêm todos os perfis, filtros e configurações e trazem uma verificação de integridade. A tela de importação avisa quando um backup foi alterado fora do FilterTube, e uma importação que enfraqueceria um perfil protegido exige o PIN de um responsável.",
+      "O Modo infantil tem seu próprio botão de Bloqueio discreto, então a configuração Principal não decide mais o que o site Kids mostra.",
+      "O cartão de bloqueio mostra a palavra que você digitou, por exemplo \"AI\" (palavra exata) encontrada na descrição do vídeo, em vez de um padrão.",
+      "Correções: com três ou mais canais colaboradores, tocar nos canais no menu volta a marcá-los para \"Bloquear os N selecionados\" (quebrado desde junho). As linhas de Palavras-chave e Canais voltam a mostrar as cores de origem, um vídeo bloqueado não deixa mais a aba em branco depois que a extensão é recarregada ou atualizada, e o FilterTube não roda mais nas páginas do Studio para criadores.",
+      "O Início tem uma linha \"Junte-se à comunidade\" com Discord, Reddit e Instagram, e o texto do painel ficou mais curto e claro."
+    ]
+  },
   "3.6.2": {
     "headline": "Conheça Kriti e Uljhan, um planejador de Estudo reconstruído e Pedir a um responsável",
-    "summary": "O FilterTube 3.6.2 ganha um visual próprio, com Kriti e Uljhan, ícones de giz de cera, rabiscos e sons opcionais. O Estudo foi reconstruído em torno de um planejador do dia com pacotes prontos para 29 países, as crianças podem pedir a um responsável um vídeo ou canal, e o visualizador, os perfis, os tablets e as TVs recebem um redesenho mais calmo com avisos de privacidade mais claros.",
+    "summary": "O FilterTube 3.6.2 ganha um visual próprio, com Kriti e Uljhan, ícones de giz de cera, rabiscos e sons opcionais. O Estudo foi reconstruído em torno de um planejador do dia com pacotes prontos para 56 países, as crianças podem pedir a um responsável um vídeo ou canal, e o visualizador, os perfis, os tablets e as TVs recebem um redesenho mais calmo com avisos de privacidade mais claros.",
     "bannerSummary": "Kriti e Uljhan, um planejador de Estudo reconstruído, Pedir a um responsável e um visualizador mais calmo.",
     "ctaLabel": "Ver novidades",
     "highlights": [
-      "O Estudo foi reconstruído: uma tela inicial de Estudo em papel com um Anel do Dia em giz de cera, um planejador do dia, uma configuração que explica cada escolha e pacotes prontos para provas e turmas escolares em 29 países. Os feeds seguem o ramo que você escolher, então GATE Civil continua sendo Civil, e a Pesquisa durante o estudo procura apenas nos canais do seu plano.",
+      "O Estudo foi reconstruído: uma tela inicial de Estudo em papel com um Anel do Dia em giz de cera, um planejador do dia, uma configuração que explica cada escolha e pacotes prontos para provas e turmas escolares em 56 países. Os feeds seguem o ramo que você escolher, então GATE Civil continua sendo Civil, e a Pesquisa durante o estudo procura apenas nos canais do seu plano.",
       "Pedir a um responsável: quando algo está bloqueado, a criança pode pedir para assistir àquele vídeo ou permitir aquele canal, e um responsável responde. O modo responsável abre uma sessão de responsável emoldurada dentro de um perfil Kids com uma única saída clara, e o aprendizado Kids por idade preenche o espaço Kids com aulas escolhidas por idade durante o estudo.",
       "Um novo visual: Kriti e Uljhan fazem companhia enquanto as páginas carregam, as listas estão vazias, você está offline ou algo está bloqueado. O FilterTube tem seus próprios ícones de giz de cera, rabiscos, avatares de rabisco, ícones de app de Kriti, Uljhan e da dupla para escolher, e sons opcionais que você pode definir como Desligado, Suave ou Divertido.",
       "Um visualizador mais calmo: pôsteres de ponta a ponta nos celulares, uma nova página de playlist e painel de conta, o brilho do Assistir chegando até embaixo da barra de status, Uljhan buscando mais conforme você rola, puxar para atualizar e um único aviso claro quando a conexão está lenta ou offline.",
@@ -14,7 +54,9 @@
       "Privacidade: Contas e Sincronização explica o que o relay de sincronização pode e não pode ver e pergunta antes da primeira sincronização pela internet, o nome do seu dispositivo não é mais enviado ao tocar outro dispositivo, as miniaturas do DeArrow são uma opção separada que começa desativada, os cookies da conta vão apenas para os próprios sites do serviço de vídeo, e as versões de lançamento mantêm os logs de depuração fora do log do sistema.",
       "Tablets e TVs acompanham o celular: Filtros, Pesquisa e Pedir a um responsável usam a largura total nos tablets, e as TVs recebem os ícones de giz de cera no trilho, o Estudo na tela grande e um cartão Sobre esta TV com os modos Completo e Leve.",
       "Apoiar o FilterTube continua gratuito e opcional: a tela de apoio é um recado amigável, nunca um bloqueio.",
-      "Correções: as verificações de PIN não congelam mais a tela, carregar mais no Estudo não faz mais a página piscar, os mascotes nunca são cortados no meio do movimento, muitos rótulos que ainda estavam em inglês agora estão traduzidos, e os erros de carregamento do Sangeet não citam mais o serviço de vídeo."
+      "Correções: as verificações de PIN não congelam mais a tela, carregar mais no Estudo não faz mais a página piscar, os mascotes nunca são cortados no meio do movimento, muitos rótulos que ainda estavam em inglês agora estão traduzidos, e os erros de carregamento do Sangeet não citam mais o serviço de vídeo.",
+      "Na extensão do navegador, Controles abre num novo Início com os números de hoje, Estudo de hoje e O que o Uljhan tentou hoje, que diz qual controle de conteúdo está por trás de cada ocultação e leva você direto ao seu interruptor. A linha de apoio vai para a barra superior, e o fundo do pop-up aparece através de painéis foscos, com uma fileira de apps do FilterTube para Android e iPhone.",
+      "Correções da extensão: o filtro por número de visualizações volta a funcionar no Chrome e no Opera, as sugestões de pesquisa seguem suas regras em todos os modos, o Início no modo só permitidos não fica mais carregando sem parar, o chat ao vivo e os comentários seguem todas as suas regras, e a nova configuração Bloqueio discreto, travada pelos pais, mostra uma tela simples de \"Este vídeo não está disponível\" em vez da tela do FilterTube."
     ]
   },
   "3.6.1": {

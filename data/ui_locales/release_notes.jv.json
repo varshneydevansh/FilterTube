@@ -1,11 +1,51 @@
 {
+  "3.6.5": {
+    "headline": "Video bisa miwiti lan nerusake kanthi dipercaya maneh",
+    "summary": "FilterTube 3.6.5 mbenerake video sing macet utawa kebukak ing kahanan kajeda nalika pindhah saka siji video menyang video sabanjure kanthi pamblokir iklan aktif. Video sing macet saiki miwiti maneh dhewe ing kira-kira sak detik, lan video sing dijeda FilterTube nalika disiapake dimainake maneh.",
+    "bannerSummary": "Mbenerake video sing macet utawa kebukak ing kahanan kajeda nalika pindhah antarvideo kanthi pamblokir iklan aktif.",
+    "ctaLabel": "Deleng Sing Anyar",
+    "highlights": [
+      "Video sing dibukak saka rekomendasi utawa pranala ing situs bisa macet ing wiwitan: katon lagi dimainake, ora tau dimuat, lan tombol Puter lan Jeda ora nindakake apa-apa nganti kaca dimuat ulang. FilterTube saiki ngerti bab iki lan miwiti video maneh dhewe, biasane ing sedetik utawa rong detik, dene iklan tetep diblokir.",
+      "Nalika puter cepet urip, video bisa kebukak ing kahanan kajeda, utawa mandheg sakwise sedhela, yen persiapan video dening FilterTube dhewe ora rampung. Video saiki dimainake maneh, kejaba yen sampeyan dhewe sing njeda, metu saka video kuwi, utawa ana aturan, watesan wektu, utawa setelan wong tuwa sing nahan."
+    ]
+  },
+  "3.6.4": {
+    "headline": "Pembaruan wong tuwa ing sawetara detik, jadwal Sinau, lan katalog Sinau sing luwih gedhe banget",
+    "summary": "FilterTube 3.6.4 nggawa owah-owahan saka wong tuwa menyang browser bocah ing sawetara detik, ing latar mburi, kanthi cathetan cekak \"Wong tuwa ngirim pembaruan\" ing kaca sing mbukak lan tanpa muat ulang. Sinau entuk jadwal saben minggu sing bisa dikirim menyang kalender, bilah dina sing pas karo jembaré, rencana dina iki ing popup, lan katalog 415 paket kanggo 81 negara.",
+    "bannerSummary": "Pembaruan wong tuwa ing sawetara detik, jadwal Sinau sing bisa dikirim menyang kalender, lan 415 paket Sinau kanggo 81 negara.",
+    "ctaLabel": "Deleng Sing Anyar",
+    "highlights": [
+      "Pembaruan wong tuwa teka ing sawetara detik: yen wong tuwa ngetutul Kirim, browser bocah njupuk owah-owahan ing latar mburi, kaca sing mbukak nuduhake \"Wong tuwa ngirim pembaruan\" lan aturan anyar langsung mlaku ing kono, tanpa muat ulang. Video sing lagi diputer terus mlaku, kajaba aturan anyar mblokir, uga ing situs Bocah.",
+      "Jadwal Sinau: ing pengaturan Sinau, wènèhana saben dina ing minggu jam pelajarané, kayata matématika jam 5 nganti 6 sore. Sinau miwiti lan rampung dhewe, jam pelajaran dina kuwi ana ing bilah rencana, minggu katon minangka kothak, lan Tambah menyang kalenderku nyimpen sak minggu kanggo aplikasi kalendermu.",
+      "Katalog Sinau saiki duwé 415 paket kanggo 81 negara: ujian miturut jenjang lan kategori, kelas sekolah, 53 jalur gelar lan 27 jalur wawancara, kanthi kanal lokal ing ngarep. Dhaptar India dibukak karo UPSC lan PSC negara bagianmu.",
+      "Bilah dina anyar pas karo jembaré tanpa nggulung menyang sisih, lan siji editor rencana ngganti penggeser dawa. Popup nuduhake rencana dina iki, karo Owahi ing dasbor.",
+      "Sinkronisasi luwih mantep: Kirim sing pisanan sawisé dipasangaké teka maneh ing wektu sing pisanan, saben Kirim nduwé status dhewe, pembaruan sing ditolak ngandhani sebabé, lan mulihaké cadangan uga mulihaké kunci Sinau, kaya ing aplikasi.",
+      "Kaca FilterTube sing mbukak nuruti basa sing kok pilih ing kaca liyane."
+    ]
+  },
+  "3.6.3": {
+    "headline": "Mung sing diidinake lan Study ing saben kaca, otomatis menyang video sing diidinake sabanjure, lan serep sing dipriksa saka owah-owahan",
+    "summary": "FilterTube 3.6.3 gawe Mung sing diidinake lan Study nyempitake kabeh kaca: Ngarep, panelusuran, Watch, kaca channel lan panel kiwa mung nuduhake apa sing diidinake dhaptar utawa rencana sampeyan, lan menehi weruh apa sing lagi ngenteni. Puter otomatis sabanjure lan playlist terus menyang video sing diidinake sabanjure, serep dipriksa apa diowahi ing njaba FilterTube, lan sawetara bug lawas didandani.",
+    "bannerSummary": "Mung sing diidinake lan Study ing saben kaca, otomatis menyang video sing diidinake sabanjure, lan serep sing dipriksa saka owah-owahan.",
+    "ctaLabel": "Deleng Sing Anyar",
+    "highlights": [
+      "Mung sing diidinake lan Study saiki nyempitake saben kaca. Ngarep nuduhake feed sing digawe saka channel sing sampeyan idini utawa rencana Study, panelusuran menehi weruh apa sing ngenteni nganti Study rampung, Watch duwe bar cilik sing nuduhake babak lan sisa menit, channel ing njaba dhaptar sampeyan nuduhake kertu sing nerangake sebabe, lan panel kiwa nampilake channel Study utawa channel sing diidinake. Yèn mode wis rampung, kaca bali persis kaya wiwitan.",
+      "Ngarep Study nyelehake pelajaran miturut topik rencana sampeyan luwih dhisik, lan ngilangi kiriman sing dudu pelajaran lan video kanggo ujian liyane. Paket ujian saiki nuduhake channel duweké saben ujian.",
+      "Puter otomatis sabanjure terus menyang video sing diidinake sabanjure, uga ing Idini mung sing dipilih (GitHub issue #82). \"Liwati video puter otomatis sing diblokir\" aktif kanggo instalasi anyar lan uga nyakup Sabanjure. Ing playlist utawa Mix, video sing lagi diblokir sawisé kacané dimuat, umpamane merga tembung ing katrangan, terus menyang video sing diidinake sabanjure.",
+      "Serep nyimpen saben profil, saringan lan setelan, lan nganggo pamriksan integritas. Layar impor menehi weruh yèn serep diowahi ing njaba FilterTube, lan impor sing bakal ngenthengake profil sing dilindhungi mbutuhake PIN wong tuwa.",
+      "Mode bocah duwe saklar Mblokir kanthi meneng dhewe, dadi setelan Utama ora nemtokake maneh apa sing ditampilake situs Kids.",
+      "Kertu sing diblokir nyebutake tembung sing sampeyan ketik, umpamane \"AI\" (tembung pas) sing ditemokake ing katrangan video, dudu pola.",
+      "Dandanan: yèn ana telung channel kolaborasi utawa luwih, ngetok channel ing menu centhang maneh kanggo \"Blokir N sing dipilih\" (rusak wiwit Juni). Baris Tembung kunci lan Saluran nampilake warna sumbere maneh, video sing diblokir ora gawe tab dadi kosong sawisé ekstensi dimuat ulang utawa dianyari, lan FilterTube ora mlaku maneh ing kaca Studio kreator.",
+      "Ngarep duwe baris \"Melu komunitas\" kanthi Discord, Reddit lan Instagram, lan teks dashboard dadi luwih cekak lan cetha."
+    ]
+  },
   "3.6.2": {
     "headline": "Kenalan karo Kriti lan Uljhan, perencana Study sing digawe anyar, lan Takon wong tuwa",
-    "summary": "FilterTube 3.6.2 duwe tampilan dhewe, kanthi Kriti lan Uljhan, ikon krayon, corètan lan swara opsional. Study digawe anyar adhedhasar perencana dina kanthi paket siap pakai kanggo 29 negara, bocah bisa njaluk video utawa channel marang wong tuwa, lan pamuter, profil, tablet lan TV éntuk desain anyar sing luwih tenang kanthi cathetan privasi sing luwih cetha.",
+    "summary": "FilterTube 3.6.2 duwe tampilan dhewe, kanthi Kriti lan Uljhan, ikon krayon, corètan lan swara opsional. Study digawe anyar adhedhasar perencana dina kanthi paket siap pakai kanggo 56 negara, bocah bisa njaluk video utawa channel marang wong tuwa, lan pamuter, profil, tablet lan TV éntuk desain anyar sing luwih tenang kanthi cathetan privasi sing luwih cetha.",
     "bannerSummary": "Kriti lan Uljhan, perencana Study sing digawe anyar, Takon wong tuwa lan pamuter sing luwih tenang.",
     "ctaLabel": "Deleng Sing Anyar",
     "highlights": [
-      "Study digawe anyar: beranda Study gaya kertas kanthi Cincin Dina krayon, perencana dina, setelan sing nerangake saben pilihan, lan paket siap pakai kanggo ujian lan kelas sekolah ing 29 negara. Feed manut jurusan sing sampeyan pilih, dadi GATE Civil tetep Civil, lan Panelusuran nalika sinau mung nggoleki ing channel saka rencana sampeyan.",
+      "Study digawe anyar: beranda Study gaya kertas kanthi Cincin Dina krayon, perencana dina, setelan sing nerangake saben pilihan, lan paket siap pakai kanggo ujian lan kelas sekolah ing 56 negara. Feed manut jurusan sing sampeyan pilih, dadi GATE Civil tetep Civil, lan Panelusuran nalika sinau mung nggoleki ing channel saka rencana sampeyan.",
       "Takon wong tuwa: yèn ana sing diblokir, bocah bisa njaluk nonton video kuwi utawa ngidini channel kuwi, lan wong tuwa sing mangsuli. Mode wong tuwa mbukak sesi wong tuwa sing dibingkai ing njero profil Kids kanthi siji dalan metu sing cetha, lan Sinau Kids miturut umur ngisi papan Kids nganggo pelajaran sing dipilih miturut umur nalika sinau.",
       "Tampilan anyar: Kriti lan Uljhan ngancani sampeyan nalika kaca lagi dimuat, dhaptar kosong, sampeyan offline utawa ana sing diblokir. FilterTube duwe ikon krayon dhewe, corètan, avatar corètan, ikon aplikasi Kriti, Uljhan lan duo sing bisa dipilih, lan swara opsional sing bisa disetel Mati, Alus utawa Dolanan.",
       "Pamuter sing luwih tenang: poster sakamba layar ing ponsel, kaca playlist lan lembar akun anyar, cahya Watch sing tekan ing ngisor bar status, Uljhan sing njupuk luwih akèh nalika sampeyan nggulung, tarik kanggo nyegerake, lan siji kabar sing cetha yèn sambungan alon utawa offline.",
@@ -14,7 +54,9 @@
       "Privasi: Akun & Sinkronisasi nerangake apa sing bisa lan ora bisa dideleng relai sinkronisasi lan takon dhisik sadurungé sinkronisasi internet pisanan, jeneng piranti sampeyan ora dikirim manèh nalika muni-ake piranti liya, thumbnail DeArrow dadi pilihan kapisah sing wiwitané mati, cookie akun mung tumuju menyang situs layanan video kuwi dhéwé, lan build rilis njaga log debug ing njaba log sistem.",
       "Tablet lan TV padha karo ponsel: Filter, Panelusuran lan Takon wong tuwa nganggo ambané kebak ing tablet, lan TV éntuk ikon krayon ing rel samping, Study ing layar gedhé lan kertu Babagan TV iki kanthi mode Lengkap lan Entheng.",
       "Ndhukung FilterTube tetep gratis lan opsional: lembar dhukungan iku cathetan sing grapyak, dudu alangan.",
-      "Pandandan: pamriksan PIN ora gawé layar macet manèh, ngemot luwih akèh ing Study ora gawé kaca kelip-kelip manèh, maskot ora tau kepotong ing tengah gerakan, akèh label basa Inggris sing isih ana saiki wis diterjemahaké, lan kesalahan ngemot Sangeet ora nyebut layanan video manèh."
+      "Pandandan: pamriksan PIN ora gawé layar macet manèh, ngemot luwih akèh ing Study ora gawé kaca kelip-kelip manèh, maskot ora tau kepotong ing tengah gerakan, akèh label basa Inggris sing isih ana saiki wis diterjemahaké, lan kesalahan ngemot Sangeet ora nyebut layanan video manèh.",
+      "Ing ekstensi browser, Kontrol saiki mbukak ing Ngarep anyar kanthi angka dina iki, Sinau dina iki lan Apa sing dicoba Uljhan dina iki, sing nyebutake kontrol konten ing mburi saben sing didhelikake lan nggawa sampeyan langsung menyang saklare. Baris dhukungan pindhah menyang bar ndhuwur, latar popup katon liwat panel burem, lan ana baris Aplikasi FilterTube kanggo Android lan iPhone.",
+      "Dandanan ekstensi: saringan jumlah tontonan bisa mlaku maneh ing Chrome lan Opera, saran panelusuran ngetutake aturan sampeyan ing saben mode, Ngarep ing mode mung sing diidini ora terus-terusan ngemot maneh, obrolan langsung lan komentar ngetutake kabeh aturan sampeyan, lan setelan anyar Mblokir kanthi meneng sing dikunci wong tuwa nuduhake layar prasaja \"Video iki ora kasedhiya\" tinimbang layare FilterTube dhewe."
     ]
   },
   "3.6.1": {

@@ -71,10 +71,35 @@
             'Blocked by Category Filter': 'admission.blockedCategory',
             'Blocked by Language Filter': 'admission.blockedLanguage',
             "Not part of today's study": 'admission.studyOffList',
-            'Not during study': 'admission.studyNotNow'
+            'Not during study': 'admission.studyNotNow',
+            "This channel isn't in your study plan": 'admission.studyChannelOff',
+            // A blocked keyword's reason (FilterTubeIdentity.keywordMatchReasonLines).
+            'Matched: a blocked word': 'admission.matchedBlockedWord',
+            'Found in: the video title': 'admission.foundInTitle',
+            'Found in: the video description': 'admission.foundInDescription',
+            "Found in: the video's tags": 'admission.foundInTags',
+            'Found in: the channel name': 'admission.foundInChannel',
+            'Found in: the video details': 'admission.foundInDetails',
+            // A playlist or Mix with nothing allowed left in the skip direction (queue_blocked_skip.js).
+            'Nothing left in this queue that your filters allow': 'admission.queueEndAllBlocked'
         };
+        // The keyword line carries the user's own word: 'Matched: "AI" (exact word)'.
+        const keywordLines = [
+            [/^Matched: "(.*)" \(exact word\)$/, 'admission.matchedExactWord', 'Matched: "{word}" (exact word)'],
+            [/^Matched: "(.*)" \(pattern\)$/, 'admission.matchedPattern', 'Matched: "{word}" (pattern)'],
+            [/^Matched: "(.*)"$/, 'admission.matchedWord', 'Matched: "{word}"']
+        ];
+        const keywordLine = line => {
+            for (const [pattern, key, fallback] of keywordLines) {
+                const match = pattern.exec(line);
+                if (match) return localizedAdmissionText(key, fallback).split('{word}').join(match[1]);
+            }
+            return null;
+        };
+        // English words for a reason whose internal line reads differently (the line stays the key).
+        const english = { 'admission.allowOnly': 'Not on your allowed list' };
         return String(message || '').split('\n').map(line =>
-            labels[line] ? localizedAdmissionText(labels[line], line) : line).join('\n');
+            labels[line] ? localizedAdmissionText(labels[line], english[labels[line]] || line) : (keywordLine(line) ?? line)).join('\n');
     }
 
     function loadAdmissionLocale(overlay) {
@@ -343,7 +368,7 @@
 
     // The Watch gate during Study: dom_fallback's study first lines become a calm teal study card
     // with "Back to study" (top frames only; an embedded player can't leave its page).
-    const STUDY_LINES = { "Not part of today's study": 'offList', 'Not during study': 'notNow' };
+    const STUDY_LINES = { "Not part of today's study": 'offList', 'Not during study': 'notNow', "This channel isn't in your study plan": 'channelOff' };
 
     function studyKind(message) {
         return STUDY_LINES[String(message || '').split('\n')[0]] || '';
@@ -396,17 +421,22 @@
             overlay.__filtertubeStudyParts = { status, title, reason, owner, actions };
         }
         const parts = overlay.__filtertubeStudyParts;
-        const offList = kind === 'offList';
+        const channelOff = kind === 'channelOff';
+        const offList = kind === 'offList' || channelOff;
         // Kriti points back to the plan (off the list) or holds her mug (a break, the limit, a clock check).
         const kriti = syncAdmissionMascot(overlay, '__filtertubeStudyMascot', card, offList ? 'kriti_pose_08.webp' : 'kriti_mug_06.webp', 132);
         if (kriti) admissionOverlayStyle(kriti, { order: '-1', alignSelf: localeDirection === 'rtl' ? 'flex-start' : 'flex-end', marginBottom: '-6px' });
         parts.status.textContent = localizedAdmissionText('admission.studyStatus', 'Study');
-        parts.title.textContent = offList
-            ? localizedAdmissionText('admission.studyOffList', "Not part of today's study")
-            : localizedAdmissionText('admission.studyNotNow', 'Not during study');
-        parts.reason.textContent = offList
-            ? localizedAdmissionText('admission.studyOffListBody', 'Videos from your study plan play now. This one can wait until study ends.')
-            : localizedAdmissionText('admission.studyNotNowBody', 'Nothing plays during a break, after today\'s limit or while the clock is being checked.');
+        parts.title.textContent = channelOff
+            ? localizedAdmissionText('admission.studyChannelOff', "This channel isn't in your study plan")
+            : offList
+                ? localizedAdmissionText('admission.studyOffList', "Not part of today's study")
+                : localizedAdmissionText('admission.studyNotNow', 'Not during study');
+        parts.reason.textContent = channelOff
+            ? localizedAdmissionText('admission.studyChannelOffBody', 'It’ll be here after study ends.')
+            : offList
+                ? localizedAdmissionText('admission.studyOffListBody', 'Videos from your study plan play now. This one can wait until study ends.')
+                : localizedAdmissionText('admission.studyNotNowBody', 'Nothing plays during a break, after today\'s limit or while the clock is being checked.');
         parts.owner.textContent = String(message || '').split('\n').slice(1).join(' ').trim();
         while (parts.actions.firstChild) parts.actions.removeChild(parts.actions.firstChild);
         let topFrame = true;
@@ -461,6 +491,27 @@
             document.fonts.add(face);
             face.load().catch(() => {});
         } catch (e) {}
+    }
+
+    // A player overlay (dom_fallback marks it data-filtertube-admission-contained) fills only its
+    // player; every redraw keeps it there, including the late ones after the locale or Companion
+    // setting loads. Other covers (embeds, channel pages) fill the window.
+    function admissionOverlayFrame(overlay) {
+        let contained = false;
+        try { contained = overlay?.getAttribute?.('data-filtertube-admission-contained') === 'true'; } catch (e) {}
+        return contained
+            ? { position: 'absolute', inset: '0', width: '100%', height: '100%' }
+            : { position: 'fixed', inset: '0', width: '100vw', height: '100vh' };
+    }
+
+    // After the extension reloads or updates, this tab's old copy of the script keeps running with
+    // an invalidated runtime, and runtime.getURL throws. A throw mid-render used to leave a blank
+    // window-sized cover with no card on it.
+    function extensionUrl(path) {
+        try {
+            const getURL = runtimeAPI?.runtime?.getURL;
+            return typeof getURL === 'function' ? (getURL.call(runtimeAPI.runtime, path) || '') : '';
+        } catch (e) { return ''; }
     }
 
     function admissionOverlayStyle(element, styles) {
@@ -544,7 +595,7 @@
         const dark = channelPage ? admissionOverlayUsesDarkTheme() : true;
         const ink = dark ? '#e8e8e8' : '#1f1f1f';
         admissionOverlayStyle(overlay, {
-            position: 'fixed', inset: '0', zIndex: '2147483647', width: '100vw', height: '100vh',
+            ...admissionOverlayFrame(overlay), zIndex: '2147483647',
             boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: 'clamp(16px, 4vw, 56px)', overflow: 'hidden', isolation: 'isolate',
             pointerEvents: 'auto', userSelect: 'none', whiteSpace: 'normal',
@@ -675,7 +726,7 @@
         const rtl = localeDirection === 'rtl';
 
         admissionOverlayStyle(overlay, {
-            position: 'fixed', inset: '0', zIndex: '2147483647', width: '100vw', height: '100vh',
+            ...admissionOverlayFrame(overlay), zIndex: '2147483647',
             boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: 'clamp(16px, 4vw, 56px)', overflow: 'hidden', isolation: 'isolate',
             pointerEvents: 'auto', userSelect: 'text', whiteSpace: 'normal',
@@ -720,7 +771,9 @@
                 background: '#ab4438', padding: '5px', boxSizing: 'border-box', objectFit: 'contain',
                 boxShadow: '0 8px 18px rgba(105,35,29,.2)'
             });
-            brandMark.src = runtimeAPI?.runtime?.getURL?.('icons/icon-48.png') || '';
+            // No URL (orphaned script copy): leave the plain brand-colour tile, not a broken image.
+            const brandMarkUrl = extensionUrl('icons/icon-48.png');
+            if (brandMarkUrl) brandMark.src = brandMarkUrl;
             brandMark.alt = '';
             brandName = document.createElement('span');
             admissionOverlayStyle(brandName, { color: blocked || darkTheme ? '#f3f6fa' : '#1b1a18', font: '400 18px/1 "FilterTube Delius", "Outfit", sans-serif', letterSpacing: '0' });

@@ -164,6 +164,8 @@
                 weekView: typeof root.weekView === 'boolean' ? root.weekView : base.weekView
             };
             if (has('packCopies')) {
+                // The parent's copies for its packs; a copy the child already had stays only for an active
+                // pack the parent sent none for (Android StudyMerge replace).
                 const sent = safeObject(root.packCopies);
                 const kept = {};
                 for (const [id, copy] of Object.entries(safeObject(base.packCopies))) {
@@ -173,6 +175,7 @@
                 if (Object.keys(copies).length) next.packCopies = copies; else delete next.packCopies;
             }
             if (has('packChannelsOnly')) {
+                // An explicit off (false) reaches the child; null returns to the default.
                 if (typeof root.packChannelsOnly === 'boolean') next.packChannelsOnly = root.packChannelsOnly;
                 else delete next.packChannelsOnly;
             }
@@ -187,7 +190,9 @@
                 plan: root.plan === null ? null : { ...safeObject(root.plan), setByParentId: parentId },
                 breakMode: root.breakMode === 'normal' || root.breakMode === 'rest' ? root.breakMode : base.breakMode
             };
+            // study.timetable is reserved for this scope (the planned Study timetable).
             if (Object.prototype.hasOwnProperty.call(root, 'timetable')) {
+                // Like the plan, a parent's timetable names that parent (unknown keys at every level kept).
                 if (root.timetable === null) delete next.timetable;
                 else next.timetable = { ...safeObject(root.timetable), setByParentId: parentId };
             }
@@ -1448,6 +1453,8 @@
         return JSON.parse(JSON.stringify(value));
     }
 
+    // Main's content and category filters live in profile.settings here and in profile.main on the
+    // apps; a Main-scope transfer carries them in its data either way.
     const MAIN_FILTER_KEYS = ['contentFilters', 'categoryFilters'];
 
     function withMainFilters(mainData, profile) {
@@ -1528,13 +1535,15 @@
         const persisted = safeObject(await io.loadProfilesV4());
         const actualProfile = safeObject(persisted.profiles)[profileId];
         if (!actualProfile) throw new Error('Synced profile could not be verified after saving');
-        // A store that returns the tree it committed is the receipt: compare against that, not against
-        // this side's pre-save shape, which the store may normalise (field defaults, nulls).
+        // A store that returns the tree it committed (Android's signed-receive lease verifies its own
+        // read-back) is the receipt: compare against that, not against this side's pre-save shape, which
+        // the store may normalise (field defaults, nulls). A committed write is never reported rejected.
         const committedProfile = safeObject(safeObject(safeObject(saved.profilesV4).profiles)[profileId]);
         const expected = Object.keys(committedProfile).length > 0 ? committedProfile : expectedProfile;
         if (semanticProfileJson(actualProfile) === semanticProfileJson(expected)) return;
         if (Object.keys(committedProfile).length > 0
             && semanticProfileJson(committedProfile) === semanticProfileJson(expectedProfile)) return;
+        // Names the first differing path (never values), so a store/adapter shape drift is findable.
         if (global.console && typeof global.console.warn === 'function') {
             global.console.warn('requirePersistedProfile mismatch at ' + firstProfileDiffPath(actualProfile, expected, profileId));
         }
@@ -2462,14 +2471,20 @@
             const protectedTarget = targetType === 'child'
                 || (targetType !== 'account' && !!normalizeString(target.parentProfileId));
             if (!protectedTarget && !Object.keys(binding).length) return;
+            const actorId = normalizeString(latest.activeProfileId) || 'default';
             const ownerId = normalizeString(binding.localParentProfileId);
             const owner = safeObject(profiles[ownerId]);
             const ownerType = normalizeString(owner.type).toLowerCase();
+            const actor = safeObject(profiles[actorId]);
+            const actorType = normalizeString(actor.type).toLowerCase();
+            const actorIsChild = actorType === 'child' || (actorType !== 'account' && !!normalizeString(actor.parentProfileId));
             if (!protectedTarget || actualTargetId !== normalizeString(binding.targetProfileId)
                 || (requestedTargetId && actualTargetId !== requestedTargetId)
                 || normalizeString(target.parentProfileId) !== ownerId
                 || !Object.keys(owner).length || ownerType === 'child'
-                || (ownerType !== 'account' && normalizeString(owner.parentProfileId))) {
+                || (ownerType !== 'account' && normalizeString(owner.parentProfileId))
+                || actorId !== normalizeString(binding.actorProfileId)
+                || (actorIsChild ? actorId !== actualTargetId : actorId !== 'default' && actorId !== ownerId)) {
                 throw new Error('Parent approval is required or the protected profile changed. Review the update again.');
             }
         }
