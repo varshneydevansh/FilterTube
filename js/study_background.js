@@ -307,6 +307,9 @@
             }
         }
 
+        /** The time a Quick lock ends on, from the App controls day clock. */
+        const appControlsNow = async () => (typeof deps.appControlsNow === 'function' ? Number(await deps.appControlsNow()) || now() : now());
+
         /** When a lock ends, for "Locked until ...": a parent's lock or plan, or a self Locked session. */
         function lockedUntil(study, local, clock) {
             if (clock.setByParentId) return clock.source === 'parent_lock' ? Number(object(study?.lock).endsAt) || clock.sessionEnd : clock.sessionEnd;
@@ -910,7 +913,7 @@
             const running = !!held && held.clock.clockHold === true;
             const selfRunning = !!held && !!held.local.session && held.clock.studying === true && held.clock.source === 'session';
             if (current && (isChild || running || selfRunning || current.plan?.setByParentId || current.lock?.setByParentId || current.appControls?.setByParentId)
-                && !Model.tightenAllowed(current, apply(clone(current)), { now: now(), held: isChild || running || selfRunning })) {
+                && !Model.tightenAllowed(current, apply(clone(current)), { now: await appControlsNow(), held: isChild || running || selfRunning })) {
                 if (isChild || current.plan?.setByParentId || current.lock?.setByParentId || current.appControls?.setByParentId) return { ok: false, error: 'set_by_parent' };
                 return { ok: false, error: selfRunning && held.local.session.lockMode === 'locked' ? 'locked' : 'study_running' };
             }
@@ -974,7 +977,7 @@
             }
             if (owner(current.appControls) === context.parentId && Object.prototype.hasOwnProperty.call(value, 'appControls')) {
                 const candidate = isObject(value.appControls) ? { ...value.appControls, setByParentId: context.parentId } : value.appControls;
-                if (typeof Model.appControlsTighter === 'function' && !Model.appControlsTighter(current.appControls, candidate, now())) {
+                if (typeof Model.appControlsTighter === 'function' && !Model.appControlsTighter(current.appControls, candidate, await appControlsNow())) {
                     return { ok: false, error: 'set_by_parent' };
                 }
             }

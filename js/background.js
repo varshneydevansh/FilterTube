@@ -1254,7 +1254,7 @@ const browserAPI = IS_FIREFOX ? browser : chrome;
 // Private Notes modules are browser-only; never forwarded to MAIN or native assets.
 try {
     if (typeof importScripts === 'function' && !globalThis.FilterTubeVideoNotesBackground) {
-        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js', 'shared/web_short_counter.js', 'app_controls_web_background.js', 'shared/ai_labelled_videos.js');
+        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js', 'shared/web_short_counter.js', 'shared/web_day_clock.js', 'app_controls_web_background.js', 'shared/ai_labelled_videos.js');
     }
     globalThis.FilterTubeVideoNotesBackground?.install({
         api: browserAPI,
@@ -2001,7 +2001,8 @@ const studyBackground = globalThis.FilterTubeStudyBackground?.createStudyBackgro
         switchProfile: (fromProfileId, targetProfileId) => switchProfileAfterStudy(fromProfileId, targetProfileId),
         // The clock guard's network time: the Date header of a tiny request to the video site, read
         // only when a jump is suspected (or the worker restarted) during a lock or a parent's plan.
-        networkTime: () => readStudyNetworkTime()
+        networkTime: () => readStudyNetworkTime(),
+        appControlsNow: () => appControlsNow()
     })
     : null;
 
@@ -5565,6 +5566,11 @@ function appControlsLayers(appControls) {
     return [safeObject(appControls), ...(focus.enabled === false ? [] : [focus])];
 }
 
+/** The time App controls locks end on; moving the computer's clock doesn't change it (js/shared/web_day_clock.js). */
+async function appControlsNow() {
+    try { return webControls ? await webControls.lockTime() : Date.now(); } catch (e) { return Date.now(); }
+}
+
 const askParentService = globalThis.FilterTubeAskParentBackground?.createAskParentService
     ? globalThis.FilterTubeAskParentBackground.createAskParentService({
         browserAPI,
@@ -5575,12 +5581,12 @@ const askParentService = globalThis.FilterTubeAskParentBackground?.createAskPare
         addGrant: grant => studyBackground?.addGrant ? studyBackground.addGrant(grant) : { ok: false },
         studyReport: profileId => studyBackground?.reportFor ? studyBackground.reportFor(profileId) : null,
         isStrictModeActive: async profileId => {
-            const ac = await readAppControlsForProfile(profileId);
-            return appControlsLayers(ac).some(layer => globalThis.FilterTubeAppControlsWeb.isStrictActive(layer));
+            const [ac, at] = await Promise.all([readAppControlsForProfile(profileId), appControlsNow()]);
+            return appControlsLayers(ac).some(layer => globalThis.FilterTubeAppControlsWeb.isStrictActive(layer, at));
         },
         isQuickLockActive: async profileId => {
-            const ac = await readAppControlsForProfile(profileId);
-            return appControlsLayers(ac).some(layer => Number(layer.quickLockUntilMs || layer.quickLockEndsAt || 0) > Date.now());
+            const [ac, at] = await Promise.all([readAppControlsForProfile(profileId), appControlsNow()]);
+            return appControlsLayers(ac).some(layer => Number(layer.quickLockUntilMs || layer.quickLockEndsAt || 0) > at);
         },
         shortVideosFor: profileId => webControls ? webControls.reportFor(profileId) : undefined,
         // A pass changes what plays: recompile and tell the open tabs, like a study transition.
@@ -5597,6 +5603,7 @@ const webControls = globalThis.FilterTubeAppControlsWebBackground?.createWebCont
             return { profileId: normalizeString(settings.activeProfileId), appControls: settings.appControls, context: settings.appControlsContext };
         },
         askState: target => askParentService ? askParentService.appControlsStateFor({ target }) : null,
+        networkTime: () => readStudyNetworkTime(),
         recordUsage: usage => askParentService ? askParentService.recordAppControlsUsage(usage) : null
     })
     : null;

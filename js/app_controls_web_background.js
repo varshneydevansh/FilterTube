@@ -15,6 +15,8 @@
     'use strict';
 
     const STORE_KEY = 'ftWebShortCounterV1';
+    const CLOCK_KEY = 'ftWebDayClockV1';
+    const SAVE_CLOCK_MS = 60 * 1000;
     const SESSION_KEY = 'ftWebControlsTabsV1';
     const ALARM = 'filtertube-web-controls-minute';
     const BLOCKED_PAGE = 'html/blocked.html';
@@ -26,13 +28,21 @@
 
     /**
      * deps: { api, getSettings() -> { profileId, appControls, context }, askState(target) -> { activeGrant, ... },
-     * recordUsage({ target, minutes?, videos?, opens?, blocks? }), now?, Web?, Counter? }
+     * recordUsage({ target, minutes?, videos?, opens?, blocks? }),
+     * networkTime?() -> ms or null, monotonic?() -> { mono, boot }, now?, Web?, Counter?, Clock? }
      */
     function createWebControls(deps) {
         const { api } = deps;
         const Web = deps.Web || root.FilterTubeAppControlsWeb;
         const Counter = deps.Counter || root.FilterTubeWebShortCounter;
+        const Clock = deps.Clock || root.FilterTubeWebDayClock;
         const now = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
+        // A clock nobody can move, and the worker it belongs to. An injected `now` alone sees no jumps.
+        const monotonic = typeof deps.monotonic === 'function' ? deps.monotonic
+            : typeof deps.now === 'function' ? () => ({ mono: now(), boot: 'injected' })
+                : () => ({ mono: root.performance?.now?.() ?? Date.now(), boot: String(Math.round(root.performance?.timeOrigin || 0)) });
+        let clockState;
+        let clockSavedAt = 0;
         let queue = Promise.resolve();
         let memory = null;
 
@@ -70,6 +80,24 @@
             return run;
         }
 
+        /** { now, day }: the trusted time, and a time inside the day that limits run on. */
+        async function clockNow(settings) {
+            if (!Clock) return { now: now(), day: now() };
+            if (clockState === undefined) clockState = object(await call(api.storage.local, 'get', CLOCK_KEY))[CLOCK_KEY];
+            const focus = object(settings?.appControls?.focusShield);
+            const known = Clock.normalize(clockState);
+            const timed = Boolean(known) && (Number(focus.quickLockUntilMs) > known.at || Web.isStrictActive(focus, known.at));
+            const read = network => Clock.look(clockState, { wall: now(), ...monotonic(), timed, network });
+            let result = read(undefined);
+            if (result.ask && settings?.on) result = read(await Promise.resolve(deps.networkTime?.()).then(time => (Number.isFinite(time) ? time : null), () => null));
+            clockState = result.state;
+            if (result.changed || Math.abs(result.state.at - clockSavedAt) >= SAVE_CLOCK_MS) {
+                clockSavedAt = result.state.at;
+                await call(api.storage.local, 'set', { [CLOCK_KEY]: clockState });
+            }
+            return { now: result.nowMs, day: result.dayMs };
+        }
+
         const siteOf = url => (/^https?:/i.test(text(url)) ? Web.parseHostAndPath(url) : null);
         const isVideoSite = host => host === 'youtu.be' || /(^|\.)youtube(kids)?\.com$/.test(host);
 
@@ -96,15 +124,15 @@
             return inferred ? `${inferred.platform}.${inferred.surface}`.toLowerCase() : '';
         };
 
-        function decide(settings, state, url, extraVideo) {
-            const used = Counter.usageToday(state, now());
+        function decide(settings, state, url, extraVideo, clock) {
+            const used = Counter.usageToday(state, clock.day);
             const surface = surfaceKeyOf(url);
             return Web.evaluateWebsite(settings.appControls, url, {
                 context: settings.context,
                 todayScrollCount: (used.counts[surface] || 0) + (extraVideo ? 1 : 0),
                 todayActiveSeconds: used.seconds[surface] || 0,
                 groupUsedMinutesById: used.groups,
-                nowMs: now()
+                nowMs: clock.now
             });
         }
 
@@ -124,8 +152,9 @@
             const url = text(tab?.url);
             const site = siteOf(url);
             const settings = await settingsNow();
+            const clock = await clockNow(settings);
             const { all, state } = await loadCounter(settings.profileId);
-            let dirty = Counter.markCounting(state, settings.on, now());
+            let dirty = Counter.markCounting(state, settings.on, clock.day);
             if (!settings.on || !site) {
                 if (dirty) await saveCounter(all, settings.profileId, state);
                 return null;
@@ -135,20 +164,20 @@
             const surface = surfaceKeyOf(url);
             const usage = {};
             if (minute) {
-                if (surface) Counter.add(state, now(), 'seconds', surface, 60);
-                for (const group of groupsFor(settings.appControls, url)) Counter.add(state, now(), 'groups', group.id, 1);
+                if (surface) Counter.add(state, clock.day, 'seconds', surface, 60);
+                for (const group of groupsFor(settings.appControls, url)) Counter.add(state, clock.day, 'groups', group.id, 1);
                 dirty = true;
                 if (!videoSite) usage.minutes = 1;
             }
-            const today = `${settings.profileId}|${Counter.dayKey(now())}`;
+            const today = `${settings.profileId}|${Counter.dayKey(clock.day)}`;
             if (tabs.seenDay !== today) { tabs.seenDay = today; tabs.seen = []; }
             const video = tab.active === false ? null : Counter.videoOf(url);
             const videoId = video ? `${video.surface}/${video.id}` : '';
             const isNew = Boolean(video) && !tabs.seen.includes(videoId);
-            const decision = await withoutGrant(decide(settings, state, url, isNew), url);
+            const decision = await withoutGrant(decide(settings, state, url, isNew, clock), url);
             if (!decision) {
                 if (isNew) {
-                    Counter.add(state, now(), 'counts', video.surface, 1);
+                    Counter.add(state, clock.day, 'counts', video.surface, 1);
                     tabs.seen = [...tabs.seen, videoId].slice(-MAX_SEEN);
                     usage.videos = 1;
                     dirty = true;
@@ -232,9 +261,10 @@
         /** The Today card: this week's counts, null where a day was not counted. */
         const today = () => serial(async () => {
             const settings = await settingsNow();
+            const { day } = await clockNow(settings);
             const { all, state } = await loadCounter(settings.profileId);
-            if (Counter.markCounting(state, settings.on, now())) await saveCounter(all, settings.profileId, state);
-            const days = Counter.week(state, now());
+            if (Counter.markCounting(state, settings.on, day)) await saveCounter(all, settings.profileId, state);
+            const days = Counter.week(state, day);
             return { ok: true, counting: settings.on, today: days[6].count, days };
         });
 
@@ -242,9 +272,21 @@
         const reportFor = profileId => serial(async () => {
             const { all, state } = await loadCounter(profileId);
             if (!all[profileId]) return undefined;
-            const date = Counter.dayKey(now());
-            return { date, count: Counter.countOn(state, date, now()) };
+            const { day } = await clockNow(await settingsNow());
+            const date = Counter.dayKey(day);
+            return { date, count: Counter.countOn(state, date, day) };
         });
+
+        /** The time a Quick lock or Strict mode ends on: moving the computer's clock doesn't end one early. */
+        const lockTime = async () => {
+            // Outside the queue and never saved: askState asks this from inside a check that holds the queue.
+            if (!Clock) return now();
+            const stored = clockState === undefined ? object(await call(api.storage.local, 'get', CLOCK_KEY))[CLOCK_KEY] : clockState;
+            const read = network => Clock.look(stored, { wall: now(), ...monotonic(), timed: true, network });
+            let result = read(undefined);
+            if (result.ask) result = read(await Promise.resolve(deps.networkTime?.()).then(time => (Number.isFinite(time) ? time : null), () => null));
+            return result.nowMs;
+        };
 
         /** html/blocked.html: why this tab is blocked, or `openUrl` once nothing blocks it any more. */
         const blockedState = tabId => serial(async () => {
@@ -253,7 +295,8 @@
             const settings = await settingsNow();
             const { state } = await loadCounter(settings.profileId);
             const isNew = Boolean(Counter.videoOf(entry.url));
-            const decision = settings.on ? await withoutGrant(decide(settings, state, entry.url, isNew), entry.url) : null;
+            const clock = await clockNow(settings);
+            const decision = settings.on ? await withoutGrant(decide(settings, state, entry.url, isNew, clock), entry.url) : null;
             if (!decision) return { ok: true, decision: null, openUrl: entry.url };
             const askReason = !decision.quickLockRemainingMinutes && object(settings.appControls.focusShield).openReasonPromptEnabled !== false;
             return { ok: true, decision, askReason, target: entry.target, host: siteOf(entry.url)?.host || '', ask: object(await deps.askState?.(entry.target)) };
@@ -268,7 +311,8 @@
             await saveTabs();
             const settings = await settingsNow();
             const { state } = await loadCounter(settings.profileId);
-            const safe = url && !(settings.on && decide(settings, state, url, false));
+            const clock = await clockNow(settings);
+            const safe = url && !(settings.on && decide(settings, state, url, false, clock));
             await call(api.tabs, 'update', tabId, { url: safe ? url : 'about:blank' });
             return { ok: true };
         });
@@ -299,8 +343,8 @@
             api.alarms?.onAlarm?.addListener?.(quiet(onAlarm));
         }
 
-        return { install, onUpdated, onActivated, onRemoved, onAlarm, today, reportFor, blockedState, leave, recheck, handleMessage };
+        return { install, onUpdated, onActivated, onRemoved, onAlarm, today, reportFor, lockTime, blockedState, leave, recheck, handleMessage };
     }
 
-    return Object.freeze({ STORE_KEY, SESSION_KEY, ALARM, BLOCKED_PAGE, createWebControls });
+    return Object.freeze({ STORE_KEY, CLOCK_KEY, SESSION_KEY, ALARM, BLOCKED_PAGE, createWebControls });
 }));
