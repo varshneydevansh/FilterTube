@@ -34641,6 +34641,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     ]);
     let controlCenterAppsRendered = false;
     let controlCenterSelectedRow = 'dashboard';
+    var controlCenterReady = true; // var: a saved-settings event can ask for a redraw before this line runs
     const ccText = (entry, values) => tabViewUiText(entry[0], entry[1], values);
 
     /** The same rule the router enforces (resolveViewAccess), as a lock line. Null when the view opens. */
@@ -34818,6 +34819,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function renderControlCenter() {
+        if (!controlCenterReady) return;
         let data;
         try { data = controlCenterData(); } catch (e) { return; }
         const activeView = normalizeString(document.body?.dataset.activeView) || 'dashboard';

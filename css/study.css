@@ -967,3 +967,28 @@ body.ft-extension-surface .ft-dayplan__handle:focus-visible { outline: none !imp
 .ft-ac-usage__blocks {
     font-weight: 500;
 }
+
+/* Friends (js/friends_ui.js) */
+.ft-friends-card { display: flex; flex-direction: column; gap: 12px; }
+.ft-friends-card[hidden] { display: none; }
+.ft-friends-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ft-friends-row { display: flex; flex-direction: column; gap: 4px; }
+.ft-friends-row__head { display: flex; justify-content: space-between; gap: 12px; }
+.ft-friends-row__name { overflow-wrap: anywhere; min-width: 0; }
+.ft-friends-row__value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ft-friends-row.is-you .ft-friends-row__head { font-weight: 700; }
+.ft-friends-row__track { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--pk-ink, #1b1a18) 7%, transparent); overflow: hidden; }
+.ft-friends-row__fill { height: 100%; border-radius: 5px; background: color-mix(in srgb, var(--ft-study-teal) 55%, transparent); }
+.ft-friends-row.is-you .ft-friends-row__fill { background: var(--ft-study-teal); }
+.ft-friends-card .ft-study-muted, .ft-friends-card .ft-study-card__title { margin: 0; }
+.ft-friends-card .ft-study-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ft-friends-card .ft-study-row > :last-child { flex: none; }
+.ft-friends-apart { margin: 0; overflow-wrap: anywhere; }
+.ft-friends-see summary { cursor: pointer; min-height: 32px; }
+.ft-friends-pause { cursor: pointer; }
+.ft-friends-sheet { padding-bottom: 20px; }
+.ft-friends-sheet__body, .ft-friends-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.ft-friends-code { margin: 0; font-size: 2.1rem; font-weight: 700; letter-spacing: 0.1em; user-select: all; }
+.ft-friends-code-input { letter-spacing: 0.1em; text-transform: uppercase; }
+.ft-friends-code-input::placeholder { letter-spacing: normal; text-transform: none; }
+.ft-friends-error { margin: 0; min-height: 1.2em; color: var(--pk-brick, #ab4438); }

@@ -416,14 +416,25 @@
             return { ok: true, grant: next[next.length - 1] };
         }
 
+        /** Saved minutes plus this device's seconds that are not saved yet. */
+        const progressWithPending = (study, runtime, profileId, device) => Model.mergeProgress(study.progress, { [device]: Object.fromEntries(
+            Object.entries(object(runtime.seconds[text(profileId)])).map(([day, seconds]) => [day, Math.floor(seconds / 60)])) });
+
+        /** Whole minutes studied on each of `dates` (YYYY-MM-DD), for the Friends list. */
+        async function minutesOnDays(profileId, dates) {
+            const [{ profiles, runtime }, device] = await Promise.all([readAll(), deviceId()]);
+            const study = Model.profileStudy(object(object(profiles.profiles)[text(profileId)]));
+            const progress = study ? progressWithPending(study, runtime, profileId, device) : {};
+            return Object.fromEntries(dates.map(date => [date, Engine.minutesOn(progress, date)]));
+        }
+
         /** Whole minutes studied this week per day and when a parent's lock ends, for a child's report. */
         async function reportFor(profileId) {
             const [{ profiles, runtime }, device] = await Promise.all([readAll(), deviceId()]);
             const profile = object(object(profiles.profiles)[text(profileId)]);
             const study = Model.profileStudy(profile);
             if (!study) return { dayMinutes: {}, lockEndsAt: null };
-            const progress = Model.mergeProgress(study.progress, { [device]: Object.fromEntries(
-                Object.entries(object(runtime.seconds[text(profileId)])).map(([day, seconds]) => [day, Math.floor(seconds / 60)])) });
+            const progress = progressWithPending(study, runtime, profileId, device);
             const start = Ask?.weekStart ? Ask.weekStart(now()) : Engine.localDateKey(now());
             const dayMinutes = {};
             for (let index = 0; index < 7; index += 1) {
@@ -1120,7 +1131,7 @@
         return Object.freeze({
             ALARM, RUNTIME_KEY, prepare, apply, getState, schedule, onAlarm, startSession, requestEnd, cancelEnd, endGentleThenSwitch,
             skipBreak, undoSkipBreak, skipVideo, looseningNotice, activeHold, skippedVideos, tick, update, foldProgress, handleMessage, deviceId, getChildState, updateChild, startParentLock, endParentLock,
-            switchDecision, addGrant, reportFor, acknowledgeSessionEnd, lockClockNow
+            switchDecision, addGrant, reportFor, minutesOnDays, acknowledgeSessionEnd, lockClockNow
         });
     }
 

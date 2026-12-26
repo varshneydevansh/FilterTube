@@ -277,6 +277,17 @@
             return { date, count: Counter.countOn(state, date, day) };
         });
 
+        /** The last 14 days for Friends, oldest first: { date, count }, count null where a day was not counted. */
+        const countsFor = profileId => serial(async () => {
+            const { day } = await clockNow(await settingsNow());
+            const { state } = await loadCounter(profileId);
+            const today = new Date(day);
+            return Array.from({ length: Counter.KEEP_DAYS }, (_, i) => {
+                const date = Counter.dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - Counter.KEEP_DAYS + 1 + i, 12).getTime());
+                return { date, count: Counter.countOn(state, date, day) };
+            });
+        });
+
         /** The time a Quick lock or Strict mode ends on: moving the computer's clock doesn't end one early. */
         const lockTime = async () => {
             // Outside the queue and never saved: askState asks this from inside a check that holds the queue.
@@ -343,7 +354,7 @@
             api.alarms?.onAlarm?.addListener?.(quiet(onAlarm));
         }
 
-        return { install, onUpdated, onActivated, onRemoved, onAlarm, today, reportFor, lockTime, blockedState, leave, recheck, handleMessage };
+        return { install, onUpdated, onActivated, onRemoved, onAlarm, today, reportFor, countsFor, lockTime, blockedState, leave, recheck, handleMessage };
     }
 
     return Object.freeze({ STORE_KEY, CLOCK_KEY, SESSION_KEY, ALARM, BLOCKED_PAGE, createWebControls });

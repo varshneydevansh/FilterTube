@@ -3684,7 +3684,7 @@
                 view.appendChild(ask);
             }
         }
-        for (const part of [linksCard(data, local), appControlsWebCard(study, role, ctx), preferencesCard(data, local), familyCard(data, local)]) if (part) view.appendChild(part);
+        for (const part of [linksCard(data, local), appControlsWebCard(study, role, ctx), role === 'self' ? root.FilterTubeFriendsUi?.card() : null, preferencesCard(data, local), familyCard(data, local)]) if (part) view.appendChild(part);
         // What an extension can't cover (review 4.4): said plainly, never enforced from here.
         if (state.incognitoAllowed === false && (state.study || running(state))) {
             const note = el('section', 'ft-home-card ft-study-coverage');

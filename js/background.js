@@ -5610,6 +5610,30 @@ const webControls = globalThis.FilterTubeAppControlsWebBackground?.createWebCont
 webControls?.install();
 
 /**
+ * What Friends shares about the active adult profile (Android FriendsService.ownDays): for the last 14 days
+ * the short videos, focus minutes and today's streak. A browser sees only its own short videos, so the count
+ * goes out as "counted in FilterTube only" (c, p), which friends see with that label and never ranked.
+ */
+async function friendsOwnDays() {
+    const profilesV4 = safeObject((await storageGet([FT_PROFILES_V4_KEY]))?.[FT_PROFILES_V4_KEY]);
+    const profileId = normalizeString(profilesV4.activeProfileId) || 'default';
+    const profile = safeObject(safeObject(profilesV4.profiles)[profileId]);
+    const adult = profileId === 'default' || (normalizeString(profile.type) !== 'child' && Object.keys(profile).length > 0);
+    if (!adult || !webControls || !studyBackground) return { ok: true, profileId, adult: false, days: [], profileIds: Object.keys(safeObject(profilesV4.profiles)) };
+    const counts = await webControls.countsFor(profileId);
+    const minutes = await studyBackground.minutesOnDays(profileId, counts.map(day => day.date));
+    const controls = askParentService ? await askParentService.appControlsStateFor({ target: 'filtertube' }).catch(() => null) : null;
+    const streak = Math.min(3650, Math.max(0, Math.trunc(Number(controls?.streak?.currentDays) || 0)));
+    const days = counts.map(({ date, count }, index) => ({
+        d: date,
+        f: Math.min(1440, Math.max(0, Math.trunc(Number(minutes[date]) || 0))),
+        k: index === counts.length - 1 ? streak : 0,
+        ...(count === null ? {} : { c: ['filtertube'], p: Math.min(2000, count) })
+    }));
+    return { ok: true, profileId, adult: true, days, profileIds: Object.keys(safeObject(profilesV4.profiles)) };
+}
+
+/**
  * Requests for a parent (Android notifies with "New family request"). The extension doesn't ask for the
  * `notifications` permission, which would add an install warning; instead the toolbar badge shows how
  * many asks and time requests the active parent profile can answer, next to the dashboard's
@@ -5748,6 +5772,11 @@ function handleAskParentMessage(request, sender, sendResponse) {
 browserAPI.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     if (typeof request?.action === 'string' && request.action.startsWith('FilterTube_AskParent')) {
         return handleAskParentMessage(request, sender, sendResponse);
+    }
+    if (request?.action === 'FilterTube_FriendsOwnDays') {
+        if (!isTrustedUiSender(sender)) { sendResponse?.({ ok: false, error: 'untrusted_sender' }); return false; }
+        friendsOwnDays().then(response => sendResponse?.(response), () => sendResponse?.({ ok: false, error: 'friends_failed' }));
+        return true;
     }
     const webControlsResponse = webControls?.handleMessage(request, sender, {
         extensionPage: isTrustedUiSender(sender),

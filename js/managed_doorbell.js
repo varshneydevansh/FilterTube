@@ -64,8 +64,9 @@
     /**
      * Holds this device's doorbell open until stop(). onSignal(payload, reply) gets each forwarded
      * payload; reply(payload) answers on the same relay session. Reconnects with backoff.
+     * tagId names this device to the relay when the code it waits at is not its own id (Friends).
      */
-    function listen({ ownDeviceId, onSignal, WebSocketImpl = root.WebSocket, relayUrl = DEFAULT_RELAY,
+    function listen({ ownDeviceId, tagId = ownDeviceId, onSignal, WebSocketImpl = root.WebSocket, relayUrl = DEFAULT_RELAY,
         timers = root, onState = null } = {}) {
         let stopped = false;
         let socket = null;
@@ -86,7 +87,7 @@
         }
         async function host() {
             sessionId = randomId();
-            send({ type: 'host_session', code: doorCode, sessionId, deviceId: await hash(ownDeviceId) });
+            send({ type: 'host_session', code: doorCode, sessionId, deviceId: await hash(tagId) });
         }
         function scheduleRetry() {
             clearTimers();
