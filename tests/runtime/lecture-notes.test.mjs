@@ -146,3 +146,32 @@ test('a backup carries lecture notes there and back, merges with newer edits her
     assert.equal('lectureNotes' in phone.storage.ftProfilesV4, false);
     await assert.rejects(phone.io.importV3({ ...clone(backup), integrity: undefined, lectureNotes: { format: 'other' } }, { strategy: 'merge', scope: 'full' }), /lecture notes/);
 });
+
+test('an automatic backup carries lecture notes, saved notes and playlists too, and restores them', async () => {
+    const mine = slide();
+    const from = await device({ ftLectureNotesV1: JSON.stringify(Notes.encode({ default: [mine], gone: [slide()] })) });
+    const source = read('background');
+    const start = source.indexOf('async function createAutoBackupInBackground'), end = source.indexOf('\nfunction ', start);
+    let saved = null, broken = false;
+    const run = async () => vm.runInNewContext(`${source.slice(start, end)}\ncreateAutoBackupInBackground('manual_test')`, {
+        console: { warn() {} }, Date, JSON, Object, globalThis: { FilterTubeIO: { attachBackupPrivateData: (payload, ids) => {
+            if (broken) throw new Error('unreadable'); return from.io.attachBackupPrivateData(payload, clone(ids)); } } },
+        browserAPI: { downloads: { download() {} } }, DEFAULT_PROFILE_ID: 'default', sessionPinCache: new Map(),
+        safeObject: value => value && typeof value === 'object' && !Array.isArray(value) ? value : {},
+        normalizeString: value => typeof value === 'string' ? value.trim() : '', extractPinVerifierFromProfilesV4: () => null,
+        isSessionPinCacheEntryFresh: () => false, storageGet: async () => ({}),
+        readAutoBackupState: async () => ({ settings: { autoBackupEnabled: true, ftProfilesV4: tree() }, profilesV3: {}, theme: 'light' }),
+        buildAutoBackupPayload: () => ({ meta: { version: 3, application: 'FilterTube', exportType: 'full' }, profilesV4: tree() }),
+        downloadWithBrowserApi: async () => ({ ok: true, downloadId: 1 }), revokeBackgroundBlobUrlLater() {}, rotateAutoBackups() {},
+        URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, setTimeout: () => 0, encodeURIComponent,
+        Blob: class { constructor(parts) { saved = JSON.parse(parts.join('')); } }
+    });
+    await run();
+    assert.deepEqual(saved.lectureNotes.profiles, { default: [mine] });
+    const to = await device();
+    await to.io.importV3(clone(saved), { strategy: 'merge', scope: 'full' });
+    assert.deepEqual(Notes.decode(JSON.parse(to.storage.ftLectureNotesV1)).default, [mine]);
+    broken = true; saved = null;
+    await run();
+    assert.ok(saved.profilesV4, 'unreadable notes never stop the settings backup');
+});

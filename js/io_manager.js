@@ -4054,6 +4054,7 @@
         exportBlockTube,
         exportV3,
         exportV3Encrypted,
+        attachBackupPrivateData,
         importV3,
         importV3Encrypted,
         convertAppProfileBackup,

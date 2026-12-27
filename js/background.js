@@ -1118,6 +1118,13 @@ async function createAutoBackupInBackground(triggerType, options = {}) {
                 safeObject(settings?.ftProfilesV4)?.appPreferences, safeObject(preferenceValues))
         };
     }
+    // Same private sections as a manual backup: saved notes, playlists and lecture notes.
+    // Unreadable notes must not stop the settings backup itself.
+    try {
+        await globalThis.FilterTubeIO?.attachBackupPrivateData?.(payload, Object.keys(safeObject(payload.profilesV4?.profiles)));
+    } catch (error) {
+        console.warn('FilterTube Background: automatic backup without notes and playlists', error);
+    }
     if (backupIntegrity && backupIntegrity.available()) await backupIntegrity.attach(payload);
 
     const safePart = (value) => {
