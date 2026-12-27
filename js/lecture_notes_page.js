@@ -5,6 +5,7 @@
     const notes = root.FilterTubeLectureNotes, files = root.FilterTubeLectureFiles, pictures = root.FilterTubeLecturePictures;
     const doc = root.document, main = doc.getElementById('notes'), toastNode = doc.getElementById('toast');
     const ui = root.FilterTubeUiLocalization;
+    let blankOnly = new URLSearchParams(root.location.search).has('blank');
     let lectures = [], all = [], hidden = 0, query = '', pick = {}, open = new URLSearchParams(root.location.search).get('v'), seek = null, toastTimer = null;
     const urls = new Map();
 
@@ -14,7 +15,7 @@
     function el(tag, name, ...content) { const node = doc.createElement(tag); if (name) node.className = name; node.append(...content.filter(item => item !== null && item !== '')); return node; }
     function button(text, name, press) { const node = el('button', name, text); node.type = 'button'; node.addEventListener('click', press); return node; }
     function toast(text) { toastNode.textContent = text; toastNode.hidden = false; root.clearTimeout(toastTimer); toastTimer = root.setTimeout(() => { toastNode.hidden = true; }, 5000); }
-    const count = lecture => { const slides = many('slides', lecture.slides.length); return lecture.hard ? t('slidesHard', { slides, count: lecture.hard }) : slides; };
+    const count = lecture => { const slides = t('count', { count: lecture.slides.length }); return lecture.hard ? t('slidesHard', { slides, count: lecture.hard }) : slides; };
     const day = (shift = 0) => { const at = new Date(); at.setDate(at.getDate() + shift); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`; };
     const name = lecture => lecture.title || t('untitled');
 
@@ -51,6 +52,7 @@
         const lecture = lectures.find(item => item.videoId === slide.videoId);
         lecture.slides = result.slide.deleted ? lecture.slides.filter(item => item.id !== slide.id) : lecture.slides.map(item => item.id === slide.id ? result.slide : item);
         lecture.hard = lecture.slides.filter(item => item.hard).length;
+        lecture.wordless = lecture.slides.filter(notes.blank).length;
         lectures = lectures.filter(item => item.slides.length);
         all = lectures.flatMap(item => item.slides);
         return result.slide;
@@ -67,8 +69,8 @@
         const img = el('img'); img.src = `../assets/images/mascots/${picture}`; img.alt = '';
         return el('div', 'empty', img, el('h2', '', title), el('p', 'soft', body));
     }
-    function go(videoId, slideId = null) {
-        open = videoId; seek = slideId;
+    function go(videoId, slideId = null, blank = false) {
+        open = videoId; blankOnly = blank; seek = slideId;
         root.history.pushState(null, '', videoId ? `?v=${videoId}` : root.location.pathname);
         draw(); if (!slideId) root.scrollTo(0, 0);
     }
@@ -77,7 +79,7 @@
     function drawList() {
         const results = el('div', 'list');
         if (!lectures.length) {
-            main.replaceChildren(top(t('myNotes')), empty('kriti_notebook.webp', t('emptyTitle'), t('emptyBody')), ...(hidden ? [el('p', 'soft', many('hidden', hidden))] : []));
+            main.replaceChildren(top(t('myNotes')), empty('kriti_notebook.webp', t('emptyTitle'), t('emptyBody')), ...(hidden ? [el('p', 'soft', t('someHidden'))] : []));
             return;
         }
         const search = el('input'); search.type = 'search'; search.placeholder = t('search'); search.value = query; search.setAttribute('aria-label', t('search'));
@@ -90,13 +92,15 @@
         };
         chip(t('all'), {});
         if (hard) chip(t('hardCount', { count: hard }), { hard: true });
+        const blank = all.filter(notes.blank).length;
+        if (blank) chip(t('noWords', { count: blank }), { wordless: true });
         const subjects = notes.subjects(lectures);
         if (subjects.length > 1) subjects.forEach(subject => chip(subject, { subject }));
         const waiting = notes.due(all, day()).length;
         main.replaceChildren(top(t('myNotes')), search, chips, ...(waiting ? [el('div', '', button(many('reviseCount', waiting), 'btn-primary', revise))] : []), results);
 
         function fill() {
-            const found = notes.find(lectures, query, pick), searching = !!query.trim() || !!pick.hard;
+            const found = notes.find(lectures, query, pick), searching = !!query.trim() || !!pick.hard || !!pick.wordless;
             results.replaceChildren();
             if (!found.length) return results.append(empty('kriti_magnifier.webp', t('noneTitle'), t('noneBody')));
             const named = found.some(lecture => lecture.subject);
@@ -104,12 +108,13 @@
                 if (named) results.append(el('h2', '', subject || t('other')));
                 for (const lecture of found.filter(item => item.subject === subject)) {
                     const first = lecture.slides[0], whole = lectures.find(item => item.videoId === lecture.videoId);
-                    results.append(((row) => { row.prepend(shot(searching ? first : lecture.slides[lecture.slides.length - 1])); return row; })(
+                    const pictured = searching ? first : lecture.slides.filter(slide => slide.pic).pop();
+                    results.append(((row) => { if (pictured?.pic) row.prepend(shot(pictured)); return row; })(
                         button(el('span', '', el('strong', '', name(lecture)), el('span', 'soft', [lecture.channel, count(whole)].filter(Boolean).join(' · ')),
-                            searching ? el('span', 'soft', el('br'), `${notes.time(first.atMs)}  ${excerpt(first)}`) : ''), 'lecture paper', () => go(lecture.videoId, searching ? first.id : null))));
+                            searching ? el('span', 'soft', el('br'), `${notes.time(first.atMs)}  ${excerpt(first)}`) : ''), 'lecture paper', () => go(lecture.videoId, searching ? first.id : null, !!pick.wordless))));
                 }
             }
-            if (hidden) results.append(el('p', 'soft', many('hidden', hidden)));
+            if (hidden) results.append(el('p', 'soft', t('someHidden')));
             if (!searching && !pick.subject) results.append(backup());
         }
         fill();
@@ -136,7 +141,18 @@
         const about = el('p', 'soft', [lecture.channel, count(lecture)].filter(Boolean).join(' · '));
         main.replaceChildren(top(name(lecture), () => go(null)), about, el('div', 'noprint', save), choices,
             ...(lecture.note ? [el('section', 'slide paper', el('b', 'soft', t('typedNote')), el('p', 'line', lecture.note))] : []), holder);
-        for (const slide of lecture.slides) holder.append(slideCard(slide));
+        const cards = () => holder.replaceChildren(...lecture.slides.filter(slide => !blankOnly || notes.blank(slide)).map(slideCard));
+        // What still needs words, on its own: writing them takes each note off this list.
+        if (!lecture.wordless) blankOnly = false;
+        if (blankOnly || lecture.wordless && lecture.wordless < lecture.slides.length) {
+            const chips = el('div', 'chips noprint');
+            for (const [text, on] of [[t('all'), false], [t('noWords', { count: lecture.wordless }), true]]) {
+                const chip = button(text, 'chip', () => { blankOnly = on; chips.querySelectorAll('.chip').forEach(item => item.setAttribute('aria-pressed', String(item === chip))); cards(); });
+                chip.setAttribute('aria-pressed', String(on === blankOnly)); chips.append(chip);
+            }
+            holder.before(chips);
+        }
+        cards();
         const target = seek && holder.querySelector(`[data-id="${seek}"]`); seek = null;
         target?.scrollIntoView({ block: 'center' });
     }
@@ -153,7 +169,7 @@
         const field = el('textarea'); field.maxLength = notes.MAX_LINE; field.value = slide.line; field.placeholder = t('lineHint'); field.setAttribute('aria-label', t('lineTitle'));
         const write = el('div', 'list noprint', field, el('div', '', button(t('lineSave'), 'btn-primary', async () => { const next = await change(slide, { line: field.value }); if (next) replace(next).querySelector('.write').focus(); })));
         write.hidden = true;
-        const hard = button(t('markHard'), 'chip hard', async () => { const next = await change(slide, { hard: !slide.hard }); if (next) replace(next).querySelector('.hard').focus(); });
+        const hard = button(t('markHard'), 'chip hard', async () => { const next = await change(slide, { hard: !slide.hard }); if (next) (node => (node.querySelector('.hard') || node.querySelector('.write')).focus())(replace(next)); });
         hard.setAttribute('aria-pressed', String(slide.hard));
         const remove = button('×', 'quiet end', async () => {
             if (!root.confirm(t('deleteSlide', { time: notes.time(slide.atMs) }))) return;
@@ -162,9 +178,9 @@
             if (!lectures.some(item => item.videoId === slide.videoId)) go(null);
         });
         remove.setAttribute('aria-label', t('deleteSlide', { time: notes.time(slide.atMs) }));
-        card.append(...[shot(slide), el('div', 'row', play(slide), slide.hard ? el('span', 'soft', t('markedHard')) : ''), line,
+        card.append(...[slide.pic ? shot(slide) : '', el('div', 'row', play(slide), slide.hard ? el('span', 'soft', t('markedHard')) : ''), slide.live ? el('p', 'soft', t('live')) : '', line,
             slide.said ? el('p', 'said soft', el('b', '', t('teacherSaid')), slide.said) : '', write,
-            el('div', 'row noprint', hard, button(slide.line ? t('lineTitle') : t('addLine'), 'chip write', () => { write.hidden = !write.hidden; if (!write.hidden) field.focus(); }), remove)].filter(Boolean));
+            el('div', 'row noprint', notes.inStudy(slide) || slide.hard ? hard : '', button(slide.line ? t('lineTitle') : t('addLine'), 'chip write', () => { write.hidden = !write.hidden; if (!write.hidden) field.focus(); }), remove)].filter(Boolean));
         return card;
     }
 
@@ -182,7 +198,7 @@
             const see = slide.line || slide.said ? button(t(slide.line ? 'showLine' : 'showSaid'), 'btn-secondary', () => { answer.hidden = false; see.remove(); }) : '';
             const next = async ok => { if (await change(slide, ok ? { hard: false } : { dueDay: day(1) })) { if (ok) got++; index++; step(); } };
             main.replaceChildren(top(t('revise'), () => go(null)), el('p', 'soft', t('reviseStep', { current: index + 1, total: waiting.length })),
-                el('article', 'slide paper', shot(slide, true), el('h2', '', t('explain')), el('p', 'soft', t(slide.line ? 'explainLine' : 'explainPlay', { time: notes.time(slide.atMs) })), see, answer, el('div', '', play(slide))),
+                el('article', 'slide paper', slide.pic ? shot(slide, true) : '', el('h2', '', t('explain')), el('p', 'soft', t(slide.line ? 'explainLine' : 'explainPlay', { time: notes.time(slide.atMs) })), see, answer, el('div', '', play(slide))),
                 el('div', 'row', button(t('notYet'), 'btn-secondary', () => next(false)), button(t('gotIt'), 'btn-primary', () => next(true))), el('p', 'soft', t('notYetBody')));
             root.scrollTo(0, 0);
         };

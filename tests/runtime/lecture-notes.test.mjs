@@ -67,11 +67,11 @@ test('a zip of pictures comes back whole, and the Word file is one', async () =>
     assert.equal(names[0], '[Content_Types].xml'); assert.ok(names.includes('word/media/p0.jpg')); assert.ok(body.includes('&lt;x&gt;') && body.includes('A &amp; B'));
 });
 
-function worker({ state = 'STUDY', slides = true, settings = {}, authorized = true, tabUrl = `https://www.youtube.com/watch?v=${VIDEO}` } = {}) {
-    const storage = { ftProfilesV4: { activeProfileId: 'default' } }, kept = new Map();
+function worker({ type = 'account', full = false, state = 'STUDY', slides = true, settings = {}, authorized = true, tabUrl = `https://www.youtube.com/watch?v=${VIDEO}` } = {}) {
+    const storage = { ftProfilesV4: { activeProfileId: 'default', profiles: { default: { type } } } }, kept = new Map();
     const api = { runtime: { lastError: null, getURL: path => `ext://${path}` }, tabs: { get: (_, done) => done({ url: tabUrl }), create() {} },
         storage: { local: { get: (keys, done) => setTimeout(() => done(Object.fromEntries(keys.map(key => [key, storage[key]]))), 1), set: (value, done) => setTimeout(() => { Object.assign(storage, value); done(); }, 1) } } };
-    const pictures = { hash: async bytes => Buffer.from(await webcrypto.subtle.digest('SHA-256', bytes)).toString('hex'), put: async (name, bytes) => { kept.set(name, bytes); }, remove: async name => { kept.delete(name); } };
+    const pictures = { hash: async bytes => Buffer.from(await webcrypto.subtle.digest('SHA-256', bytes)).toString('hex'), put: async (name, bytes) => { if (full) throw new Error('quota'); kept.set(name, bytes); }, remove: async name => { kept.delete(name); } };
     const service = Background.create({ api, notes: Notes, pictures, profileAuthorized: async () => authorized, getSettings: async () => settings, now: () => 5000 + serial, randomId: id,
         getStudyState: async () => ({ state, study: { focus: slides ? {} : { slides: false } }, packIds: ['cs'], packs: [{ id: 'cs', shortName: 'GATE CSE', chips: ['Algorithms'] }] }) });
     const page = { extensionPage: false, youtubeContent: true }, own = { extensionPage: true, youtubeContent: false }, tab = { frameId: 0, tab: { id: 7 } };
@@ -93,10 +93,37 @@ test('a press during study saves the slide with its topic; two at once are both 
     assert.equal((await w.own({ action: 'FilterTube_LectureCount' })).count, 1);
 });
 
-test('nothing is saved outside study, with the switch off, or for another video', async () => {
-    assert.equal((await worker({ state: 'BREAK' }).page(press())).error, 'not_studying');
-    assert.equal((await worker({ slides: false }).page(press())).error, 'not_studying');
+test('any video saves outside study except in a child profile; in a round the Study switch decides', async () => {
+    for (const state of ['OFF', 'BREAK']) {
+        const w = worker({ state, slides: false });
+        assert.ok((await w.page(press({ live: true }))).ok);
+        const saved = (await w.own({ action: 'FilterTube_LectureList' })).lectures[0].slides[0];
+        assert.deepEqual([saved.from, saved.live, saved.subject], ['watch', true, '']);
+        assert.equal((await worker({ state, type: 'child' }).page(press())).error, 'not_here');
+    }
+    const round = worker({ type: 'child' }); await round.page(press());
+    const saved = (await round.own({ action: 'FilterTube_LectureList' })).lectures[0].slides[0];
+    assert.equal(saved.from, 'study'); assert.equal('live' in saved, false);
+    assert.equal((await worker({ slides: false }).page(press())).error, 'not_here');
     assert.equal((await worker({ tabUrl: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' }).page(press())).error, 'not_this_video');
+    assert.equal((await worker({ tabUrl: `https://www.youtube.com/shorts/${VIDEO}` }).page(press())).error, 'not_this_video');
+});
+
+test('a moment is saved without a picture when there is none or no room for it', async () => {
+    const none = await worker({ state: 'OFF' }).page(press({ picture: undefined }));
+    assert.deepEqual([none.ok, none.noRoom], [true, false]);
+    const w = worker({ state: 'OFF', full: true }), full = await w.page(press());
+    assert.deepEqual([full.ok, full.noRoom], [true, true]);
+    assert.equal((await w.own({ action: 'FilterTube_LectureList' })).lectures[0].slides[0].pic, null);
+    assert.equal((await worker({ state: 'OFF' }).page(press({ picture: 'data:text/html;base64,AAAA' }))).error, 'no_picture');
+});
+
+test('notes still without words can be found alone; older records count as made in study', () => {
+    const { from, ...old } = slide(), written = Notes.edit(slide({ study: false }), { line: 'mine' }, 2000);
+    assert.equal(Notes.inStudy(old), true); assert.equal(Notes.inStudy(written), false);
+    const list = Notes.lectures([old, written]);
+    assert.equal(list[0].wordless, 1);
+    assert.deepEqual(Notes.find(list, '', { wordless: true })[0].slides.map(item => item.id), [old.id]);
 });
 
 test('a page can never read notes or delete them, and a locked profile stays shut', async () => {

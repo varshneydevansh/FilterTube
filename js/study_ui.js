@@ -2252,13 +2252,13 @@
         try { runtime().tabs.create({ url: runtime().runtime.getURL('html/lecture-notes.html') }); } catch (e) { }
     }
 
-    /** Slides saved from lectures, once there are any (Android StudyDashboardActivity's My notes card). */
+    /** Moments saved from videos, once there are any (Android StudyDashboardActivity's My notes card). */
     function lectureNotesCard(data) {
         const count = Number(object(data.lectures).count) || 0;
         if (!count) return null;
         const card = el('section', 'ft-home-card ft-links');
         const title = text(data.lectures.title);
-        const slides = plural('lecture.slides', count, '{count} slide', '{count} slides');
+        const slides = t('lecture.count', 'Notes: {count}', { count });
         card.appendChild(linkRow(t('lecture.myNotes', 'My notes'), title ? `${slides} · ${title}` : slides, openLectureNotes));
         return card;
     }

@@ -1,4 +1,4 @@
-/* Lecture notes in the worker: slides saved from a study lecture, per profile (Android LectureSlideStore, LectureCapture).
+/* Lecture notes in the worker: moments saved from a video, per profile (Android LectureSlideStore, LectureCapture).
  * Words live in storage as the backup section itself; pictures live in IndexedDB. A page can save a slide and edit
  * the ones it just saved; only FilterTube's own pages can read them. */
 (function (root, factory) {
@@ -22,11 +22,12 @@
         }
         const write = all => set({ [KEY]: JSON.stringify(notes.encode(all)) });
 
-        async function active() {
-            const id = object((await get(['ftProfilesV4'])).ftProfilesV4).activeProfileId;
+        async function current() {
+            const tree = object((await get(['ftProfilesV4'])).ftProfilesV4), id = tree.activeProfileId;
             if (typeof id !== 'string' || !id) throw Error('no_profile');
-            return id;
+            return { id, child: object(object(tree.profiles)[id]).type === 'child' };
         }
+        const active = async () => (await current()).id;
         /** The video open in the tab now; the sender's address can be the one the page first loaded with. */
         async function videoIn(sender) {
             if (sender?.frameId !== 0 || !Number.isInteger(sender?.tab?.id)) return null;
@@ -52,28 +53,31 @@
 
         async function save(request, sender) {
             const state = await getStudyState();
-            if (state?.state !== 'STUDY' || object(object(state.study).focus).slides === false) throw Error('not_studying');
+            const profile = await current(), study = state?.state === 'STUDY';
+            // In a round the Study switch decides; outside one, any full video, but never a child's profile (Android LectureNotesAccess.savesOn).
+            if (study ? object(object(state.study).focus).slides === false : profile.child) throw Error('not_here');
             const videoId = await videoIn(sender);
             if (!videoId || videoId !== request.videoId || !Number.isFinite(request.atMs)) throw Error('not_this_video');
-            const profileId = await active();
-            const match = /^data:(image\/(?:jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(request.picture || ''));
-            if (!match || match[2].length * 3 / 4 > notes.MAX_PICTURE) throw Error('no_picture');
-            const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
-            const sha256 = await pictures.hash(bytes);
-            const pic = { sha256, w: request.width, h: request.height, bytes: bytes.length, type: match[1] };
+            const profileId = profile.id;
+            // Without a picture (a protected video) the moment and its words are still saved.
+            const match = !request.picture && !request.id ? null : /^data:(image\/(?:jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(request.picture || ''));
+            if ((request.picture || request.id) && (!match || match[2].length * 3 / 4 > notes.MAX_PICTURE)) throw Error('no_picture');
+            const bytes = match && Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+            const wanted = bytes && { sha256: await pictures.hash(bytes), w: request.width, h: request.height, bytes: bytes.length, type: match[1] };
             return inOrder(async () => {
                 const all = await read(), mine = all[profileId] || [];
                 const old = request.id ? mine.find(slide => slide.id === request.id && slide.videoId === videoId && !slide.deleted) : null;
                 if (request.id && !old) throw Error('gone');
+                // The picture first: a slide never points at one that isn't there. With no room for it, the words still save.
+                let pic = wanted;
+                if (wanted) try { await pictures.put(wanted.sha256, bytes); } catch (error) { if (old) throw error; pic = null; }
                 const slide = old ? notes.edit(old, { pic, atMs: request.atMs, ...('said' in request ? { said: request.said } : {}) }, now())
-                    : notes.create({ id: randomId(), videoId, title: request.title, channel: request.channel, subject: subjectOf(request.title, state), atMs: request.atMs, pic, now: now() });
+                    : notes.create({ id: randomId(), videoId, title: request.title, channel: request.channel, subject: study ? subjectOf(request.title, state) : '', atMs: request.atMs, pic, now: now(), study, live: request.live === true });
                 if (!slide) throw Error('invalid');
-                // The picture first: a slide never points at one that isn't there.
-                await pictures.put(sha256, bytes);
                 all[profileId] = [...mine.filter(item => item.id !== slide.id), slide];
                 await write(all);
                 if (old) await dropUnused(all, old.pic?.sha256);
-                return { ok: true, id: slide.id, atMs: slide.atMs, count: all[profileId].filter(item => item.videoId === videoId && !item.deleted).length };
+                return { ok: true, id: slide.id, atMs: slide.atMs, noRoom: !!wanted && !pic, count: all[profileId].filter(item => item.videoId === videoId && !item.deleted).length };
             });
         }
 
@@ -145,7 +149,7 @@
                 if (extensionPage && action === `${PREFIX}Count`) return count(request);
                 if ((youtubeContent || extensionPage) && action === `${PREFIX}Open`) {
                     if (!/^[A-Za-z0-9_-]{11}$/.test(request.videoId)) throw Error('not_this_video');
-                    api.tabs.create({ url: api.runtime.getURL(`html/lecture-notes.html?v=${request.videoId}`) });
+                    api.tabs.create({ url: api.runtime.getURL(`html/lecture-notes.html?v=${request.videoId}${request.wordless === true ? '&blank=1' : ''}`) });
                     return { ok: true };
                 }
                 throw Error('not_allowed');

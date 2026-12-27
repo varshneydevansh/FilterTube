@@ -1,4 +1,4 @@
-/* Lecture notes (format v1): slides saved from a study lecture. Mirrors Android LectureSlides.kt, pure.
+/* Lecture notes (format v1): moments saved from a video, in Study or outside it. Mirrors Android LectureSlides.kt, pure.
  * A slide is kept whole, so fields a newer app added survive every edit, backup and restore. */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -42,9 +42,10 @@
         return copy;
     }
 
-    function create({ id, videoId, title, channel, subject, atMs, pic = null, now }) {
+    function create({ id, videoId, title, channel, subject, atMs, pic = null, now, study = true, live = false }) {
         return of({ v: VERSION, id, videoId, title: clip(title, MAX_NAME), channel: clip(channel, MAX_NAME), subject: clip(subject, MAX_NAME),
-            atMs: Math.max(0, Math.floor(atMs)), line: '', said: '', hard: false, dueDay: '', pic, createdMs: now, editedMs: now, deleted: false });
+            atMs: Math.max(0, Math.floor(atMs)), line: '', said: '', hard: false, dueDay: '', pic, createdMs: now, editedMs: now, deleted: false,
+            from: study ? 'study' : 'watch', ...(live ? { live: true } : {}) });
     }
 
     /** change: line, said, hard, dueDay, pic+atMs, or deleted (its words and picture go; the record stays so other devices learn of it). */
@@ -107,6 +108,9 @@
     }
 
     const shown = slide => slide.v === VERSION && !slide.deleted;
+    /** Records from before notes worked on every video were all made in Study. */
+    const inStudy = slide => (slide.from ?? 'study') === 'study';
+    const blank = slide => !slide.line.trim();
     /** Newest lecture first; its slides in the order they were taught. */
     function lectures(slides, notes = {}) {
         const groups = new Map();
@@ -116,18 +120,18 @@
             const first = key => named.find(slide => slide[key].trim())?.[key] || '';
             return { videoId, title: first('title'), channel: first('channel'), subject: first('subject'), note: String(notes[videoId] || ''),
                 slides: all.sort((a, b) => a.atMs - b.atMs || (a.id < b.id ? -1 : 1)),
-                hard: all.filter(slide => slide.hard).length, newest: Math.max(...all.map(slide => slide.createdMs)) };
+                hard: all.filter(slide => slide.hard).length, wordless: all.filter(blank).length, newest: Math.max(...all.map(slide => slide.createdMs)) };
         }).sort((a, b) => b.newest - a.newest);
     }
     const subjects = list => Array.from(new Set(list.map(lecture => lecture.subject).filter(Boolean)));
 
     /** Every word must appear in the lecture's name, teacher, subject or typed note, the slide's own line, or what the teacher said. */
-    function find(list, query, { hard = false, subject = null } = {}) {
+    function find(list, query, { hard = false, subject = null, wordless = false } = {}) {
         const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
         return list.flatMap(lecture => {
             if (subject !== null && lecture.subject !== subject) return [];
             const head = `${lecture.title}\n${lecture.channel}\n${lecture.subject}\n${lecture.note}`.toLowerCase();
-            const slides = lecture.slides.filter(slide => (!hard || slide.hard)
+            const slides = lecture.slides.filter(slide => (!hard || slide.hard) && (!wordless || blank(slide))
                 && words.every(word => head.includes(word) || slide.line.toLowerCase().includes(word) || slide.said.toLowerCase().includes(word)));
             return slides.length ? [{ ...lecture, slides }] : [];
         });
@@ -175,5 +179,5 @@
     const isHash = value => HASH.test(value);
 
     return Object.freeze({ FORMAT, MAX_PICTURE, MAX_LINE, of, create, edit, merge, mergeAll, canonical, encode, decode,
-        lectures, subjects, find, due, said, time, link, isBlack, sameSlide, isHash });
+        lectures, subjects, find, due, said, time, link, inStudy, blank, isBlack, sameSlide, isHash });
 }));

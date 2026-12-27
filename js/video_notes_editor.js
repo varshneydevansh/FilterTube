@@ -70,12 +70,12 @@
         }
         preview(record); controls();
     }
-    /** Slides saved from this lecture open from its note (Android NativeMainVideoNotesDialog). */
+    /** Moments saved from this video open from its note (Android NativeMainVideoNotesDialog). */
     async function showSlides(videoId) {
         const lecture = message => new Promise(resolve => api.runtime.sendMessage({ videoId, ...message }, value => resolve(api.runtime.lastError ? null : value)));
         const count = (await lecture({ action: 'FilterTube_LectureCount' }))?.count || 0, open = byId('slides');
         open.hidden = !count;
-        open.textContent = count === 1 ? 'Open 1 slide' : `Open ${count} slides`;
+        open.textContent = `Notes: ${count}`;
         open.onclick = () => { void lecture({ action: 'FilterTube_LectureOpen' }); };
     }
     async function load() {

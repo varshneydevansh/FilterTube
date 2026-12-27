@@ -1,6 +1,7 @@
-/* The slide button on the player during a study round (Android LectureCapture.kt), isolated content world.
- * One press saves the picture on screen, its moment and what the captions showed; the lecture never pauses.
- * The last few seconds are kept in memory only, so a slide that just went by can still be saved.
+/* The save button on the player (Android LectureCapture.kt), isolated content world.
+ * One press saves the picture on screen, its moment and what the captions showed; the video never pauses.
+ * In a study round the button stays, and the last few seconds are kept in memory only, so a slide that just
+ * went by can still be saved. On any other video it comes and goes with the player's own controls and nothing is kept.
  * study_overlay.js says when study starts and ends. */
 (function (root) {
     'use strict';
@@ -9,9 +10,11 @@
     const runtime = root.browser?.runtime || root.chrome?.runtime;
     if (!['www.youtube.com', 'm.youtube.com'].includes(root.location?.hostname)) return;
     const SIDE = 1280, EVERY = 2000, KEPT = 3, SHOWN = 5000;
-    let on = false, host = null, shadow = null, timer = null, captionTimer = null, hideTimer = null, busy = false, card = null;
+    let on = false, study = false, host = null, shadow = null, timer = null, captionTimer = null, hideTimer = null, busy = false, card = null;
     let frames = [], captions = [], video = '';
-    let small = null;
+    let small = null, watcher = null, watched = null, ending = null;
+    /** Saved on this video and still without words: offered once when it ends. */
+    const wordless = new Set();
 
     const t = (key, fallback, values = {}) => {
         const text = root.FilterTubeAdmissionOverlay?.text?.(key, fallback) || fallback;
@@ -32,8 +35,14 @@
     const videoId = () => root.location.pathname === '/watch' ? new URLSearchParams(root.location.search).get('v') || '' : '';
     const player = () => doc.getElementById('movie_player') || doc.querySelector('#player-container-id .html5-video-player');
     const screen = () => player()?.querySelector('video') || null;
+    const advert = () => !!player()?.classList.contains('ad-showing');
+    const live = () => screen()?.duration === Infinity || !!player()?.querySelector('.ytp-time-display.ytp-live');
+    /** A short opened on the full player is still a short. */
+    const short = () => { const node = screen(); return !!node && node.videoHeight > node.videoWidth && node.duration <= 180; };
+    /** Outside Study: any full video, for a grown-up's profile (Android LectureNotesAccess.savesOn). */
+    const savesHere = () => study || root.currentSettings?.activeProfileKind === 'account' && root.currentSettings.enabled !== false && !short();
     /** Never an advert, and never a frame that isn't there yet. */
-    const ready = node => !!node && node.readyState >= 2 && node.videoWidth > 0 && !player()?.classList.contains('ad-showing');
+    const ready = node => !!node && node.readyState >= 2 && node.videoWidth > 0 && !advert();
 
     function draw(canvas) {
         const node = screen();
@@ -52,10 +61,11 @@
         } catch (_) { return null; } // A protected picture: the browser refuses, so there is nothing to save.
     }
 
+    function fresh() { video = videoId(); frames = []; captions = []; wordless.clear(); }
     /** Three frames, two seconds apart, in the same three canvases. Rests while paused, hidden or already open. */
     function keep() {
         if (doc.hidden || card || screen()?.paused) return;
-        if (video !== videoId()) { video = videoId(); frames = []; captions = []; }
+        if (video !== videoId()) fresh();
         const spare = frames.length >= KEPT ? frames.shift().canvas : doc.createElement('canvas');
         const frame = draw(spare);
         if (frame) frames.push(frame);
@@ -80,26 +90,32 @@
         channel: (doc.querySelector('ytd-watch-metadata ytd-channel-name a, #owner ytd-channel-name a, .slim-owner-channel-name')?.textContent || '').trim()
     });
     async function store(frame, id) {
-        const url = await picture(frame);
-        if (!url || frame.videoId !== videoId()) return null;
-        return send({ action: 'FilterTube_LectureSave', id, videoId: frame.videoId, atMs: frame.atMs, picture: url, width: frame.canvas.width, height: frame.canvas.height, ...lecture() });
+        const url = frame.canvas ? await picture(frame) : null;
+        if (frame.canvas && !url || frame.videoId !== videoId()) return null;
+        return send({ action: 'FilterTube_LectureSave', id, videoId: frame.videoId, atMs: frame.atMs, live: live(), ...lecture(),
+            ...(url ? { picture: url, width: frame.canvas.width, height: frame.canvas.height } : {}) });
     }
     /** The words arrive a little after the picture: once they have been said. */
     function addWords(id, atMs, forVideo) {
+        // Outside Study nothing listens beforehand: only from the press until its words have been said.
+        if (!study) { listen(); root.clearInterval(captionTimer); captionTimer = root.setInterval(listen, 500); }
         root.setTimeout(() => {
+            if (!study) root.clearInterval(captionTimer);
             const said = forVideo === videoId() || forVideo === video ? notes.said(captions, atMs) : '';
             if (said) void send({ action: 'FilterTube_LectureEdit', id, change: { said } });
         }, 6000);
     }
 
     async function save() {
-        if (busy) return;
-        const frame = draw(doc.createElement('canvas'));
-        if (!frame) return say(t('lecture.noPicture', 'There is no picture to save right now. Some videos don\'t allow it.'));
+        const node = screen();
+        if (busy || !node || advert()) return;
+        if (video !== videoId()) fresh();
+        // Without a picture (a protected video) the moment and its words are still saved.
+        const frame = draw(doc.createElement('canvas')) || { canvas: null, tiles: null, atMs: Math.max(0, Math.round(node.currentTime * 1000)), videoId: videoId() };
         busy = true;
         // What was on screen before, without the pictures that show the same slide.
         const earlier = [];
-        for (const old of frames.slice().reverse()) {
+        if (frame.canvas) for (const old of frames.slice().reverse()) {
             if (old.videoId === frame.videoId && old.atMs < frame.atMs && ![frame, ...earlier].some(seen => notes.sameSlide(seen.tiles, old.tiles))) earlier.push(old);
         }
         const done = await store(frame);
@@ -107,7 +123,10 @@
         if (!done?.ok) return say(t('lecture.notSaved', 'That didn\'t save. Check free space and try again.'));
         frames = []; // The card keeps these canvases; the next ones are new.
         addWords(done.id, frame.atMs, frame.videoId);
-        preview({ id: done.id, count: done.count, frame, earlier, hard: false, line: '' });
+        wordless.add(done.id);
+        if (done.noRoom) frame.canvas = null;
+        preview({ note: done.noRoom ? t('lecture.lowSpace', 'Saved without a picture. Your storage is nearly full.')
+            : frame.canvas ? '' : t('lecture.noPicture', 'Saved without a picture. This video doesn\'t allow one.'), id: done.id, count: done.count, frame, earlier, hard: false, line: '' });
     }
 
     const STYLE = `
@@ -118,6 +137,7 @@
       .take { position: absolute; inset-inline-end: 16px; top: 50%; margin-top: -24px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
         background: rgba(20, 18, 16, .62); opacity: .5; transition: opacity 140ms ease-out, transform 100ms ease-out; }
       .take:hover, .take:focus-visible, .take.done { opacity: 1; }
+      .take.away:not(:focus-visible) { opacity: 0; pointer-events: none; }
       .take:active { transform: scale(.94); }
       .take svg { width: 24px; height: 24px; }
       .tip, .look, .card { position: absolute; inset-inline-end: 76px; top: 50%; pointer-events: auto; background: rgba(20, 18, 16, .92); border-radius: 14px; }
@@ -139,11 +159,11 @@
       textarea { pointer-events: auto; width: 100%; min-height: 64px; resize: none; border: 0; border-radius: 10px; padding: 10px; background: #fff; color: #1b1a18; font-size: 15px; }
       [hidden] { display: none !important; }
       @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }`;
-    const ICON = 'M4 5h16v11H4zM8 20h8M12 16v4M12 8v5M9.5 10.5h5';
+    const ICON = 'M3.2 8.4V6.6C3.2 5.3 4.2 4.4 5.4 4.4H7.6M16.4 4.4h2.2C19.8 4.4 20.8 5.3 20.8 6.6V8.4M20.8 15.6v1.8C20.8 18.7 19.8 19.6 18.6 19.6H16.4M7.6 19.6H5.4C4.2 19.6 3.2 18.7 3.2 17.4V15.6M12 8.6v6.8M8.6 12h6.8';
 
     function mount() {
         const target = player();
-        if (!on || !target || !videoId()) return unmount();
+        if (!on || !target || !videoId() || !savesHere()) return unmount();
         if (host?.isConnected && host.parentNode === target) return;
         unmount();
         host = el('div'); host.id = 'filtertube-lecture-capture';
@@ -151,7 +171,7 @@
         for (const type of ['keydown', 'keyup', 'keypress', 'click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) host.addEventListener(type, event => event.stopPropagation());
         shadow = host.attachShadow({ mode: 'closed' });
         const take = button('take', '', save);
-        take.setAttribute('aria-label', t('lecture.capture', 'Save this slide')); take.title = take.getAttribute('aria-label');
+        take.setAttribute('aria-label', t('lecture.capture', 'Save this moment')); take.title = take.getAttribute('aria-label');
         const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
         svg.setAttribute('viewBox', '0 0 24 24'); path.setAttribute('d', ICON);
         for (const [key, value] of [['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.8'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) path.setAttribute(key, value);
@@ -159,9 +179,28 @@
         shadow.append(el('style', '', STYLE), take, el('div', 'at'));
         host.dir = root.FilterTubeAdmissionOverlay?.getDirection?.() || 'ltr';
         target.appendChild(host);
-        void Promise.resolve(root.FilterTubeAdmissionOverlay?.loadLocale?.()).then(() => { take.title = t('lecture.capture', 'Save this slide'); take.setAttribute('aria-label', take.title); if (host) host.dir = root.FilterTubeAdmissionOverlay?.getDirection?.() || 'ltr'; }).catch(() => {});
+        watcher = new root.MutationObserver(follow);
+        watcher.observe(target, { attributes: true, attributeFilter: ['class'] });
+        watched = doc.getElementById('player-control-overlay');
+        if (watched) watcher.observe(watched, { attributes: true, attributeFilter: ['class'] });
+        ending = event => { if (event.target === screen() && !advert()) offerWords(); };
+        target.addEventListener('ended', ending, true);
+        follow();
+        void Promise.resolve(root.FilterTubeAdmissionOverlay?.loadLocale?.()).then(() => { take.title = t('lecture.capture', 'Save this moment'); take.setAttribute('aria-label', take.title); if (host) host.dir = root.FilterTubeAdmissionOverlay?.getDirection?.() || 'ltr'; }).catch(() => {});
     }
-    function unmount() { root.clearTimeout(hideTimer); host?.remove(); host = null; shadow = null; card = null; }
+    /** Outside Study the button belongs to the player's controls. Over an advert it has no place at all. */
+    function follow() {
+        const away = advert() || !study && (watched ? !watched.classList.contains('fadein') : !!player()?.classList.contains('ytp-autohide'));
+        shadow?.querySelector('.take')?.classList.toggle('away', away);
+    }
+    /** The video is over: one quiet way to add words to what was saved without any. */
+    function offerWords() {
+        if (!wordless.size || card || video !== videoId()) return;
+        const id = videoId(), text = t('lecture.noWords', 'No words yet: {count}', { count: wordless.size });
+        wordless.clear();
+        show(button('tip', text, () => { show(null); void send({ action: 'FilterTube_LectureOpen', videoId: id, wordless: true }); }), 12000);
+    }
+    function unmount() { root.clearTimeout(hideTimer); watcher?.disconnect(); if (ending) host?.parentNode?.removeEventListener('ended', ending, true); watcher = watched = ending = null; host?.remove(); host = null; shadow = null; card = null; }
 
     function show(node, forMs) {
         root.clearTimeout(hideTimer);
@@ -176,21 +215,21 @@
         if (!shadow) return;
         const look = button('look', '', () => open(slide));
         const words = t('lecture.savedAt', 'Saved, {time}', { time: notes.time(slide.frame.atMs) });
-        look.setAttribute('aria-label', `${words}. ${t('lecture.openSlide', 'Open this slide')}`);
-        look.append(slide.frame.canvas, el('span', '', words));
+        look.setAttribute('aria-label', `${words}. ${t('lecture.openSlide', 'Open this note')}`);
+        look.append(...[slide.frame.canvas, el('span', '', slide.note ? `${words}. ${slide.note}` : words)].filter(Boolean));
         show(look, SHOWN);
     }
 
     function open(slide) {
         card = slide;
         const box = el('div', 'card');
-        box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', t('lecture.openSlide', 'Open this slide'));
+        box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', t('lecture.openSlide', 'Open this note'));
         const close = () => { card = null; show(null); };
         box.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); close(); shadow?.querySelector('.take')?.focus(); } });
         const top = el('div', 'top'), shut = button('shut', '×', close);
         shut.setAttribute('aria-label', t('dashboard.modal.close', 'Close'));
         top.append(el('strong', '', t('lecture.savedAt', 'Saved, {time}', { time: notes.time(slide.frame.atMs) })), shut);
-        box.append(top, slide.frame.canvas);
+        box.append(...[top, slide.frame.canvas].filter(Boolean));
         if (slide.earlier.length) {
             const before = el('div', 'before');
             for (const frame of slide.earlier) {
@@ -217,24 +256,27 @@
         const add = button('pill', slide.line || t('lecture.addLine', 'Add a line'), () => { write.hidden = !write.hidden; if (!write.hidden) field.focus(); });
         write.append(field, button('pill main', t('lecture.lineSave', 'Save line'), async () => {
             const result = await send({ action: 'FilterTube_LectureEdit', id: slide.id, change: { line: field.value } });
-            if (result?.ok) { slide.line = result.slide.line; add.textContent = slide.line || t('lecture.addLine', 'Add a line'); write.hidden = true; add.focus(); }
+            if (result?.ok) { slide.line = result.slide.line; if (slide.line) wordless.delete(slide.id); else wordless.add(slide.id); add.textContent = slide.line || t('lecture.addLine', 'Add a line'); write.hidden = true; add.focus(); }
         }));
-        row.append(hard, add);
-        box.append(row, write, button('pill', t('lecture.openSaved', 'Open {slides}', { slides: many('lecture.slides', slide.count, '{count} slide', '{count} slides') }),
+        row.append(...(study || slide.hard ? [hard, add] : [add]));
+        box.append(row, write, button('pill', t('lecture.count', 'Notes: {count}', { count: slide.count }),
             () => { void send({ action: 'FilterTube_LectureOpen', videoId: slide.frame.videoId }); }));
         show(box);
         shut.focus({ preventScroll: true });
     }
 
     function setState(state) {
-        const next = state?.state === 'STUDY' && state.lectureSlides !== false && !(root.navigator.deviceMemory < 2);
-        if (next === on) { if (on) mount(); return; }
-        on = next;
+        const round = state?.state === 'STUDY', next = !round || state.lectureSlides !== false;
+        if (next === on && round === study) { if (on) mount(); return; }
+        on = next; study = round;
         root.clearInterval(timer); root.clearInterval(captionTimer);
-        if (!on) { frames = []; captions = []; return unmount(); }
+        frames = []; captions = [];
+        unmount();
+        if (!on) return;
         mount();
-        timer = root.setInterval(() => { mount(); keep(); }, EVERY);
-        captionTimer = root.setInterval(listen, 500);
+        const buffer = study && !(root.navigator.deviceMemory < 2);
+        timer = root.setInterval(() => { if (doc.hidden) return; mount(); if (buffer) keep(); }, EVERY);
+        if (study) captionTimer = root.setInterval(listen, 500);
     }
     root.FilterTubeLectureCapture = Object.freeze({ setState });
 }(typeof globalThis !== 'undefined' ? globalThis : this));
