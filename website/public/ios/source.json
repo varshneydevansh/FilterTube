@@ -14,6 +14,16 @@
       "iconURL": "https://filtertube.in/brand/app-icon-uljhan-peek.png",
       "versions": [
         {
+          "version": "3.7.0",
+          "buildVersion": "30700.2612271904",
+          "date": "2026-12-28",
+          "localizedDescription": "Four clear choices when you open the app, notes with picture and spoken words from any video, a much larger Sangeet with an equalizer, podcasts, radio and audiobooks, Friends, limits for short videos, and tap-to-sync between your devices.",
+          "downloadURL": "https://github.com/varshneydevansh/FilterTube/releases/download/v3.7.0/FilterTube-Direct-3.7.0.ipa",
+          "size": 106432193,
+          "sha256": "cab14848c3c42c798eedfc44cf6db767ec52107d321a6ee805a685c7f73d244f",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "3.6.6",
           "buildVersion": "30611.2611251839",
           "date": "2026-11-26",
