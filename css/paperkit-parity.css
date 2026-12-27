@@ -1046,14 +1046,55 @@ html.pk-parity[data-theme="dark"] .pk-rule-options-btn.is-active { background: #
 /* ---- Connect a device (Android SettingsSectionActivity: addNearbyDevicesCard, addNanahSyncCard) ----
  * "Your devices" first (what tapping does, the relay disclosure, the device list, the nearby buttons),
  * then the pairing card always open (Profile update, Start Pairing, Session state; Join another device),
- * then Step 1-3 and the privacy and trust notes, then Keep in sync. The old device map's radar, hub and
- * compass rule are gone. */
+ * then Step 1-3 and the privacy and trust notes, then Keep in sync. The old map's hub and compass rule
+ * are gone; its radar is the app's NearbyRadarView, at the end of this block. */
 #familyDeviceUpdatesCard .nanah-your-devices { display: grid; gap: 8px; margin-bottom: 12px; }
 #familyDeviceUpdatesCard .nanah-your-devices__title { margin: 0; font-family: var(--pk-font-hand); font-weight: 400; font-size: 1.25rem; color: var(--pk-ink); }
 #familyDeviceUpdatesCard .nanah-device-radar { min-height: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; display: grid; gap: 8px; }
 #familyDeviceUpdatesCard .nanah-device-radar::before, #familyDeviceUpdatesCard .nanah-device-radar::after { display: none !important; }
 #familyDeviceUpdatesCard .nanah-device-empty { position: static !important; transform: none !important; margin: 4px 0 !important; text-align: start !important; }
 #familyDeviceUpdatesCard .nanah-device-toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+/* The radar: this browser (Kriti) in the middle, each device in its own spot around her, and any device
+ * past the sixth in the plain list under it. The rings move only while it looks for nearby devices. */
+#familyDeviceUpdatesCard .nanah-device-radar { position: relative; --radar-h: 356px; }
+#familyDeviceUpdatesCard .nanah-radar-board { position: relative; height: var(--radar-h); overflow: hidden; }
+#familyDeviceUpdatesCard .nanah-radar-board > * { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#familyDeviceUpdatesCard .nanah-radar-board i { width: 138px; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--pk-sage-ink) 26%, transparent); }
+#familyDeviceUpdatesCard .nanah-radar-board i:nth-child(1) { background: var(--pk-sage); }
+#familyDeviceUpdatesCard .nanah-radar-board i:nth-child(2) { width: 232px; }
+#familyDeviceUpdatesCard .nanah-radar-board i:nth-child(3) { width: 350px; }
+#familyDeviceUpdatesCard .nanah-radar-board img { width: 84px; height: 84px; object-fit: contain; }
+#familyDeviceUpdatesCard .nanah-device-compass[data-nearby-discovery-active="true"] .nanah-radar-board i:nth-child(n+2) { animation: ft-radar-pulse 2.4s ease-in-out infinite; }
+#familyDeviceUpdatesCard .nanah-device-compass[data-nearby-discovery-active="true"] .nanah-radar-board i:nth-child(3) { animation-delay: .4s; }
+@keyframes ft-radar-pulse { 50% { opacity: .35; transform: translate(-50%, -50%) scale(1.05); } }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-strip:not([hidden]) { position: relative; margin-top: calc(-8px - var(--radar-h)); padding-top: var(--radar-h); overflow: visible; container-type: inline-size; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot] {
+    position: absolute; left: clamp(16.5cqw, calc(50cqw + var(--x) * 1px), 83.5cqw); top: calc(var(--radar-h) * var(--y)); translate: -50% -50%;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    width: min(33cqw, 180px); min-height: 48px; padding: 4px 6px;
+    text-align: center; background: none !important; border: 0 !important; border-image: none !important; box-shadow: none !important; border-radius: 14px;
+}
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-spot="0"] { --x: 0; --y: .14; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-spot="1"] { --x: 180; --y: .30; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-spot="2"] { --x: 180; --y: .70; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-spot="3"] { --x: 0; --y: .86; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-spot="4"] { --x: -180; --y: .70; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-spot="5"] { --x: -180; --y: .30; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot]:focus-visible { outline: 3px solid var(--pk-sage-ink); outline-offset: 1px; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot] .nanah-device-compass__trusted-mark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--pk-paper); box-shadow: inset 0 0 0 2px var(--pk-sage-ink); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot] .nanah-device-compass__trusted-mark::before { content: ''; width: 26px; height: 26px; background: var(--pk-sage-ink); mask: var(--glyph) center / contain no-repeat; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-selected="true"] .nanah-device-compass__trusted-mark, #familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-source="live-session"] .nanah-device-compass__trusted-mark { background: var(--pk-sage-ink); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-selected="true"] .nanah-device-compass__trusted-mark::before, #familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-source="live-session"] .nanah-device-compass__trusted-mark::before { background: var(--pk-paper); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-trust-state="revoked"] .nanah-device-compass__trusted-mark { box-shadow: inset 0 0 0 2px var(--ft-color-danger, #ab4438); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-kind="phone"] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='3' width='10' height='18' rx='2'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E"); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-kind="tablet"] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='3' width='15' height='18' rx='2'/%3E%3Cpath d='M10.5 18h3'/%3E%3C/svg%3E"); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-kind="tv"] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='4.5' width='19' height='12.5' rx='2'/%3E%3Cpath d='M8 20.5h8'/%3E%3C/svg%3E"); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot][data-kind="browser"] { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='5' width='15' height='10.5' rx='2'/%3E%3Cpath d='M2.5 19h19'/%3E%3C/svg%3E"); }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot] .nanah-device-compass__trusted-copy { width: 100%; gap: 0; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot] .nanah-device-compass__trusted-copy strong::after { content: none !important; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot] .nanah-device-compass__trusted-copy :is(strong, small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+#familyDeviceUpdatesCard .nanah-device-compass__trusted-device[data-spot] .nanah-device-compass__trusted-copy small { font-size: .75rem; }
+@media (prefers-reduced-motion: reduce) { #familyDeviceUpdatesCard .nanah-radar-board i { animation: none !important; } }
 #familyDeviceUpdatesCard .nanah-device-compass, #familyDeviceUpdatesCard .nanah-device-compass-stage { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 .nanah-pairing-details--page > summary { display: none !important; }
 .nanah-pairing-details--page { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--pk-line); }

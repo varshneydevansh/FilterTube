@@ -20890,7 +20890,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 button.focus();
             }
         });
-
+        globalThis.FilterTubeDeviceRadar?.arrange(ftNanahTrustedDeviceStrip);
     }
 
     function selectNanahNearbyCandidate(candidate, button) {
