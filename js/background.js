@@ -1119,10 +1119,12 @@ async function createAutoBackupInBackground(triggerType, options = {}) {
         };
     }
     // Same private sections as a manual backup: saved notes, playlists and lecture notes.
-    // Unreadable notes must not stop the settings backup itself.
+    // Unreadable notes must not stop the settings backup, nor replace the last complete file.
+    let complete = true;
     try {
         await globalThis.FilterTubeIO?.attachBackupPrivateData?.(payload, Object.keys(safeObject(payload.profilesV4?.profiles)));
     } catch (error) {
+        complete = false;
         console.warn('FilterTube Background: automatic backup without notes and playlists', error);
     }
     if (backupIntegrity && backupIntegrity.available()) await backupIntegrity.attach(payload);
@@ -1170,6 +1172,7 @@ async function createAutoBackupInBackground(triggerType, options = {}) {
         };
         ext = 'encrypted.json';
     }
+    if (!complete) ext = `Settings-Only.${ext}`;
 
     const mode = typeof settings?.autoBackupMode === 'string' ? settings.autoBackupMode : 'latest';
     const useHistory = mode === 'history';
