@@ -1,14 +1,4 @@
-import { devices, galleryFor, kidsScreens } from "@/data/screenshots";
-import {
-  Compass,
-  DeviceMobile,
-  EyeSlash,
-  MonitorPlay,
-  ShieldCheck,
-  Sparkle,
-  Stack,
-  Television,
-} from "@phosphor-icons/react/ssr";
+import { devices, extensionScreens, galleryFor, kidsScreens } from "@/data/screenshots";
 
 import {
   extensionInstallHref,
@@ -28,6 +18,7 @@ export const docsHref =
 
 export const githubHref = "https://github.com/varshneydevansh/FilterTube";
 export const redditHref = "https://www.reddit.com/r/FilterTubeApp/";
+export const discordHref = "https://discord.gg/kbdt6ed5h";
 export const instagramHref = "https://www.instagram.com/filtertube.in/";
 export const downloadsHref = "/downloads";
 export const androidPlayStoreHref =
@@ -92,7 +83,7 @@ export const desktopExtensionBrowsers = [
   { title: "Edge", src: "/browsers/edge.png", href: "https://microsoftedge.microsoft.com/addons/detail/filtertube/lgeflbmplcmljnhffmoghkoccflhlbem", note: "Edge Add-ons" },
   { title: "Brave", src: "/browsers/brave.png", href: extensionInstallHref, note: "Chrome Web Store" },
   { title: "Vivaldi", src: "/browsers/vivaldi.png", href: extensionInstallHref, note: "Chrome Web Store" },
-  { title: "Opera", src: "/browsers/opera.png", href: extensionInstallHref, note: "Chrome Web Store" },
+  { title: "Opera", src: "/browsers/opera.png", href: `${githubHref}/releases/latest`, note: "Opera ZIP on GitHub" },
   { title: "Waterfox", src: "/browsers/waterfox.png", href: "https://addons.mozilla.org/en-US/firefox/addon/filtertube/", note: "Firefox Add-ons" },
   { title: "Zen", src: "/browsers/zen.svg", href: "https://addons.mozilla.org/en-US/firefox/addon/filtertube/", note: "Firefox Add-ons" },
   { title: "Floorp", src: "/browsers/floorp.svg", href: extensionInstallHref, note: "Chrome extensions" },
@@ -110,9 +101,13 @@ export const footerLinks = {
     { label: "Browser extension", href: "/extension" },
     { label: "Peer-to-peer device sync", href: "/#device-sync" },
     { label: "Kids", href: "/kids" },
+    { label: "Study mode", href: "/study" },
     { label: "ML & AI", href: "/ml-ai" },
   ],
   resources: [
+    { label: "FAQ", href: "/faq" },
+    { label: "Compare with other tools", href: "/compare" },
+    { label: "Discord community", href: discordHref, external: true },
     { label: "Reddit community", href: redditHref, external: true },
     { label: "Instagram", href: instagramHref, external: true },
     { label: "Documentation", href: docsHref, external: true },
@@ -141,7 +136,6 @@ export const homeStoryNotes = [
 
 export const homeCapabilityCards = [
   {
-    label: "Playback",
     title: "Keep the video you chose at the center.",
     description:
       "FilterTube filters adverts and unwanted content. The Android app has its own viewing experience; the extension keeps the familiar player controls.",
@@ -149,11 +143,9 @@ export const homeCapabilityCards = [
       "Advert filtering is enabled by default in Blocklist and Whitelist modes.",
       "Playback paths differ by platform, and compatibility still needs maintenance when the platform changes.",
     ],
-    icon: EyeSlash,
     span: "xl:col-span-12",
   },
   {
-    label: "Rules",
     title: "Block what you name, or allow only what you trust.",
     description:
       "Add channels, keywords, or supported content filters. Keep separate rules for Main and Kids when they need different boundaries.",
@@ -161,11 +153,9 @@ export const homeCapabilityCards = [
       "Blocklist hides matching content; Whitelist limits viewing to approved rules.",
       "Exact matching, date ranges, categories, and content controls help make rules more precise.",
     ],
-    icon: Compass,
     span: "xl:col-span-7",
   },
   {
-    label: "Family",
     title: "Separate profiles, clear parent controls.",
     description:
       "Each person can have their own rules and viewing access. Parents manage protected child profiles and set viewing time where supported.",
@@ -173,11 +163,9 @@ export const homeCapabilityCards = [
       "A child switching PIN does not unlock parent settings.",
       "Parent or master approval controls protected edits, device permissions, and backups.",
     ],
-    icon: ShieldCheck,
     span: "xl:col-span-5",
   },
   {
-    label: "Focus",
     title: "Keep the useful parts. Quiet the distractions.",
     description:
       "Choose the surfaces that interrupt your attention instead of removing every feature.",
@@ -185,20 +173,17 @@ export const homeCapabilityCards = [
       "Hide Shorts, comments, or other supported feed and watch-page distractions.",
       "Choose Home feed, recommendations, Mixes, playlist panels, live chat, or end-screen controls where supported.",
     ],
-    icon: EyeSlash,
     span: "xl:col-span-5",
   },
   {
-    label: "Devices and data",
     title: "Your profiles, shared between devices you choose.",
     description:
       "Pair and verify devices before sharing updates. Keep local backups and review imported rules without handing control to a central FilterTube account.",
     points: [
       "Use a code or QR, compare the safety phrase, then choose the profile and update.",
-      "Opt-in Auto-sync keeps approved devices up to date. Direct sync needs both devices open and connected.",
+      "Opt-in Auto-sync keeps approved devices up to date. Parent updates reach a child's open FilterTube within seconds, with no reload.",
       "Connection services may help devices meet or relay encrypted updates. PINs, ownership, and device permissions stay local.",
     ],
-    icon: Stack,
     span: "xl:col-span-7",
   },
 ];
@@ -229,25 +214,21 @@ export const systemSteps = [
     title: "Add rules",
     description:
       "Choose words, channels, videos, comments, Shorts, or Whitelist rules from the dashboard.",
-    icon: Compass,
   },
   {
     title: "Pick the profile",
     description:
       "Keep the adult profile, child profiles, and Kids rules separate when they need different limits.",
-    icon: Stack,
   },
   {
     title: "Start watching",
     description:
       "FilterTube removes matching videos and surfaces as the page loads, then cleans up anything added later.",
-    icon: EyeSlash,
   },
   {
     title: "Adjust when needed",
     description:
       "If the platform changes its layout, tell the developer. That is usually the reason filtering suddenly misses a surface.",
-    icon: ShieldCheck,
   },
 ];
 
@@ -275,13 +256,62 @@ export const homeFaqItems = [
   {
     question: "Do I need an invitation for Android?",
     answer:
-      "No. Install FilterTube from the public Google Play listing—no invitation or email needed. The separate direct APK is a simpler build, not the same custom app.",
+      "No. Install FilterTube from the public Google Play listing. No invitation or email needed. The separate direct APK is a simpler build, not the same custom app.",
   },
   {
     question: "What if a filter misses something?",
     answer:
       "Check the active profile, rule space, and Exact setting first. Page layout changes can also affect filtering. A small example, page type, and screenshot help diagnose it; share only the private details you choose.",
   },
+];
+
+export const homeAppCards = [
+  {
+    title: "Your videos, on Android.",
+    body: "A custom Main and Kids app, with filters and family profiles, plus Sangeet for music, video Notes and Offline Media. Install from Google Play. No invitation or email needed.",
+    image: "/apps/android.png",
+    imageAlt: "FilterTube Android app artwork",
+    action: "Explore Android",
+    href: "/android",
+    platform: "android",
+  },
+  {
+    title: "iPhone and iPad, together.",
+    body: "A native app for smaller screens and a wider iPad workspace. Trouble on Apple's side delays the App Store version; until then, install with SideStore, or AltStore.",
+    image: "/apps/app-store-transparent.png",
+    imageAlt: "FilterTube iPhone and iPad app artwork",
+    action: "Install on iPhone or iPad",
+    href: "/ios",
+    platform: "ios",
+  },
+  {
+    title: "Keep watching in your browser.",
+    body: "Use FilterTube on the pages you already visit, with a quick popup, full settings, and channel controls in the video menu. Choose Chrome, Firefox, Edge or another supported browser.",
+    image: "/apps/firefox.png",
+    imageAlt: "Firefox browser artwork for the FilterTube extension",
+    action: "Explore the extension",
+    href: "/extension",
+    platform: "extension",
+    imageClass: "ft-app-release-art--browser",
+  },
+];
+
+export const homeQuickSteps = [
+  [
+    "1",
+    "Install and open FilterTube",
+    "Install on iPhone or iPad with SideStore, get the Android app from Google Play, or add the extension to your browser.",
+  ],
+  [
+    "2",
+    "Block one thing",
+    "Choose your profile, add one channel or keyword, then open Main or Kids. In the extension, refresh the page to check the result.",
+  ],
+  [
+    "3",
+    "Add only what you need",
+    "Add family profiles, viewing limits, Whitelist rules, imports or device sharing when you need them. You can adjust the rules at any time.",
+  ],
 ];
 
 export const homeTechnicalFeatures = [
@@ -308,7 +338,6 @@ export const homeTechnicalFeatures = [
     title: "Comment controls",
     description:
       "Hide comment sections entirely, or use keyword/commenter rules when comments are the part causing the problem.",
-    detail: "Useful for calmer watch pages.",
   },
   {
     title: "Shorts controls",
@@ -332,7 +361,6 @@ export const homeTechnicalFeatures = [
     title: "Backups",
     description:
       "Export your FilterTube setup before a big change, or keep local backup files for recovery. Encrypted and optional automatic backup options are available where supported.",
-    detail: "Designed to keep control in your hands.",
   },
   {
     title: "Rule-list imports",
@@ -362,7 +390,7 @@ export const homeTechnicalFeatures = [
   {
     title: "Local-first design",
     description:
-      "Filtering uses local rules. The browser extension source is public, while native app source availability differs.",
+      "Filtering uses local rules on your device. The browser extension is open source (MIT) on GitHub.",
     detail:
       "Device transfers are a choice; connection metadata and optional encrypted pickup have their own privacy boundaries.",
   },
@@ -441,80 +469,26 @@ export const platformOrder = platformSlugs;
 export const detailPages = {
   extension: {
     slug: "extension",
-    icon: MonitorPlay,
+    seoTitle: "YouTube ad blocker and filter extension for Chrome, Firefox, Edge and Opera",
+    seoDescription:
+      "Free browser extension that blocks YouTube ads and filters channels, keywords, Shorts and comments on YouTube, YouTube Kids and YouTube Music. Chrome, Firefox, Edge, Opera.",
     tone: "lilac",
     status: "Available for browsers",
-    eyebrow: "Browser extension",
     navTitle: "Browser extension",
     routeSummary:
       "Keep the familiar player and add filters, profiles, and local control in your browser.",
     titleLead: "Your familiar viewing, with",
     titleDisplay: "your rules",
     description:
-      "Filter channels, keywords, Shorts, comments, and supported content on the pages you already use. Use the popup for quick changes, the dashboard for deeper setup, and the video menu to block content as you browse.",
-    chips: ["Main + Kids", "Local rules", "Family profiles"],
+      "Block YouTube ads, channels, keywords, Shorts and comments on the pages you already use. Use the popup for quick changes, the dashboard for deeper setup, and the video menu to block content as you browse.",
     heroScreensLayout: "popup",
-    heroScreensLabel: "Extension preview · hover or tap a screen",
-    heroScreens: [
-      { src: "/apps/screenshots/extension-keywords.png", title: "Keywords", alt: "FilterTube extension popup with keyword search, add and list controls", width: 391, height: 388 },
-      { src: "/apps/screenshots/extension-channels.png", title: "Channels", alt: "FilterTube extension popup with channel search and saved channel rules", width: 392, height: 442 },
-      { src: "/apps/screenshots/extension-content-controls.png", title: "Content controls", alt: "FilterTube extension popup with category and feed filter switches", width: 397, height: 542 },
-    ],
+    heroScreensLabel: "Extension preview",
+    heroScreens: extensionScreens.hero,
     screenshotsLayout: "desktop",
     screenshotsLabel: "Extension preview screenshots",
-    screenshotsEyebrow: "Current extension preview",
     screenshotsTitle: "A closer look at the extension",
-    screenshotsDescription: "Explore the full dashboard, profile rules, focus settings and device sync. Features and appearance may differ from your browser store version.",
-    screenshots: [
-      {
-        src: "/apps/screenshots/extension-dashboard.png",
-        title: "Dashboard",
-        alt: "FilterTube extension preview: Dashboard",
-        caption: "An overview of profiles, viewing spaces and frequently used controls.",
-        width: 1720,
-        height: 1261,
-      },
-      {
-        src: "/apps/screenshots/extension-channel-rules.png",
-        title: "Channel rules",
-        alt: "FilterTube extension preview: Channel rules",
-        caption: "Review blocked and allowed channels for your selected profile.",
-        width: 1723,
-        height: 1251,
-      },
-      {
-        src: "/apps/screenshots/extension-kids-rules.png",
-        title: "Kids rules",
-        alt: "FilterTube extension preview: Kids rules",
-        caption: "Keep channel rules for Kids separate from Main viewing.",
-        width: 1722,
-        height: 1263,
-      },
-      {
-        src: "/apps/screenshots/extension-focus-settings.png",
-        title: "Focus and settings",
-        alt: "FilterTube extension preview: Focus and settings",
-        caption: "Review focus sessions, backups and preference controls.",
-        width: 1716,
-        height: 1254,
-      },
-      {
-        src: "/apps/screenshots/extension-imports-language.png",
-        title: "Imports and language",
-        alt: "FilterTube extension preview: Imports and language",
-        caption: "Preview imported rules and choose your interface language.",
-        width: 1722,
-        height: 1245,
-      },
-      {
-        src: "/apps/screenshots/extension-accounts-sync.png",
-        title: "Accounts & Sync",
-        alt: "FilterTube extension preview: Accounts & Sync",
-        caption: "Choose a device, verify the connection and decide what to sync.",
-        width: 1718,
-        height: 1258,
-      },
-    ],
+    screenshotsDescription: "Features and appearance may differ from your browser store version.",
+    screenshots: extensionScreens.gallery,
 
     primaryCta: {
       label: "Choose your browser",
@@ -529,17 +503,17 @@ export const detailPages = {
     featureCards: [],
     deviceSyncHref: "#extension-p2p",
     exploreTitle: "Explore the extension",
-    exploreDescription: "Add controls to the existing pages through the popup, dashboard, and supported inline actions. Open a group for the details.",
+    exploreDescription: "Add controls to the existing pages through the popup, dashboard, and supported inline actions.",
     exploreGroups: [
       {
         id: "extension-filters",
         title: "Filter what appears",
-        summary: "Channel, keyword, video, and metadata rules—with separate Main and Kids spaces.",
+        summary: "Channel, keyword, video, and metadata rules, with separate Main and Kids spaces.",
         points: [
           "Block unwanted channels, keywords or videos, or use Whitelist for approved content. Keep Blocked and Allowed rules with exceptions; editing a list does not switch your viewing mode.",
           "Paste a channel handle, ID or supported URL. Use Exact for precise keywords, filter supported comments, and choose creators on supported collaboration cards.",
           "Use Import Subscribed Channels to add your subscriptions to the current profile's Whitelist, then choose whether to enable Whitelist mode. Main and Kids retain separate rule spaces and modes.",
-          "Narrow videos by length, upload date, uppercase titles and—in newer releases—minimum views. Search and sort saved rules separately by when they were added.",
+          "Narrow videos by length, upload date, uppercase titles and, in newer releases, minimum views. Search and sort saved rules separately by when they were added.",
           "Choose from 15 video categories or 32 experimental Main video-language options using available metadata. Language filtering is not speech recognition and is not exposed for Kids; missing metadata can limit any content decision.",
           "The dashboard home has a What Uljhan tried today card: the last 30 things your filters kept out, each with its reason (a blocked word, a blocked channel or a content control) and a way to change that setting. It is kept on this device only, and it is in the extension only; the apps do not have it.",
         ],
@@ -586,7 +560,7 @@ export const detailPages = {
         points: [
           "Pair with a code or QR and compare the safety phrase before trusting a device. Choose a one-time personal profile copy or approved parent updates; receiving an update is different from applying it.",
           "Opt-in Auto-sync uses approved parent connections or separately approved personal profile links. Personal links can choose supported settings, filter rules, and saved Notes; conflict review remains part of the process.",
-          "Direct sync needs both Accounts & Sync pages open and connected. Offline changes wait locally for a supported connection; background checks do not turn the extension into an always-on delivery service.",
+          "Parent updates reach the child's browser in the background within seconds, with a \"Parent sent an update\" note on the open page and no reload, on the Kids site too. Offline changes wait locally for a supported connection.",
           "Nearby discovery needs the optional helper. Home Pickup and Internet Pickup are separately configured delivery choices for approved managed updates, not automatic trust from sharing Wi-Fi or guaranteed delivery whenever any device comes online.",
           "PINs, ownership, and device permissions stay local. Verified transfers are encrypted; connection, relay, and optional encrypted pickup services can still be involved.",
         ],
@@ -616,10 +590,11 @@ export const detailPages = {
   },
   mobile: {
     slug: "mobile",
-    icon: DeviceMobile,
+    seoTitle: "YouTube ad blocker and filter apps for Android, iPhone and iPad",
+    seoDescription:
+      "FilterTube's apps for Android phones and tablets (Google Play) and iPhone and iPad (SideStore): watch without YouTube ads and block channels, keywords and Shorts.",
     tone: "sage",
     status: "Available on Google Play",
-    eyebrow: "Dedicated apps",
     navTitle: "Mobile overview",
     routeSummary:
       "The Android app on Google Play, the direct iPhone and iPad install, and what the phone app looks like day to day.",
@@ -637,7 +612,6 @@ export const detailPages = {
         alt: "FilterTube iPhone and iPad App Store artwork",
       },
     ],
-    chips: ["Main + Kids", "Profiles and PINs", "Rules stay on your device"],
     primaryCta: {
       label: "Open downloads",
       href: downloadsHref,
@@ -649,7 +623,6 @@ export const detailPages = {
       external: true,
     },
     appPreview: {
-      eyebrow: "App preview video",
       title: "See FilterTube’s custom mobile experience.",
       body: "Watch the working phone and tablet experience, including the calmer custom interface built for Main and Kids.",
       embedHref: "https://www.youtube-nocookie.com/embed/SHvSICSMHL4?rel=0",
@@ -685,10 +658,9 @@ export const detailPages = {
   },
   ios: {
     slug: "ios",
-    icon: DeviceMobile,
+    seoTitle: "YouTube ad blocker and filter for iPhone and iPad",
     tone: "sky",
     status: "Install directly · App Store later",
-    eyebrow: "iPhone + iPad",
     navTitle: "iPhone and iPad",
     routeSummary:
       "Native iPhone and iPad viewing, filters, profiles, and family controls. Trouble on Apple's side delays the App Store version; until then, install with SideStore, or AltStore.",
@@ -696,7 +668,7 @@ export const detailPages = {
     titleDisplay: "iPhone and iPad",
     description:
       "FilterTube brings Main and Kids viewing, native controls, profiles, PINs, and protected time to iPhone and iPad. Apple is having trouble on their end with the developer account, so the App Store version will take a while; until then you can install the app directly with SideStore or AltStore.",
-    heroScreensLabel: "FilterTube on iPhone · hover or tap a screen",
+    heroScreensLabel: "FilterTube on iPhone",
     heroScreens: [
       {
         src: "/apps/screenshots/ios/iphone-launcher.webp",
@@ -721,13 +693,11 @@ export const detailPages = {
       },
     ],
     screenshotsTitle: "A closer look at iPhone and iPad",
-    screenshotsEyebrow: "iPhone and iPad",
-    screenshotsDescription: "Real screens from the latest iPhone and iPad build. Open any screen for a full-size view.",
+    screenshotsDescription: "Real screens from the latest iPhone and iPad build.",
     screenshotRails: [
       { id: "iphone-screens", label: "iPhone", status: "Install with SideStore", layout: "phone", device: "iPhone", screenshots: iphoneScreens },
       { id: "ipad-screens", label: "iPad", status: "Install with SideStore", layout: "desktop", device: "iPad", screenshots: ipadScreens },
     ],
-    chips: ["Main + Kids", "Profiles and PINs", "Install directly"],
     primaryCta: {
       label: "Install on iPhone or iPad",
       href: "#install",
@@ -771,10 +741,11 @@ export const detailPages = {
   },
   ipados: {
     slug: "ipados",
-    icon: MonitorPlay,
+    seoTitle: "iPad app: YouTube ad blocker, filters and parental controls",
+    seoDescription:
+      "FilterTube on iPad: watch without YouTube ads, block channels, keywords and Shorts, and set up Kids profiles with PINs. Install with SideStore or AltStore.",
     tone: "sky",
     status: "Install directly · App Store later",
-    eyebrow: "iPad app",
     navTitle: "iPadOS",
     routeSummary:
       "The FilterTube app on iPad: Main and Kids viewing, filters and family setup with more room.",
@@ -787,13 +758,11 @@ export const detailPages = {
       alt: "FilterTube iPad app artwork",
     },
     screenshotsTitle: "A closer look at iPhone and iPad",
-    screenshotsEyebrow: "iPhone and iPad",
-    screenshotsDescription: "Real screens from the latest iPhone and iPad build. Open any screen for a full-size view.",
+    screenshotsDescription: "Real screens from the latest iPhone and iPad build.",
     screenshotRails: [
       { id: "ipados-iphone-screens", label: "iPhone", status: "Install with SideStore", layout: "phone", device: "iPhone", screenshots: iphoneScreens },
       { id: "ipados-ipad-screens", label: "iPad", status: "Install with SideStore", layout: "desktop", device: "iPad", screenshots: ipadScreens },
     ],
-    chips: ["Main + Kids", "Profiles and PINs", "Same install as iPhone"],
     primaryCta: {
       label: "Install on iPad",
       href: "/ios#install",
@@ -830,32 +799,28 @@ export const detailPages = {
   },
   android: {
     slug: "android",
-    icon: DeviceMobile,
+    seoTitle: "Android app: YouTube ad blocker and channel blocker for phone, tablet and TV",
+    seoDescription:
+      "FilterTube for Android plays YouTube without ads and blocks channels, keywords and Shorts, with Kids profiles and parental controls. Phones, tablets and Android TV.",
     tone: "forest",
     status: "Phone, tablet + TV",
-    eyebrow: "Android phone, tablet + TV",
     navTitle: "Android",
     routeSummary:
       "Phone, tablet and Android TV share one app and one Google Play listing. Fire TV support is planned.",
     titleLead: "Your viewing, your rules on",
     titleDisplay: "Android",
     description:
-      "Watch Main and Kids in FilterTube's custom Android app, with filters, profiles, parent controls, protected time and private peer-to-peer device sync. Phones, tablets and Android TV install from the same Google Play listing, and a TV APK is on every GitHub release.",
+      "Watch Main and Kids in FilterTube's custom Android app, without YouTube ads, with filters, profiles, parent controls, protected time and private peer-to-peer device sync. Phones, tablets and Android TV install from the same Google Play listing, and a TV APK is on every GitHub release.",
     heroVideo: {
       src: "/videos/android/android-contours.mp4",
       poster: "/videos/android/android-contours-poster.png",
       label: "Quiet Android background motion",
     },
-    heroScreensLabel: "FilterTube on Android · hover or tap a screen",
+    heroScreensLabel: "FilterTube on Android",
     heroScreens: [
       androidPhoneScreens.find((screen) => screen.src.endsWith("phone-watch.webp")),
       androidPhoneScreens.find((screen) => screen.src.endsWith("phone-sangeet.webp")),
       androidPhoneScreens.find((screen) => screen.src.endsWith("phone-sync-pairing.webp")),
-    ],
-    chips: [
-      "Phone + tablet: available",
-      "Android TV: available",
-      "Private P2P sync",
     ],
     primaryCta: {
       label: "Install from Google Play",
@@ -868,16 +833,14 @@ export const detailPages = {
       external: true,
     },
     appPreview: {
-      eyebrow: "Android app demo",
       title: "See the custom viewing experience.",
-      body: "A look at FilterTube on phone and tablet. Features coming in the next update are labelled below.",
+      body: "A look at FilterTube on phone and tablet.",
       embedHref: "https://www.youtube-nocookie.com/embed/SHvSICSMHL4?rel=0",
       watchHref: appDemoVideoHref,
     },
     deviceSyncHref: "#android-p2p",
     screenshotsTitle: "A closer look at the Android app",
-    screenshotsEyebrow: "Every screen · phone, tablet and TV",
-    screenshotsDescription: "Real screens from the latest FilterTube build on a phone, a tablet and Android TV. Open any screen for a full-size view.",
+    screenshotsDescription: "Real screens from the latest FilterTube build on a phone, a tablet and Android TV.",
     screenshotRails: [
       { id: "android-phone-screens", label: "Phone", status: "Google Play", layout: "phone", screenshots: androidPhoneScreens },
       { id: "android-tablet-screens", label: "Tablet", status: "Google Play", layout: "desktop", screenshots: androidTabletScreens },
@@ -907,11 +870,10 @@ export const detailPages = {
       {
         id: "android-tv",
         title: "Android TV",
-        body: "Home, Search, Following, You and Watch built for the remote, with profiles, PINs, Kids controls, filters, Accounts & Sync and FilterTube Controls on the big screen. Install from the same Google Play listing or the TV APK on GitHub. Study on the big screen comes in the next update, and Fire TV compatibility is planned separately.",
+        body: "Home, Search, Following, You and Watch built for the remote, with profiles, PINs, Kids controls, filters, Accounts & Sync and FilterTube Controls on the big screen. Install from the same Google Play listing or the TV APK on GitHub. Study's timetable shows today's periods on the big screen, edited with the remote. Fire TV compatibility is planned separately.",
       },
     ],
     exploreTitle: "Explore the full app",
-    exploreDescription: "The custom frontend goes beyond a filter list. Open a group to see the viewing spaces and controls.",
     exploreGroups: [
       {
         id: "android-browse",
@@ -963,13 +925,13 @@ export const detailPages = {
           "Separate profiles, PIN gates, and parent-managed protected time keep child access distinct from parent editing authority. A child switching PIN does not unlock parent settings.",
           "Review rule-list imports and keep backups when moving an existing setup. Profile scope stays separate from the Main/Kids rule space.",
           "Daily viewing limits, a player sleep timer and timed Self-Control or Hard Timer Whitelist sessions serve different needs. Reviewed focus sessions hold the selected rules and cannot be cancelled inside the app once started.",
-          "Profiles, PINs, Kids controls and filters work on Android TV too. Ask a parent and Study on TV come in the next update.",
+          "Profiles, PINs, Kids controls, filters and Study work on Android TV too, with today's timetable on the big screen. Ask a parent on TV comes in a later update.",
         ],
       },
       {
         id: "android-ask-parent",
         title: "Ask a parent",
-        summary: "Coming in the next update: a child can ask instead of hitting a wall.",
+        summary: "A child can ask instead of hitting a wall.",
         points: [
           "When a video or channel is blocked, a child can ask to watch that video or allow that channel. The parent sees the request and answers it.",
           "Parent mode opens a parent session inside a Kids profile, with one clear way back out. A child's switching PIN never opens it.",
@@ -978,17 +940,18 @@ export const detailPages = {
       {
         id: "android-study",
         title: "Study and focus",
-        summary: "Coming in the next update: a rebuilt Study planner around Your study day.",
+        summary: "A Study planner built around Your study day, in the app since 3.6.2.",
         points: [
           "Your study day plans rounds and breaks, and while a round runs only the channels in your plan show up. Search during study looks only in those channels.",
-          "Setup starts with your country, then offers ready-made packs for exams and school classes in 56 countries, or lets you add your own channels.",
+          "Setup starts with your country, then offers 415 ready-made packs for exams, school classes, degrees and interviews in 81 countries, or lets you add your own channels.",
           "Study and focus sits in FilterTube Controls. Kids learning by age fills the Kids space with age-picked lessons during study.",
+          "A calendar-style timetable starts and ends Study on its own, with a week grid on tablets, today's periods on Android TV, a home-screen widget and Add to my calendar.",
         ],
       },
       {
         id: "android-mascots",
         title: "Kriti and Uljhan",
-        summary: "Coming in the next update: two characters who keep you company.",
+        summary: "Two characters who keep you company.",
         points: [
           "Kriti looks after your feed. Uljhan is the clutter you'd rather not see: not something to hate, just not what you want right now. They appear while pages load, when a list is empty, when you're offline and when something is blocked.",
           "Pick an app icon with Kriti, Uljhan or both, or keep the classic funnel.",
@@ -1012,7 +975,7 @@ export const detailPages = {
         points: [
           "Pair with a code or QR, compare the safety phrase, and choose the profile and update. Being on the same network does not automatically make a device trusted.",
           "Parents can send approved updates to protected profiles. Personal Auto-sync uses approved profile links and lets you choose supported settings, filter rules, and Notes.",
-          "Offline changes wait locally for a supported connection. Direct sync needs the devices open and connected; optional pickup has separate delivery settings.",
+          "Parent updates reach an open FilterTube on the child's device within seconds, with no reload, and the playing video keeps playing unless the new rules block it. Offline changes wait locally; optional pickup has separate delivery settings.",
         ],
         link: { label: "How peer-to-peer syncing works", href: "/#device-sync" },
       },
@@ -1021,10 +984,12 @@ export const detailPages = {
     milestoneIntro:
       "Phones, tablets and TVs share one app. Here is what is available now and what comes next.",
     milestones: [
-      "Phone and tablet: public on Google Play. Install directly—no invitation or email needed.",
+      "Phone and tablet: public on Google Play. No invitation or email needed.",
       "Sangeet, Notes, Auto-sync and Offline Media are in the current app.",
       "Android TV: on the same Google Play listing, with a TV APK on every GitHub release.",
-      "Coming in the next update: Kriti and Uljhan, the rebuilt Study planner, Ask a parent, and the Sangeet, Clips, Following and Saved names in every language.",
+      "In the app since 3.6.2: Kriti and Uljhan, the rebuilt Study planner, Ask a parent, and the Sangeet, Clips, Following and Saved names in every language.",
+      "Since 3.6.4: parent updates within seconds, the Study timetable with widget and calendar export, Study on Android TV, and 415 Study packs for 81 countries.",
+      "New in 3.6.5: Uljhan peeking is the app icon, with Kriti waving one tap away in Settings.",
       "Offline video saving: direct GitHub build only, encrypted and expiring after 30 days. Google Play builds do not download videos.",
       "Fire TV compatibility is planned.",
       "The separate direct APK has a simpler frontend than the Google Play app.",
@@ -1033,10 +998,11 @@ export const detailPages = {
   },
   tv: {
     slug: "tv",
-    icon: Television,
+    seoTitle: "TV: YouTube without ads, with filters, on Android TV and Google TV",
+    seoDescription:
+      "FilterTube on Android TV and Google TV: watch without YouTube ads, with your channel and keyword blocks, Kids profiles and PINs. Fire TV support is planned.",
     tone: "sunset",
     status: "Android TV available",
-    eyebrow: "TV overview",
     navTitle: "TV overview",
     routeSummary:
       "FilterTube runs on Android TV; Fire TV compatibility is planned.",
@@ -1044,7 +1010,6 @@ export const detailPages = {
     titleDisplay: "living-room TV",
     description:
       "FilterTube brings browsing, search, remote navigation, playback, profiles, PINs, Kids controls and filters to Android TV. Install it from Google Play or the TV APK on GitHub. Fire TV support is planned separately.",
-    chips: ["Android TV: available", "Main + Kids", "Fire TV: planned"],
     primaryCta: {
       label: "Install from Google Play",
       href: androidPlayStoreHref,
@@ -1058,7 +1023,7 @@ export const detailPages = {
     featureCards: [
       {
         title: "Main and Kids on the big screen",
-        body: "Browse, search and watch Main and Kids, with profiles, PINs, Kids controls and your filters. Ask a parent and Study on TV come in the next update.",
+        body: "Browse, search and watch Main and Kids, with profiles, PINs, Kids controls and your filters. Study works on TV too, with today's timetable. Ask a parent on TV comes in a later update.",
       },
       {
         title: "Made for the remote",
@@ -1080,24 +1045,23 @@ export const detailPages = {
   },
   "android-tv": {
     slug: "android-tv",
-    icon: Television,
+    seoTitle: "Android TV: block YouTube ads, channels and keywords on the big screen",
+    seoDescription:
+      "FilterTube for Android TV and Google TV: watch without YouTube ads, block channels and keywords, and use Kids profiles with PINs, all with the remote. On Google Play.",
     tone: "sky",
     status: "Google Play + TV APK",
-    eyebrow: "Android TV app",
     navTitle: "Android TV",
     routeSummary:
       "Remote-first Home, Search, Following, You and Watch with profiles, PINs, Kids controls and filters.",
     titleLead: "Your rules, from the sofa, on",
     titleDisplay: "Android TV",
     description:
-      "FilterTube brings the custom app to Android TV and Google TV: browse, search and watch with the remote, with profiles, PINs, Kids controls and your filters on the big screen. Install it from Google Play or the TV APK on GitHub.",
+      "FilterTube brings the custom app to Android TV and Google TV: browse, search and watch without YouTube ads using the remote, with profiles, PINs, Kids controls and your filters on the big screen. Install it from Google Play or the TV APK on GitHub.",
     screenshotsTitle: "Every TV screen",
-    screenshotsEyebrow: "Android TV · 1920×1080",
-    screenshotsDescription: "Real screens from the latest FilterTube build on Android TV. Open any screen for a full-size view.",
+    screenshotsDescription: "Real screens from the latest FilterTube build on Android TV.",
     screenshotRails: [
       { id: "tv-screens", label: "Android TV", status: "Google Play + TV APK", layout: "desktop", screenshots: androidTvScreens },
     ],
-    chips: ["Google Play", "TV APK on GitHub", "Main + Kids"],
     primaryCta: {
       label: "Get the TV APK",
       href: `${githubHref}/releases/latest`,
@@ -1127,17 +1091,16 @@ export const detailPages = {
       "Android TV runs the same FilterTube app as phones and tablets.",
     milestones: [
       "Install from Google Play on Android TV and Google TV, or use the TV APK on every GitHub release.",
-      "Coming in the next update: Study on the big screen and Ask a parent on TV.",
+      "Study is on the big screen, with today's timetable edited by remote. Ask a parent on TV comes in a later update.",
       "Amazon Fire TV compatibility is planned separately.",
     ],
     related: ["tv", "fire-tv"],
   },
   "fire-tv": {
     slug: "fire-tv",
-    icon: Television,
+    seoTitle: "Amazon Fire TV: planned (use Android TV today)",
     tone: "amber",
     status: "Planned",
-    eyebrow: "Amazon Fire TV app",
     navTitle: "Amazon Fire TV",
     routeSummary:
       "Fire TV support is planned. Android TV and Google TV are supported now.",
@@ -1145,7 +1108,6 @@ export const detailPages = {
     titleDisplay: "Amazon Fire TV",
     description:
       "Fire TV compatibility and public installation are planned. Android TV is available now, with profiles, PINs, Kids controls and filters.",
-    chips: ["Planned", "Android TV available now"],
     primaryCta: {
       label: "See Android TV",
       href: "/android-tv",
@@ -1177,24 +1139,24 @@ export const detailPages = {
   },
   kids: {
     slug: "kids",
-    icon: ShieldCheck,
+    seoTitle: "Parental controls for YouTube and YouTube Kids, with PIN-protected profiles",
+    seoDescription:
+      "Parental controls for YouTube and YouTube Kids: block channels and words, or allow only channels you approve. Separate Kids profiles with PINs and viewing limits.",
     tone: "rose",
     status: "Android, iOS, TV + extension",
-    eyebrow: "Rules for Kids",
     navTitle: "Kids",
     routeSummary:
       "Block unwanted channels and words, or allow only channels you choose. Keep Kids rules separate and parent-managed.",
     titleLead: "More say in what your",
     titleDisplay: "children watch",
     description:
-      "Block channels and words you do not want in Kids—or choose Whitelist to allow only the channels you approve. Give each child their own rules and viewing limits, with changes managed by their parent.",
+      "Parental controls for YouTube and YouTube Kids: block channels and words you do not want in Kids, or choose Whitelist to allow only the channels you approve. Give each child their own rules and viewing limits, with changes managed by their parent.",
     heroScreensLayout: "tv-phone",
-    heroScreensLabel: "Kids Viewing on Android TV and iPhone · hover or tap a screen",
+    heroScreensLabel: "Kids Viewing on Android TV and iPhone",
     heroScreens: [
       { ...kidsScreens.tv.find((screen) => screen.src.endsWith("tv-kids-watch.webp")), title: "Kids on TV" },
       { ...devices.iphone.captures.kids, title: "Kids on iPhone" },
     ],
-    chips: ["Channel + keyword filters", "Whitelist viewing", "Parent-managed profiles"],
     primaryCta: { label: "Get the Android app", href: androidPlayStoreHref, external: true },
     secondaryCta: { label: "Get the browser extension", href: downloadsHref, external: false },
     featureCards: [
@@ -1220,8 +1182,7 @@ export const detailPages = {
       },
       {
         title: "Ask a parent",
-        status: "Next update",
-        body: "When a video or channel is blocked, a child can ask to watch that video or allow that channel, and the parent answers. Coming to the apps in the next update.",
+        body: "When a video or channel is blocked, a child can ask to watch that video or allow that channel, and the parent answers. In the phone and tablet apps and the browser extension.",
       },
       {
         title: "Make room for a stopping point",
@@ -1229,11 +1190,10 @@ export const detailPages = {
       },
       {
         title: "Share approved changes with their device",
-        body: "Pair with a code or QR, compare the safety phrase, then send an approved update to the chosen child profile. Direct peer-to-peer sync needs supported devices open and connected. Opt-in Auto-sync and optional delivery services have separate setup and release availability.",
+        body: "Pair with a code or QR, compare the safety phrase, then send an approved update to the chosen child profile. The child's open FilterTube, or their browser with the extension, applies it within seconds and shows “Parent sent an update”. Opt-in Auto-sync and optional delivery services have separate setup and release availability.",
       },
     ],
     screenshotsTitle: "Kids Viewing on every screen",
-    screenshotsEyebrow: "Kids · phone, tablet and TV",
     screenshotsDescription: "Real Kids Viewing screens on iPhone, iPad, Android and Android TV. Changing rules from Kids always asks the parent PIN.",
     screenshotRails: [
       { id: "kids-phone-screens", label: "Phone", status: "iPhone + Android", layout: "phone", screenshots: kidsPhoneScreens },
@@ -1246,17 +1206,16 @@ export const detailPages = {
       "Android phones and tablets: the custom Main and Kids app is on Google Play. No invitation or email is needed.",
       "Browser extension: adds filtering to supported Kids pages. Use the full settings page to manage profiles and Kids rules.",
       "iPhone and iPad: Kids viewing and family controls are included. Trouble on Apple's side delays the App Store version; until then, install with SideStore, or AltStore.",
-      "Android TV: Kids viewing, profiles, PINs and Kids controls, on the same Google Play listing. Ask a parent on TV comes in the next update. Fire TV compatibility is planned.",
+      "Android TV: Kids viewing, profiles, PINs and Kids controls, on the same Google Play listing. Ask a parent on TV comes in a later update. Fire TV compatibility is planned.",
       "Rules stay local. Optional verified device sharing is encrypted; helpers or relay services may be involved. Filters support parent decisions, rather than replacing review of what a child watches.",
     ],
     related: ["android", "ios", "extension"],
   },
   "ml-ai": {
     slug: "ml-ai",
-    icon: Sparkle,
+    seoTitle: "ML and AI research: local, explainable YouTube filtering",
     tone: "ink",
     status: "Research direction",
-    eyebrow: "ML and local intelligence",
     navTitle: "ML & AI",
     routeSummary:
       "How a future local intelligence layer could extend FilterTube without pushing user behavior into the cloud.",
@@ -1264,7 +1223,6 @@ export const detailPages = {
     titleDisplay: "smarter filtering",
     description:
       "FilterTube already works through explicit rules. A future local semantic layer could add broader matching, clearer suggestions, and possible thumbnail checks without giving up the product’s local-first trust model.",
-    chips: ["Local semantics", "Thumbnail direction", "No profiling"],
     primaryCta: {
       label: "Get FilterTube on desktop",
       href: extensionInstallHref,

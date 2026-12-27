@@ -2,7 +2,7 @@
   "name": "FilterTube",
   "identifier": "com.filtertube.source",
   "subtitle": "Calmer, safer video on iPhone and iPad",
-  "iconURL": "https://filtertube.in/brand/logo.png",
+  "iconURL": "https://filtertube.in/brand/app-icon-uljhan-peek.png",
   "website": "https://filtertube.in/ios",
   "apps": [
     {
@@ -11,8 +11,38 @@
       "developerName": "Devansh Varshney",
       "subtitle": "Filters, profiles and offline saving",
       "localizedDescription": "FilterTube helps you decide what shows up in your feed. Hide channels and words you don't want, set up profiles for the family, and save videos to watch offline. Free, no ads, no sign-up.",
-      "iconURL": "https://filtertube.in/brand/logo.png",
+      "iconURL": "https://filtertube.in/brand/app-icon-uljhan-peek.png",
       "versions": [
+        {
+          "version": "3.6.6",
+          "buildVersion": "30611.2611251839",
+          "date": "2026-11-26",
+          "localizedDescription": "Videos that never started now play, scrolling is smoother on every page, Watch opens faster, Sangeet looks right in every orientation, and start-up no longer fails on slower iPhones and iPads.",
+          "downloadURL": "https://github.com/varshneydevansh/FilterTube/releases/download/v3.6.6/FilterTube-Direct-3.6.6.ipa",
+          "size": 102685091,
+          "sha256": "8da2c3d6cc152d29ff747bf7011d696b04b01e517955288803e38441723a340e",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "3.6.4",
+          "buildVersion": "30609.2611220907",
+          "date": "2026-11-22",
+          "localizedDescription": "Parent updates reach a child's device within seconds with a banner, a Study timetable that switches what you see by time of day, 415 study packs for 81 countries, a new day bar, a home-screen widget and calendar export.",
+          "downloadURL": "https://github.com/varshneydevansh/FilterTube/releases/download/v3.6.4/FilterTube-Direct-3.6.4.ipa",
+          "size": 117911747,
+          "sha256": "49772d76fffbff75c34379c2cb519314035bc970aae3eb140917bd51ef46f441",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "3.6.3",
+          "buildVersion": "30608.2611201730",
+          "date": "2026-11-20",
+          "localizedDescription": "Backups and sync keep every profile and setting, Kids profiles keep optional services off, the HD decoder is on by default, and fixes from the 3.6.3 extension engine.",
+          "downloadURL": "https://github.com/varshneydevansh/FilterTube/releases/download/v3.6.3/FilterTube-Direct-3.6.3.ipa",
+          "size": 117176104,
+          "sha256": "74fce7375d6f5c5a330b7c9753b503f41fc2587bea3974be607a8c16cdc77a21",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "3.6.2",
           "buildVersion": "30605.2611181751",

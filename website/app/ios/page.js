@@ -1,25 +1,15 @@
-import {
-  ArrowUpRight,
-  CheckCircle,
-  Clock,
-  Coffee,
-  Desktop,
-  DeviceMobile,
-  Heart,
-  Question,
-  ShieldCheck,
-  WifiHigh,
-  UserCircle,
-} from "@phosphor-icons/react/ssr";
+import { ArrowUpRight, CheckCircle } from "@phosphor-icons/react/ssr";
 
 import { ActionLink, Panel } from "@/components/marketing-ui";
 import { Reveal } from "@/components/reveal";
 import { detailPages } from "@/components/route-content";
 import { ScenicDetailPage } from "@/components/scenic-detail-page";
+import { JsonLd, softwareApplicationsJsonLd } from "@/lib/structured-data";
 
 // The direct release (source URL, release page, SHA-256) comes from public/ios/source.json, which
 // the app repository's release script fills. Until then the page says the install link is coming.
 import { SOURCE_JSON_URL, iosRelease } from "@/data/ios-release";
+import { iosChecklist, iosFaqs, iosPromises, iosSafetyPoints, iosStuck } from "@/data/ios-guide";
 
 // Set VIDEO_URL (a direct video file or embeddable URL) to show the
 // "Watch the 2-minute walkthrough" slot. While it is a placeholder it hides.
@@ -45,11 +35,12 @@ const relatedPages = page.related
   .filter(Boolean);
 
 export const metadata = {
-  title: "Install on iPhone and iPad",
+  title: "YouTube ad blocker and filter for iPhone and iPad: install guide",
   description:
-    "Apple is having trouble on their end, so the App Store version will take a while. Until then, install FilterTube on iPhone and iPad with SideStore, or AltStore. Free, no ads, nothing locked, no FilterTube sign-up.",
+    "Watch YouTube without ads and block channels, keywords and Shorts on iPhone and iPad. Install FilterTube free with SideStore or AltStore while the App Store version is delayed.",
   alternates: {
     canonical: "https://filtertube.in/ios",
+    types: { "text/markdown": "https://filtertube.in/ios.md" },
   },
   openGraph: {
     title: "FilterTube for iPhone and iPad",
@@ -64,97 +55,10 @@ export const metadata = {
   },
 };
 
-const promises = [
-  "Free, with no ads",
-  "Nothing locked behind a payment",
-  "No FilterTube sign-up, just like the extension",
-  "No FilterTube server keeps your rules or history",
-];
 
-const checklist = [
-  { icon: DeviceMobile, text: "An iPhone or iPad with a passcode, on iOS or iPadOS 17 or newer (FilterTube needs 17)" },
-  { icon: Desktop, text: "A computer (Mac, Windows, Linux or a recent Chromebook) and a USB cable, only for the first install" },
-  { icon: UserCircle, text: "An Apple Account (Apple ID). A spare free one works fine" },
-  { icon: WifiHigh, text: "Wi-Fi. Mobile data won't work for the setup" },
-  { icon: Clock, text: "About 15 minutes" },
-];
 
-const safetyPoints = [
-  {
-    title: "It uses Apple's own signing",
-    body: "SideStore signs the app with your Apple ID, using Apple's free developer signing. Developers do the same thing when they run an app on their own phone.",
-  },
-  {
-    title: "Nothing is jailbroken",
-    body: "Your iPhone or iPad isn't modified. FilterTube runs in iOS's normal sandbox, like any App Store app.",
-  },
-  {
-    title: "Skip paid signing services",
-    body: "Avoid sites that sell \"signing\" with enterprise certificates. Apple revokes those often.",
-  },
-  {
-    title: "Cautious? Use a spare Apple ID",
-    body: "Any Apple ID works. You can make a separate free one just for this.",
-  },
-];
 
-const stuck = [
-  {
-    q: "SideStore can't connect, or install and refresh fail",
-    a: "Open LocalDevVPN and make sure it's connected. SideStore needs it on every time you install, update or refresh.",
-  },
-  {
-    q: "SideStore says the pairing file is invalid or missing",
-    a: "The pairing file can expire after an iOS update, a reset, or sometimes for no clear reason. Connect the phone to the computer, open iloader, choose Manage Pairing File and tap Place next to SideStore.",
-  },
-  {
-    q: "\"Untrusted Developer\", or the app won't open at all",
-    a: "On the phone, open Settings > General > VPN & Device Management, tap your Apple ID under Developer App and tap Trust. Also check that Developer Mode is on in Settings > Privacy & Security.",
-  },
-  {
-    q: "\"Maximum number of apps\"",
-    a: "A free Apple ID allows only 3 sideloaded apps at once, and SideStore counts as one. It also allows 10 new App IDs per week; FilterTube uses one. Remove an app you don't need in SideStore, then try again.",
-  },
-  {
-    q: "A provisioning error, like 0xe8008024",
-    a: "Some free Apple IDs hit this. Sign in with a fresh free Apple ID instead. Creating one just for SideStore is fine.",
-  },
-  {
-    q: "FilterTube won't open after a week",
-    a: "Its 7-day signing ran out. Turn LocalDevVPN on, open SideStore, go to My Apps and tap the days counter next to FilterTube (or Refresh All). Your settings are kept.",
-  },
-  {
-    q: "Setup stops partway",
-    a: "Check that your phone and computer are on Wi-Fi (not mobile data), then run iloader again.",
-  },
-];
 
-const faqs = [
-  {
-    q: "Will I lose my settings when the app refreshes?",
-    a: "No. A refresh only renews the signature. Your rules, profiles and PINs stay on the device.",
-  },
-  {
-    q: "Does it work on iPad?",
-    a: "Yes. The same install works on iPhone and iPad. FilterTube itself needs iOS or iPadOS 17 or later.",
-  },
-  {
-    q: "How do updates work?",
-    a: "FilterTube's source lists every new version, so SideStore shows it in My Apps. Turn LocalDevVPN on and tap Update.",
-  },
-  {
-    q: "Can I move to the App Store version later?",
-    a: "Yes. Export a backup from FilterTube's settings, install the App Store version when it's live, then import the backup there.",
-  },
-];
-
-function Eyebrow({ children }) {
-  return (
-    <p className="text-[0.72rem] uppercase tracking-[0.26em] text-[var(--color-muted)]">
-      {children}
-    </p>
-  );
-}
 
 function ComingNote({ children = "Coming with the first iPhone release" }) {
   return (
@@ -215,6 +119,19 @@ function StepCard({ number, where, title, mascot, children }) {
   );
 }
 
+function Steps({ children }) {
+  return <ol className="mt-3 list-decimal space-y-2 pl-6 marker:font-semibold marker:text-[var(--color-ink)]">{children}</ol>;
+}
+
+function IfYouSee({ title, children }) {
+  return (
+    <div className="mt-4 rounded-[1rem] border border-[#e4c766] bg-[#fdf5d8] p-4 text-sm leading-7 text-[#5b4a12]">
+      <p className="font-semibold">If you see: {title}</p>
+      <p className="mt-1">{children}</p>
+    </div>
+  );
+}
+
 const kritiWave = { src: "/mascots/kriti_wave.webp", alt: "Kriti waving", width: 176, height: 224 };
 const kritiThumbs = { src: "/mascots/kriti_thumbsup.webp", alt: "Kriti giving a thumbs up", width: 217, height: 300 };
 const uljhanHappy = { src: "/mascots/uljhan_happy.webp", alt: "", width: 225, height: 211 };
@@ -229,27 +146,26 @@ function InstallGuide() {
             <Panel innerClassName="p-6 md:p-10">
               <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
                 <div>
-                  <Eyebrow>Install on iPhone and iPad</Eyebrow>
-                  <h2 className="mt-5 text-balance font-display text-4xl font-semibold tracking-[-0.06em] text-[var(--color-ink)] md:text-6xl md:leading-[0.98]">
-                    FilterTube for iPhone and iPad.
+                  <h2 className="text-balance font-display text-4xl font-semibold tracking-[-0.06em] text-[var(--color-ink)] md:text-6xl md:leading-[0.98]">
+                    Install FilterTube on iPhone and iPad
                   </h2>
                   <p className="mt-6 max-w-[62ch] text-pretty text-base leading-8 text-[var(--color-muted)] md:text-lg">
                     I&apos;m sorry for the extra steps. I&apos;m working to
-                    bring FilterTube to the App Store &mdash; that&apos;s where
-                    I want it to be &mdash; but Apple is making things difficult
+                    bring FilterTube to the App Store, where I want it to be,
+                    but Apple is making things difficult
                     with the developer account, so that will take a while. Until
                     then, SideStore is the best way I&apos;ve found to install it,
                     and AltStore works too. This isn&apos;t a jailbreak or a
                     hack: FilterTube comes straight from my official GitHub
                     releases, and SideStore installs it with Apple&apos;s own
                     free developer signing, which Apple has offered worldwide
-                    since 2015 &mdash; the same way developers test apps on their
+                    since 2015, the same way developers test apps on their
                     own phones. Nothing on your phone is modified, FilterTube
                     runs in iOS&apos;s normal sandbox, and you can use a spare
                     Apple ID if you prefer.
                   </p>
                   <ul className="mt-7 grid gap-3 sm:grid-cols-2">
-                    {promises.map((item) => (
+                    {iosPromises.map((item) => (
                       <li className="flex gap-3 text-sm leading-7 text-[var(--color-ink)]" key={item}>
                         <CheckCircle
                           aria-hidden="true"
@@ -280,17 +196,15 @@ function InstallGuide() {
         <div className="mx-auto max-w-[1180px]">
           <Reveal>
             <Panel innerClassName="p-6 md:p-10">
-              <Eyebrow>Before you start</Eyebrow>
-              <h2 className="mt-5 max-w-[22ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
-                Have these ready.
+              <h2 className="max-w-[22ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
+                Before you start
               </h2>
               <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {checklist.map(({ icon: Icon, text }) => (
+                {iosChecklist.map(({ text }) => (
                   <li
                     className="flex items-start gap-4 rounded-[1.2rem] border border-[color:var(--color-line)] bg-[color:var(--color-soft-panel)] p-5"
                     key={text}
                   >
-                    <Icon aria-hidden="true" className="shrink-0 text-[var(--color-accent)]" size={28} weight="light" />
                     <span className="text-sm leading-7 text-[var(--color-ink)]">{text}</span>
                   </li>
                 ))}
@@ -301,59 +215,96 @@ function InstallGuide() {
               </p>
 
               <div className="mt-12">
-                <Eyebrow>Install steps</Eyebrow>
-                <h2 className="mt-5 max-w-[22ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
-                  Five steps. That&apos;s it.
+                <h2 className="max-w-[22ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
+                  Install steps
                 </h2>
+                <p className="mt-4 max-w-[62ch] text-base leading-8 text-[var(--color-muted)]">
+                  Do one small step at a time, in this order. If something
+                  looks different, the yellow box under that step says what
+                  to do. You only do steps 1 to 6 once.
+                </p>
               </div>
               <ol className="mt-8 grid gap-4">
-                <StepCard number="1" where="On your iPhone" title="Install LocalDevVPN, then turn it on" mascot={kritiWave}>
-                  <p className="mt-2">
-                    Get{" "}
-                    <TextLink href={localDevVpnHref}>LocalDevVPN from the App Store</TextLink>{" "}
-                    and switch it on. Tap Allow if it asks to add a VPN
-                    configuration.
-                  </p>
-                  <p className="mt-2 text-sm">
-                    Why? It&apos;s a local VPN that lives on your phone.
-                    SideStore uses it to install and refresh apps. Your
-                    traffic doesn&apos;t go anywhere.
-                  </p>
-                </StepCard>
-                <StepCard number="2" where="On your computer" title="Use iloader to put SideStore on your phone" mascot={kritiThumbs}>
-                  <p className="mt-2">
-                    Plug your iPhone into the computer and tap Trust on the
-                    phone. Download iloader, open it, sign in with your Apple
-                    ID, pick your iPhone, then choose Install SideStore.
-                    iloader also puts SideStore&apos;s pairing file on the
-                    phone.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                    {iloaderLinks.map((item) => (
-                      <TextLink href={item.href} key={item.label}>
-                        {item.label}
-                      </TextLink>
-                    ))}
-                  </div>
-                </StepCard>
-                <StepCard number="3" where="On your iPhone" title="Trust it, then sign in to SideStore" mascot={kritiThumbs}>
-                  <p className="mt-2">
-                    In Settings &gt; General &gt; VPN &amp; Device Management,
-                    tap your Apple ID under Developer App and tap Trust. Then
-                    turn on Developer Mode in Settings &gt; Privacy &amp;
-                    Security; the phone restarts.
-                  </p>
-                  <p className="mt-2">
-                    With LocalDevVPN on, open SideStore and sign in with the
-                    same Apple ID you used in iloader.
+                <StepCard number="1" where="On your iPhone or iPad" title="Get LocalDevVPN and turn it on" mascot={kritiWave}>
+                  <Steps>
+                    <li>Install <TextLink href={localDevVpnHref}>LocalDevVPN from the App Store</TextLink> (free).</li>
+                    <li>Open it and tap Connect.</li>
+                    <li>If it asks to add a VPN configuration, tap Allow.</li>
+                  </Steps>
+                  <p className="mt-3 text-sm">
+                    It stays on your phone and your internet doesn&apos;t go
+                    through anyone. SideStore needs it on whenever it installs
+                    or refreshes an app.
                   </p>
                 </StepCard>
-                <StepCard number="4" where="On your iPhone" title={"Tap \u201cAdd to SideStore\u201d, then install FilterTube"} mascot={kritiWave}>
+                <StepCard number="2" where="On your computer" title="Get iloader and sign in" mascot={kritiThumbs}>
+                  <Steps>
+                    <li>
+                      Download iloader for your computer:{" "}
+                      {iloaderLinks.map((item, index) => (
+                        <span key={item.label}>
+                          {index ? ", " : ""}
+                          <TextLink href={item.href}>{item.label}</TextLink>
+                        </span>
+                      ))}
+                      .
+                    </li>
+                    <li>Open iloader and sign in with your Apple ID (your iCloud email and password).</li>
+                  </Steps>
+                </StepCard>
+                <StepCard number="3" where="Phone and computer" title="Connect the phone and put SideStore on it" mascot={kritiThumbs}>
+                  <Steps>
+                    <li>Plug the phone into the computer with a cable.</li>
+                    <li>Unlock the phone. When it asks &ldquo;Trust This Computer?&rdquo;, tap Trust and type your passcode.</li>
+                    <li>In iloader, click Refresh, then click your phone&apos;s name.</li>
+                    <li>Click SideStore (Stable) and wait until iloader says it&apos;s done.</li>
+                  </Steps>
+                  <IfYouSee title="iloader says “No devices found”">
+                    The cable may only charge. Try another cable, ideally an
+                    Apple one or one you&apos;ve used to sync a phone. Plug it
+                    straight into the computer, unlock the phone, tap Trust, then
+                    click Refresh. This first time needs a cable; Wi-Fi alone
+                    won&apos;t do.
+                  </IfYouSee>
+                </StepCard>
+                <StepCard number="4" where="On your iPhone or iPad" title="Allow SideStore to open" mascot={kritiWave}>
+                  <Steps>
+                    <li>Open Settings &gt; General &gt; VPN &amp; Device Management.</li>
+                    <li>Tap your email under Developer App, then tap Trust.</li>
+                    <li>Open Settings &gt; Privacy &amp; Security &gt; Developer Mode and turn it on.</li>
+                    <li>The phone asks to restart. Restart it, then tap Turn On when it asks.</li>
+                  </Steps>
+                </StepCard>
+                <StepCard number="5" where="In SideStore" title="Set up SideStore, then sign in" mascot={kritiThumbs}>
                   <p className="mt-2">
-                    Open this page on your phone and tap the button. SideStore
-                    adds the FilterTube source; open FilterTube there and tap
-                    Install.
+                    Since November 2026, Apple only accepts SideStore&apos;s
+                    sign-in after a short one-time setup. Open SideStore (with
+                    LocalDevVPN on), tap Settings at the bottom right, and go
+                    down this list:
                   </p>
+                  <Steps>
+                    <li>User Customizations: turn off On-Device Anisette.</li>
+                    <li>Close SideStore (swipe it away) and open it again.</li>
+                    <li>Anisette Servers: choose SideStore (New), and turn off Enable Auto Rotation.</li>
+                    <li>User Customizations: tap Reset adi.pb. If it asks, keep the header overrides.</li>
+                    <li>User Customizations &gt; Anisette Client Configuration &gt; Remote Server Sync: tap Fetch, then Save as Overrides.</li>
+                    <li>Close SideStore again, open it, and sign in with the same Apple ID as in iloader.</li>
+                  </Steps>
+                  <IfYouSee title="SideStore closes by itself when you sign in">
+                    On-Device Anisette is still on. Do the first two items
+                    above, then sign in again.
+                  </IfYouSee>
+                  <IfYouSee title="“Failed to Sign In” and “503 Service Temporarily Unavailable”">
+                    One item was skipped or done out of order. Go down the list
+                    again from the top; Reset adi.pb has to come before Fetch.
+                  </IfYouSee>
+                </StepCard>
+                <StepCard number="6" where="On your iPhone or iPad" title="Install FilterTube" mascot={kritiWave}>
+                  <Steps>
+                    <li>Open this page (filtertube.in/ios) on the phone and tap Add to SideStore below.</li>
+                    <li>In SideStore, open FilterTube (Direct) and tap Free (or Install).</li>
+                    <li>Keep the screen on and SideStore open until it finishes. It&apos;s about 100 MB.</li>
+                  </Steps>
                   <div className="mt-4 flex flex-col items-start gap-3">
                     {iosRelease.live ? (
                       <ActionLink href={iosRelease.sideStoreHref}>Add to SideStore</ActionLink>
@@ -366,17 +317,64 @@ function InstallGuide() {
                     paste{" "}
                     <code className="break-all font-mono text-[var(--color-ink)]">{SOURCE_JSON_URL}</code>
                   </p>
+                  <IfYouSee title="“SideStore.OperationError error 28”">
+                    SideStore isn&apos;t signed in yet. Finish step 5, then tap
+                    Free again.
+                  </IfYouSee>
+                  <IfYouSee title="The download stops, or “error -1001”">
+                    The download timed out. Try once more on good Wi-Fi with the
+                    screen on. If it stops again, use &ldquo;Install from the
+                    file instead&rdquo; just below.
+                  </IfYouSee>
                 </StepCard>
-                <StepCard number="5" where="Every week" title="Keep it fresh" mascot={uljhanHappy}>
-                  <p className="mt-2">
-                    On a free Apple ID, apps signed this way last 7 days.
-                    SideStore refreshes FilterTube right on your phone, in the
-                    background or when you tap the days counter in My Apps, as
-                    long as LocalDevVPN is on. Refresh at least once a week;
-                    you won&apos;t need the computer again.
+                <StepCard number="7" where="Once a week" title="Refresh FilterTube" mascot={uljhanHappy}>
+                  <Steps>
+                    <li>Turn LocalDevVPN on.</li>
+                    <li>Open SideStore, go to My Apps and tap the days counter next to FilterTube (or Refresh All).</li>
+                  </Steps>
+                  <p className="mt-3 text-sm">
+                    On a free Apple ID, apps installed this way last 7 days, so
+                    refresh at least once a week. You won&apos;t need the
+                    computer again. Your settings, profiles and PINs stay.
                   </p>
                 </StepCard>
               </ol>
+
+              <details className="ft-disclosure mt-6 rounded-[1.2rem] border border-[color:var(--color-line)] p-5">
+                <summary className="cursor-pointer font-medium text-[var(--color-ink)]">
+                  Install from the file instead (if the download keeps stopping)
+                </summary>
+                <div className="mt-3 space-y-3 text-sm leading-7 text-[var(--color-muted)]">
+                  <p>
+                    If FilterTube&apos;s download in SideStore stops partway or
+                    ends with error -1001, get the file yourself and hand it to
+                    SideStore. It installs the same app and still refreshes it
+                    every week.
+                  </p>
+                  <ol className="list-decimal space-y-2 pl-5">
+                    <li>
+                      Download <code className="font-mono text-[var(--color-ink)]">FilterTube-Direct-x.y.z.ipa</code>{" "}
+                      from the <TextLink href="https://github.com/varshneydevansh/FilterTube/releases/latest">latest release</TextLink>.
+                      On the phone, use Safari and keep the screen on until it
+                      finishes; it saves to Files &gt; Downloads. On a computer,
+                      download it there and send it to the phone: AirDrop from a
+                      Mac, or Finder (Mac) or iTunes (Windows) file sharing, or any
+                      cloud drive you can open in Files.
+                    </li>
+                    <li>
+                      With LocalDevVPN on, open SideStore, go to My Apps, tap +
+                      at the top and choose the .ipa file.
+                    </li>
+                  </ol>
+                  <p>
+                    Still at the computer with the phone plugged in? iloader&apos;s
+                    Import IPA installs the file directly too. An app installed
+                    that way is refreshed with iloader on the computer each week,
+                    not by SideStore, so the SideStore route above is easier to
+                    live with.
+                  </p>
+                </div>
+              </details>
 
               <details className="ft-disclosure mt-6 rounded-[1.2rem] border border-[color:var(--color-line)] p-5">
                 <summary className="cursor-pointer font-medium text-[var(--color-ink)]">
@@ -386,7 +384,7 @@ function InstallGuide() {
                   <TextLink href={altStoreHref}>AltStore</TextLink> works too.
                   Install AltServer on your computer and use it to put AltStore
                   on your phone, then trust the developer and turn on Developer
-                  Mode as in step 3. Tap the button below (or add{" "}
+                  Mode as in step 4. Tap the button below (or add{" "}
                   <code className="break-all font-mono text-[var(--color-ink)]">{SOURCE_JSON_URL}</code>{" "}
                   under Sources) and install FilterTube. You can also download
                   the IPA from the GitHub release and open it with AltStore.
@@ -428,8 +426,7 @@ function InstallGuide() {
           <div className="mx-auto max-w-[1180px]">
             <Reveal>
               <Panel innerClassName="p-6 md:p-10">
-                <Eyebrow>Prefer to watch?</Eyebrow>
-                <h2 className="mt-5 font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
+                <h2 className="font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
                   Watch the 2-minute walkthrough
                 </h2>
                 <video
@@ -449,12 +446,11 @@ function InstallGuide() {
         <div className="mx-auto max-w-[1180px]">
           <Reveal>
             <Panel innerClassName="p-6 md:p-10">
-              <Eyebrow>Stuck?</Eyebrow>
-              <h2 className="mt-5 font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
-                Quick fixes.
+              <h2 className="font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
+                Quick fixes if you get stuck
               </h2>
               <div className="mt-8 grid gap-3">
-                {stuck.map((item) => (
+                {iosStuck.map((item) => (
                   <details
                     className="ft-disclosure rounded-[1.2rem] border border-[color:var(--color-line)] p-5"
                     key={item.q}
@@ -480,12 +476,11 @@ function InstallGuide() {
         <div className="mx-auto max-w-[1180px]">
           <Reveal>
             <Panel innerClassName="p-6 md:p-10">
-              <Eyebrow>Is this legal and safe?</Eyebrow>
-              <h2 className="mt-5 max-w-[22ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
-                Yes. Here is what happens.
+              <h2 className="max-w-[22ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
+                Yes, it&apos;s legal and safe
               </h2>
               <div className="mt-8 grid gap-3 sm:grid-cols-2">
-                {safetyPoints.map((point) => (
+                {iosSafetyPoints.map((point) => (
                   <div
                     className="rounded-[1.2rem] border border-[color:var(--color-line)] bg-[color:var(--color-soft-panel)] p-5"
                     key={point.title}
@@ -498,14 +493,7 @@ function InstallGuide() {
                 ))}
               </div>
               <div className="mt-6 rounded-[1.2rem] border border-[color:var(--color-line)] p-5">
-                <div className="flex items-start gap-3">
-                  <ShieldCheck
-                    aria-hidden="true"
-                    className="mt-1 shrink-0 text-[var(--color-accent)]"
-                    size={22}
-                    weight="light"
-                  />
-                  <div className="min-w-0 text-sm leading-7 text-[var(--color-muted)]">
+                <div className="min-w-0 text-sm leading-7 text-[var(--color-muted)]">
                     <p className="font-semibold text-[var(--color-ink)]">Verify the download.</p>
                     <p className="mt-1">
                       Only install the app file from the official GitHub
@@ -526,7 +514,6 @@ function InstallGuide() {
                         <span>published with the first iPhone release</span>
                       )}
                     </p>
-                  </div>
                 </div>
               </div>
             </Panel>
@@ -548,9 +535,8 @@ function InstallGuide() {
                   width={kritiThumbs.width}
                 />
                 <div>
-                  <Eyebrow>What you get on iPhone</Eyebrow>
-                  <h2 className="mt-5 max-w-[24ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
-                    Same as the Android direct build.
+                  <h2 className="max-w-[24ch] text-balance font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
+                    iPhone gets the same features as the Android direct build
                   </h2>
                   <p className="mt-5 max-w-[62ch] text-sm leading-7 text-[var(--color-muted)]">
                     The direct version lets you save videos for offline
@@ -563,10 +549,7 @@ function InstallGuide() {
                   </p>
                   <div className="mt-6 flex flex-wrap gap-3">
                     <ActionLink external href={koFiHref} variant="secondary">
-                      <span className="inline-flex items-center gap-2">
-                        <Coffee aria-hidden="true" size={16} weight="light" />
-                        Support on Ko-fi
-                      </span>
+                      Support on Ko-fi
                     </ActionLink>
                   </div>
                 </div>
@@ -581,28 +564,23 @@ function InstallGuide() {
         <div className="mx-auto max-w-[1180px]">
           <Reveal>
             <Panel innerClassName="p-6 md:p-10">
-              <Eyebrow>Questions</Eyebrow>
-              <h2 className="mt-5 font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
-                Good to know.
+              <h2 className="font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
+                Questions
               </h2>
               <div className="mt-8 grid gap-3">
-                {faqs.map((item) => (
+                {iosFaqs.map((item) => (
                   <details
                     className="ft-disclosure rounded-[1.2rem] border border-[color:var(--color-line)] p-5"
                     key={item.q}
                   >
                     <summary className="cursor-pointer font-medium text-[var(--color-ink)]">
-                      <span className="inline-flex items-center gap-2">
-                        <Question aria-hidden="true" size={18} weight="light" />
-                        {item.q}
-                      </span>
+                      {item.q}
                     </summary>
                     <p className="mt-3 text-sm leading-7 text-[var(--color-muted)]">{item.a}</p>
                   </details>
                 ))}
               </div>
               <p className="mt-6 inline-flex items-center gap-2 text-sm leading-7 text-[var(--color-muted)]">
-                <Heart aria-hidden="true" className="text-[var(--color-accent)]" size={16} weight="fill" />
                 Thank you for trying FilterTube on iPhone and iPad.
               </p>
             </Panel>
@@ -615,8 +593,11 @@ function InstallGuide() {
 
 export default function IosPage() {
   return (
-    <ScenicDetailPage page={page} relatedPages={relatedPages}>
-      <InstallGuide />
-    </ScenicDetailPage>
+    <>
+      <JsonLd data={softwareApplicationsJsonLd(["ios"])} />
+      <ScenicDetailPage page={page} relatedPages={relatedPages}>
+        <InstallGuide />
+      </ScenicDetailPage>
+    </>
   );
 }
