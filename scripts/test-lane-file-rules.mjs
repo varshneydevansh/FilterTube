@@ -124,7 +124,7 @@ export const FILE_LANE_RULES = Object.freeze([
     patterns: [/^js\/content_controls_catalog\.js$/],
     lanes: ['whitelist', 'blocking', 'json', 'dom', 'menu', 'performance', 'settings']
   },
-  { id: 'nanah-sync-runtime', patterns: [/^js\/(?:nanah_sync_adapter|nanah_qr_scanner|nanah_storage_lock|nanah_pairing_ui|device_radar)\.js$/, /^tests\/runtime\/(?:managed-policy-payload-integrity|nanah-pairing-ui)\.test\.mjs$/], lanes: ['release', 'settings', 'smoke'] },
+  { id: 'nanah-sync-runtime', patterns: [/^js\/(?:nanah_sync_adapter|nanah_qr_scanner|nanah_storage_lock|nanah_pairing_ui|device_kites)\.js$/, /^tests\/runtime\/(?:managed-policy-payload-integrity|nanah-pairing-ui)\.test\.mjs$/], lanes: ['release', 'settings', 'smoke'] },
   {
     id: 'nanah-managed-policy-runtime',
     patterns: [/^js\/nanah_managed_(?:live_policy|open_sync|mailbox_client|local_network_client)\.js$/],
