@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Website-Limits, Freunde und Notizen zu jedem Video",
+    "summary": "FilterTube 3.7.0 hilft dir, weniger Zeit auf ablenkenden Websites zu verbringen, deine Woche mit Freunden zu vergleichen und jeden Moment eines Videos mit eigenen Worten zu sichern.",
+    "bannerSummary": "Begrenze ablenkende Websites, vergleiche deine Woche mit Freunden und sichere Notizen zu jedem Video.",
+    "ctaLabel": "Neuigkeiten ansehen",
+    "highlights": [
+      "Lege Tageslimits und Zeiten für Websites fest, fasse sie in Gruppen zusammen, zähle nur ihre Kurzvideos und sieh deine Serie.",
+      "Freunde: Lade jemanden per Link ein und vergleicht eine Zahl pro Woche. Nachrichten werden auf deinem Gerät verschlüsselt. Nicht in Kinderprofilen verfügbar.",
+      "Die neue Taste im Player sichert Bild, Zeitpunkt und gesprochene Worte. Du findest sie unter Meine Notizen oder sicherst sie als PDF oder Word-Datei.",
+      "Erweiterte Suchfilter, Suche in Verlauf, positiv bewerteten Videos und „Später ansehen“ sowie ein Schalter, der als KI-erstellt gekennzeichnete Videos überspringt."
+    ]
+  },
   "3.6.5": {
     "headline": "Videos starten und laufen wieder zuverlässig weiter",
     "summary": "FilterTube 3.6.5 behebt Videos, die beim Wechsel von einem Video zum nächsten bei aktiviertem Werbeblocker einfroren oder pausiert öffneten. Ein hängendes Video startet jetzt nach etwa einer Sekunde von selbst neu, und ein Video, das FilterTube bei der Vorbereitung angehalten hat, wird wieder abgespielt.",

@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Vikomo vya tovuti, Marafiki na madokezo kwenye video yoyote",
+    "summary": "FilterTube 3.7.0 inakusaidia kutumia muda mfupi kwenye tovuti zinazokukengeusha, kulinganisha wiki yako na marafiki, na kuhifadhi wakati wowote wa video kwa maneno yako.",
+    "bannerSummary": "Weka kikomo kwa tovuti zinazokengeusha, linganisha wiki na marafiki, na uhifadhi madokezo kwenye video yoyote.",
+    "ctaLabel": "Angalia mapya",
+    "highlights": [
+      "Weka vikomo vya kila siku na saa kwa tovuti, ziweke kwenye vikundi, hesabu video zake fupi tu, na uone mfululizo wako.",
+      "Marafiki: alika mtu kwa kiungo na mlinganishe nambari moja kila wiki. Ujumbe husimbwa kwenye kifaa chako. Haipatikani kwenye wasifu wa watoto.",
+      "Bonyeza kitufe kipya kwenye kichezaji kuhifadhi picha, wakati na maneno yaliyosemwa. Yapate kwenye Madokezo yangu, au uyahifadhi kama PDF au Word.",
+      "Vichujio vya kina vya utafutaji, utafutaji ndani ya Historia, Zilizopendwa na Tazama baadaye, na swichi ya kuruka video zilizowekwa lebo ya kutengenezwa kwa AI."
+    ]
+  },
   "3.6.5": {
     "headline": "Video zinaanza na kuendelea kwa uhakika tena",
     "summary": "FilterTube 3.6.5 inarekebisha video zilizokwama au kufunguka zikiwa zimesitishwa unapohama kutoka video moja hadi nyingine huku kizuia matangazo kikiwa kimewashwa. Video iliyokwama sasa huanza tena yenyewe ndani ya takriban sekunde moja, na video ambayo FilterTube iliisitisha wakati wa kuiandaa huchezwa tena.",

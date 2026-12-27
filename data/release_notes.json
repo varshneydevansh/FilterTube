@@ -3,6 +3,19 @@
     "_comment": "Shared release notes source for the dashboard What's New tab and the YouTube release banner. Keep entries sorted newest-first by version."
   },
   {
+    "version": "3.7.0",
+    "headline": "Website limits, Friends, and notes on any video",
+    "summary": "FilterTube 3.7.0 helps you spend less time on distracting websites, compare your week with friends, and save any moment of a video with your own words.",
+    "bannerSummary": "Limit distracting websites, compare your week with friends, and save notes on any video.",
+    "highlights": [
+      "Set daily limits and hours for websites, put them in groups, count only their short videos, and see your streak.",
+      "Friends: invite someone with a link and compare one weekly number. Messages are encrypted on your device. Not available in children's profiles.",
+      "Press the new button on the player to save the picture, the time and the words spoken. Find them in My notes, or save them as a PDF or Word file.",
+      "Advanced search filters, search inside History, Likes and Watch later, and a switch to skip videos labelled as made with AI."
+    ],
+    "detailsUrl": "https://github.com/varshneydevansh/FilterTube/releases/tag/v3.7.0"
+  },
+  {
     "version": "3.6.5",
     "headline": "Videos start and resume reliably again",
     "summary": "FilterTube 3.6.5 fixes videos that froze or opened paused when you moved from one video to the next with advert blocking on. A stuck video now starts again on its own within about a second, and a video that FilterTube paused while preparing it is played again.",

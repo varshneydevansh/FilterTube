@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Batas situs web, Teman, dan catatan di video apa pun",
+    "summary": "FilterTube 3.7.0 membantu Anda mengurangi waktu di situs yang mengganggu, membandingkan minggu Anda dengan teman, dan menyimpan momen video mana pun dengan kata-kata sendiri.",
+    "bannerSummary": "Batasi situs yang mengganggu, bandingkan minggu Anda dengan teman, dan simpan catatan di video apa pun.",
+    "ctaLabel": "Lihat Yang Baru",
+    "highlights": [
+      "Atur batas harian dan jam untuk situs web, kelompokkan, hitung hanya video pendeknya, dan lihat rentetan hari Anda.",
+      "Teman: undang seseorang dengan tautan dan bandingkan satu angka mingguan. Pesan dienkripsi di perangkat Anda. Tidak tersedia di profil anak.",
+      "Tekan tombol baru di pemutar untuk menyimpan gambar, waktu, dan kata yang diucapkan. Lihat di Catatan saya, atau simpan sebagai PDF atau Word.",
+      "Filter pencarian lanjutan, pencarian di dalam Histori, Suka, dan Tonton nanti, serta tombol untuk melewati video berlabel buatan AI."
+    ]
+  },
   "3.6.5": {
     "headline": "Video kembali mulai dan lanjut dengan andal",
     "summary": "FilterTube 3.6.5 memperbaiki video yang macet atau terbuka dalam keadaan terjeda saat berpindah dari satu video ke video berikutnya dengan pemblokir iklan aktif. Video yang macet kini mulai lagi sendiri dalam sekitar satu detik, dan video yang dijeda FilterTube saat disiapkan diputar kembali.",

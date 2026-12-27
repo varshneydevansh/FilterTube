@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Web sitesi sınırları, Arkadaşlar ve her videoda not",
+    "summary": "FilterTube 3.7.0, dikkat dağıtan sitelerde daha az zaman geçirmenize, haftanızı arkadaşlarınızla karşılaştırmanıza ve videonun istediğiniz anını kendi sözlerinizle kaydetmenize yardımcı olur.",
+    "bannerSummary": "Dikkat dağıtan siteleri sınırlayın, haftanızı arkadaşlarınızla karşılaştırın ve her videoya not kaydedin.",
+    "ctaLabel": "Yenilikleri Gör",
+    "highlights": [
+      "Web sitelerine günlük sınır ve saat koyun, gruplayın, yalnızca kısa videolarını sayın ve serinizi görün.",
+      "Arkadaşlar: birini bağlantıyla davet edin ve haftalık tek bir sayıyı karşılaştırın. Mesajlar cihazınızda şifrelenir. Çocuk profillerinde kullanılamaz.",
+      "Oynatıcıdaki yeni düğme görüntüyü, zamanı ve söylenenleri kaydeder. Notlarım'da bulun ya da PDF veya Word olarak kaydedin.",
+      "Gelişmiş arama filtreleri; Geçmiş, Beğeniler ve Daha sonra izle içinde arama; yapay zekâyla yapıldığı belirtilen videoları atlama anahtarı."
+    ]
+  },
   "3.6.5": {
     "headline": "Videolar yeniden güvenle başlıyor ve devam ediyor",
     "summary": "FilterTube 3.6.5, reklam engelleme açıkken bir videodan diğerine geçerken donan veya duraklatılmış açılan videoları düzeltir. Takılan bir video artık yaklaşık bir saniye içinde kendiliğinden yeniden başlar ve FilterTube'un hazırlarken duraklattığı video yeniden oynatılır.",

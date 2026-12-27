@@ -2,7 +2,43 @@
 
 ## Unreleased
 
-No additional changes recorded after the 3.6.5 release.
+No additional changes recorded after the 3.7.0 release.
+
+## Version 3.7.0 — Website Limits, Friends And Notes On Any Video
+
+Prepared December 27, 2026. Not published yet.
+
+The What's New text in every language is machine-drafted; yo, ha, jv, bho, apd,
+apc, wuu-Hans, pa-Arab, am and pcm want a native read.
+
+### App controls for websites
+
+- Daily limits, hours, groups, short-video counts, streaks and strict locks for
+  websites, with the question about why you are opening one. Moving the
+  computer's clock does not renew a limit.
+- A child can ask a parent for more time, and a parent sees the last seven days.
+
+### Friends
+
+- Invite someone with a link and compare one weekly number, up to 10 friends.
+  Messages are encrypted on the device and passed on by a small relay that
+  cannot read them. Not available in children's profiles.
+
+### Notes
+
+- A button on the player saves the picture, the moment and the words spoken.
+  In a study round it follows the Study switch; on any other full video it comes
+  and goes with the player's controls. Children's profiles have it only in Study.
+- My notes finds, revises and exports them as PDF or Word. Notes on blocked
+  channels stay hidden, and every backup carries them.
+
+### Search, sync and playback
+
+- Advanced search filters, search inside History, Likes and Watch later, and a
+  switch to skip videos labelled as made with AI.
+- Paired devices are shown as kites Kriti holds; tap one to sync.
+- Automatic backups now carry notes and playlists.
+- Fixes for Firefox, and advert gaps after a refresh.
 
 ## Version 3.6.5 — Videos Start And Resume Reliably Again
 

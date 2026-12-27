@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Wates situs web, Kanca, lan cathetan ing video apa wae",
+    "summary": "FilterTube 3.7.0 mbantu sampeyan ngurangi wektu ing situs sing ngganggu, mbandhingake minggu karo kanca, lan nyimpen wektu apa wae saka video nganggo tembung dhewe.",
+    "bannerSummary": "Watesi situs sing ngganggu, bandhingna minggu karo kanca, lan simpen cathetan ing video apa wae.",
+    "ctaLabel": "Deleng Sing Anyar",
+    "highlights": [
+      "Setel wates saben dina lan jam kanggo situs web, klompokna, etung mung video cendhake, lan deleng dina urutane.",
+      "Kanca: undang wong nganggo tautan lan bandhingna siji angka saben minggu. Pesen dienkripsi ing piranti sampeyan. Ora ana ing profil bocah.",
+      "Pencet tombol anyar ing pamuter kanggo nyimpen gambar, wektu, lan tembung sing diucapake. Golek ing Cathetanku, utawa simpen dadi PDF utawa Word.",
+      "Saringan panelusuran luwih rinci, nggoleki ing Riwayat, Seneng, lan Tonton mengko, uga saklar kanggo nglewati video sing diwenehi label gaweyan AI."
+    ]
+  },
   "3.6.5": {
     "headline": "Video bisa miwiti lan nerusake kanthi dipercaya maneh",
     "summary": "FilterTube 3.6.5 mbenerake video sing macet utawa kebukak ing kahanan kajeda nalika pindhah saka siji video menyang video sabanjure kanthi pamblokir iklan aktif. Video sing macet saiki miwiti maneh dhewe ing kira-kira sak detik, lan video sing dijeda FilterTube nalika disiapake dimainake maneh.",

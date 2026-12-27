@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Ààlà fún ojúlé wẹ́ẹ̀bù, Àwọn ọ̀rẹ́, àti àkọsílẹ̀ lórí fídíò èyíkéyìí",
+    "summary": "FilterTube 3.7.0 ń ràn ọ́ lọ́wọ́ láti lo àkókò díẹ̀ lórí àwọn ojúlé tó ń fa ọkàn rẹ kúrò, láti fi ọ̀sẹ̀ rẹ wé ti àwọn ọ̀rẹ́, àti láti fi ọ̀rọ̀ ara rẹ pa ìgbà èyíkéyìí nínú fídíò mọ́.",
+    "bannerSummary": "Fi ààlà sí àwọn ojúlé tó ń fa ọkàn kúrò, fi ọ̀sẹ̀ rẹ wé ti àwọn ọ̀rẹ́, kí o sì pa àkọsílẹ̀ mọ́ lórí fídíò èyíkéyìí.",
+    "ctaLabel": "Wo ohun tuntun",
+    "highlights": [
+      "Ṣètò ààlà ojoojúmọ́ àti wákàtí fún àwọn ojúlé, kó wọn sí ẹgbẹ́, ka fídíò kúkúrú wọn nìkan, kí o sì wo àwọn ọjọ́ àtẹ̀léra rẹ.",
+      "Àwọn ọ̀rẹ́: fi ìsopọ̀ pe ẹnìkan kí ẹ sì fi nọ́ńbà kan wéra lọ́sẹ̀. A ń fi òdì pa àwọn iṣẹ́ mọ́ lórí ẹ̀rọ rẹ. Kò sí nínú profáìlì àwọn ọmọdé.",
+      "Tẹ bọ́tìnì tuntun lórí ẹ̀rọ ìṣiṣẹ́ fídíò láti pa àwòrán, àkókò àti ọ̀rọ̀ tí a sọ mọ́. Rí wọn nínú Àkọsílẹ̀ mi, tàbí pa wọ́n mọ́ bí fáìlì PDF tàbí Word.",
+      "Àwọn àlẹ̀mọ́ ìwákiri tó jinlẹ̀, ìwákiri nínú Ìtàn, Àwọn tí o fẹ́ràn àti Wò ó nígbà míì, àti ìyípadà láti fo àwọn fídíò tí a sàmì sí pé AI ló ṣe é."
+    ]
+  },
   "3.6.5": {
     "headline": "Àwọn fídíò tún bẹ̀rẹ̀ àti tẹ̀síwájú ní ọ̀nà tó ṣeé gbẹ́kẹ̀lé",
     "summary": "FilterTube 3.6.5 ń ṣàtúnṣe àwọn fídíò tó ń dídì tàbí tó ń ṣí ní ìdúró nígbà tí o bá ń lọ láti fídíò kan sí òmíràn pẹ̀lú ìdènà ìpolówó tó wà ní títàn. Fídíò tó dì báyìí máa ń tún bẹ̀rẹ̀ fúnrarẹ̀ láàrín bí ìṣẹ́jú-àáyá kan, àti fídíò tí FilterTube dá dúró nígbà tó ń ṣètò rẹ̀ máa ń tún ṣiṣẹ́.",

@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Giới hạn trang web, Bạn bè và ghi chú trên mọi video",
+    "summary": "FilterTube 3.7.0 giúp bạn bớt thời gian trên các trang web gây xao nhãng, so sánh tuần của mình với bạn bè và lưu bất kỳ khoảnh khắc nào của video bằng lời của bạn.",
+    "bannerSummary": "Giới hạn trang web gây xao nhãng, so sánh tuần với bạn bè và lưu ghi chú trên mọi video.",
+    "ctaLabel": "Xem điểm mới",
+    "highlights": [
+      "Đặt giới hạn hằng ngày và khung giờ cho trang web, gom thành nhóm, chỉ đếm video ngắn và xem chuỗi ngày của bạn.",
+      "Bạn bè: mời ai đó bằng liên kết và so sánh một con số mỗi tuần. Tin nhắn được mã hóa trên thiết bị của bạn. Không có trong hồ sơ trẻ em.",
+      "Nhấn nút mới trên trình phát để lưu hình ảnh, thời điểm và lời nói. Xem lại trong Ghi chú của tôi hoặc lưu thành tệp PDF hay Word.",
+      "Bộ lọc tìm kiếm nâng cao, tìm trong Lịch sử, Đã thích và Xem sau, cùng công tắc bỏ qua video được gắn nhãn tạo bằng AI."
+    ]
+  },
   "3.6.5": {
     "headline": "Video lại bắt đầu và tiếp tục phát ổn định",
     "summary": "FilterTube 3.6.5 sửa lỗi video bị đứng hoặc mở ra ở trạng thái tạm dừng khi chuyển từ video này sang video khác lúc đang bật chặn quảng cáo. Video bị kẹt giờ tự bắt đầu lại trong khoảng một giây, và video mà FilterTube đã tạm dừng khi đang chuẩn bị sẽ được phát lại.",

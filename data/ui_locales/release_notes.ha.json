@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Iyakar shafukan yanar gizo, Abokai, da bayanai a kan kowane bidiyo",
+    "summary": "FilterTube 3.7.0 yana taimaka maka ka rage lokaci a shafukan da ke ɗauke hankali, ka kwatanta makonka da abokai, ka kuma ajiye kowane lokaci na bidiyo da kalmominka.",
+    "bannerSummary": "Iyakance shafukan da ke ɗauke hankali, kwatanta makonka da abokai, ka ajiye bayanai a kan kowane bidiyo.",
+    "ctaLabel": "Duba sababbin abubuwa",
+    "highlights": [
+      "Saita iyakar kullum da sa'o'i ga shafuka, haɗa su rukuni-rukuni, ƙidaya gajerun bidiyonsu kawai, ka ga jerin kwanakinka.",
+      "Abokai: gayyaci wani da hanyar haɗi ku kwatanta lamba ɗaya a mako. Ana ɓoye saƙonni a na'urarka. Babu shi a bayanan martabar yara.",
+      "Danna sabon maɓalli a kan mai kunna bidiyo don ajiye hoto, lokaci da kalmomin da aka faɗa. Same su a Bayanaina, ko ajiye su a matsayin PDF ko Word.",
+      "Matatun bincike na gaba, bincike a cikin Tarihi, Abubuwan da ake so da Kallo daga baya, da maɓallin tsallake bidiyon da aka yi wa alamar AI."
+    ]
+  },
   "3.6.5": {
     "headline": "Bidiyo na sake farawa da ci gaba da dogaro",
     "summary": "FilterTube 3.6.5 yana gyara bidiyon da ke daskarewa ko buɗewa a dakatar lokacin da kake wucewa daga bidiyo ɗaya zuwa na gaba tare da toshe tallace-tallace a kunne. Bidiyon da ya makale yanzu yana sake farawa da kansa cikin kusan daƙiƙa ɗaya, kuma bidiyon da FilterTube ya dakatar yayin shirya shi ana sake kunna shi.",

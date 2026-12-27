@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Límites para sitios web, Amigos y notas en cualquier vídeo",
+    "summary": "FilterTube 3.7.0 te ayuda a pasar menos tiempo en sitios que distraen, comparar tu semana con amigos y guardar cualquier momento de un vídeo con tus palabras.",
+    "bannerSummary": "Limita los sitios que distraen, compara tu semana con amigos y guarda notas en cualquier vídeo.",
+    "ctaLabel": "Ver novedades",
+    "highlights": [
+      "Pon límites diarios y horarios a los sitios web, agrúpalos, cuenta solo sus vídeos cortos y mira tu racha.",
+      "Amigos: invita a alguien con un enlace y comparad un número semanal. Los mensajes se cifran en tu dispositivo. No disponible en perfiles infantiles.",
+      "Pulsa el botón nuevo del reproductor para guardar la imagen, el minuto y lo que se dijo. Encuéntralo en Mis notas o guárdalo como PDF o Word.",
+      "Filtros de búsqueda avanzados, búsqueda dentro de Historial, Me gusta y Ver más tarde, y un interruptor para saltar vídeos marcados como hechos con IA."
+    ]
+  },
   "3.6.5": {
     "headline": "Los vídeos vuelven a empezar y a reanudarse con fiabilidad",
     "summary": "FilterTube 3.6.5 arregla los vídeos que se congelaban o se abrían en pausa al pasar de un vídeo al siguiente con el bloqueo de anuncios activado. Un vídeo atascado ahora vuelve a empezar solo en un segundo aproximadamente, y un vídeo que FilterTube pausó mientras lo preparaba vuelve a reproducirse.",

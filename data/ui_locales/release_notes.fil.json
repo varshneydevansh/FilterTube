@@ -1,4 +1,16 @@
 {
+  "3.7.0": {
+    "headline": "Limitasyon sa website, Mga kaibigan, at tala sa anumang video",
+    "summary": "Tinutulungan ka ng FilterTube 3.7.0 na bawasan ang oras sa mga nakakagambalang website, ihambing ang linggo mo sa mga kaibigan, at i-save ang anumang sandali ng video sa sarili mong salita.",
+    "bannerSummary": "Limitahan ang mga nakakagambalang website, ihambing ang linggo mo sa mga kaibigan, at mag-save ng tala sa anumang video.",
+    "ctaLabel": "Tingnan ang mga bago",
+    "highlights": [
+      "Magtakda ng araw-araw na limitasyon at oras sa mga website, igrupo ang mga ito, bilangin lang ang maiikling video, at tingnan ang sunod-sunod mong araw.",
+      "Mga kaibigan: mag-imbita gamit ang link at maghambing ng isang numero bawat linggo. Naka-encrypt ang mga mensahe sa device mo. Wala ito sa mga profile ng bata.",
+      "Pindutin ang bagong button sa player para i-save ang larawan, oras, at mga sinabi. Hanapin sa Mga tala ko, o i-save bilang PDF o Word file.",
+      "Mga advanced na filter sa paghahanap, paghahanap sa loob ng History, Likes, at Watch later, at switch para laktawan ang mga video na may label na gawa ng AI."
+    ]
+  },
   "3.6.5": {
     "headline": "Muling maaasahan ang pagsisimula at pagpapatuloy ng mga video",
     "summary": "Inaayos ng FilterTube 3.6.5 ang mga video na nag-freeze o nagbukas na naka-pause kapag lumilipat mula sa isang video papunta sa susunod na may naka-on na pag-block ng advert. Kusa nang nagsisimula muli ang natigil na video sa loob ng humigit-kumulang isang segundo, at muling pini-play ang video na ipinause ng FilterTube habang inihahanda ito.",
