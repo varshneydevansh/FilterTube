@@ -657,6 +657,7 @@
             const phaseKey = state ? `${state.phase || 'normal'}|${state.state}|${state.sessionStart || ''}|${(state.packIds || []).join(',')}|${state.kidsSpace || ''}` : 'none';
             if (lastPhaseKey !== null && phaseKey !== lastPhaseKey) recheckWatch();
             lastPhaseKey = phaseKey;
+            win.FilterTubeLectureCapture?.setState(onKids ? null : state);
             render();
             guardMiniplayer();
             renderSkip();

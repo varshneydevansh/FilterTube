@@ -1254,7 +1254,7 @@ const browserAPI = IS_FIREFOX ? browser : chrome;
 // Private Notes modules are browser-only; never forwarded to MAIN or native assets.
 try {
     if (typeof importScripts === 'function' && !globalThis.FilterTubeVideoNotesBackground) {
-        importScripts('shared/saved_video_notes.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js', 'shared/web_short_counter.js', 'shared/web_day_clock.js', 'app_controls_web_background.js', 'shared/ai_labelled_videos.js');
+        importScripts('shared/saved_video_notes.js', 'shared/lecture_notes.js', 'shared/lecture_pictures.js', 'lecture_notes_background.js', 'shared/local_playlists.js', 'shared/study_timetable.js', 'shared/study_model.js', 'shared/app_controls_web.js', 'shared/study_packs.js', 'shared/study_engine.js', 'shared/study_clock_guard.js', 'study_background.js', 'shared/kids_youtube_profiles.js', 'video_notes_store.js', 'video_notes_background.js', 'local_playlists_store.js', 'kids_youtube_profiles_background.js', 'personal_sync.js', 'device_auto_sync.js', 'auto_sync_wakeup.js', 'shared/ask_parent.js', 'ask_parent_background.js', 'shared/web_short_counter.js', 'shared/web_day_clock.js', 'app_controls_web_background.js', 'shared/ai_labelled_videos.js');
     }
     globalThis.FilterTubeVideoNotesBackground?.install({
         api: browserAPI,
@@ -2003,6 +2003,18 @@ const studyBackground = globalThis.FilterTubeStudyBackground?.createStudyBackgro
         // only when a jump is suspected (or the worker restarted) during a lock or a parent's plan.
         networkTime: () => readStudyNetworkTime(),
         appControlsNow: () => appControlsNow()
+    })
+    : null;
+
+// Slides saved from a study lecture (js/lecture_notes_background.js).
+const lectureNotes = globalThis.FilterTubeLectureNotesBackground && globalThis.FilterTubeLecturePictures && studyBackground
+    ? globalThis.FilterTubeLectureNotesBackground.create({
+        api: browserAPI,
+        notes: globalThis.FilterTubeLectureNotes,
+        pictures: globalThis.FilterTubeLecturePictures,
+        getStudyState: () => studyBackground.getState(),
+        getSettings: () => getCompiledSettings({ url: 'https://www.youtube.com/' }, 'main'),
+        profileAuthorized: async profileId => isProfileSessionAuthorized((await storageGet([FT_PROFILES_V4_KEY]))?.[FT_PROFILES_V4_KEY], profileId)
     })
     : null;
 
@@ -5786,6 +5798,14 @@ browserAPI.runtime.onMessage.addListener(function (request, sender, sendResponse
         webControlsResponse
             .then(response => sendResponse?.(response))
             .catch(e => sendResponse?.({ ok: false, error: e?.message || 'web_controls_failed' }));
+        return true;
+    }
+    const lectureResponse = lectureNotes?.handleMessage(request, sender, {
+        extensionPage: isTrustedUiSender(sender),
+        youtubeContent: isYouTubeContentSender(sender)
+    });
+    if (lectureResponse) {
+        lectureResponse.then(response => sendResponse?.(response));
         return true;
     }
     const studyResponse = studyBackground?.handleMessage(request, {

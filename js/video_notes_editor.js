@@ -70,6 +70,14 @@
         }
         preview(record); controls();
     }
+    /** Slides saved from this lecture open from its note (Android NativeMainVideoNotesDialog). */
+    async function showSlides(videoId) {
+        const lecture = message => new Promise(resolve => api.runtime.sendMessage({ videoId, ...message }, value => resolve(api.runtime.lastError ? null : value)));
+        const count = (await lecture({ action: 'FilterTube_LectureCount' }))?.count || 0, open = byId('slides');
+        open.hidden = !count;
+        open.textContent = count === 1 ? 'Open 1 slide' : `Open ${count} slides`;
+        open.onclick = () => { void lecture({ action: 'FilterTube_LectureOpen' }); };
+    }
     async function load() {
         const attempt = ++loadGeneration;
         const result = await send('Read');
@@ -78,6 +86,7 @@
             loaded = false; text.value = ''; text.disabled = true; versions.replaceChildren(); updates.hidden = true;
             byId('preview').textContent = ''; status.textContent = 'Notes access changed. Return to the current allowed video and reopen Notes.'; controls(); return;
         }
+        void showSlides(result.videoId);
         if (!loaded) {
             loaded = true;
             if (result.draft) {

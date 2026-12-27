@@ -2248,6 +2248,21 @@
         return row;
     }
 
+    function openLectureNotes() {
+        try { runtime().tabs.create({ url: runtime().runtime.getURL('html/lecture-notes.html') }); } catch (e) { }
+    }
+
+    /** Slides saved from lectures, once there are any (Android StudyDashboardActivity's My notes card). */
+    function lectureNotesCard(data) {
+        const count = Number(object(data.lectures).count) || 0;
+        if (!count) return null;
+        const card = el('section', 'ft-home-card ft-links');
+        const title = text(data.lectures.title);
+        const slides = plural('lecture.slides', count, '{count} slide', '{count} slides');
+        card.appendChild(linkRow(t('lecture.myNotes', 'My notes'), title ? `${slides} · ${title}` : slides, openLectureNotes));
+        return card;
+    }
+
     function icon(name) {
         const paths = {
             play: 'M8 5.5v13l11-6.5z',
@@ -2354,6 +2369,7 @@
             card.appendChild(linkRow(t('study.section.limit', 'Daily limit'), limit !== null ? t('study.limit.at', 'Nothing plays after {time}', { time: clockLabel(limit) })
                 : t('study.limit.none', 'No daily limit'), () => ctx.setMode('plan')));
         }
+        card.appendChild(linkRow(t('lecture.myNotes', 'My notes'), '', openLectureNotes));
         if (role === 'self') {
             card.appendChild(linkRow(t('study.selfControl.title', 'Self-Control Session'), state.lock && Number.isFinite(state.lock.lockedUntil)
                 ? t('study.lockedUntil', 'Locked until {time}', { time: formatDayTime(state.lock.lockedUntil) })
@@ -2987,6 +3003,13 @@
         const card = el('section', 'ft-home-card ft-prefs');
         card.appendChild(switchRow(t('study.weekSwitch', 'Show this week'), state.weekView === true, !state.lock, async on => {
             const result = await send({ action: 'FilterTube_StudyUpdate', patch: { weekView: on } });
+            if (result?.ok === false) ctx.toast(t('study.saveRefused', 'Can\'t change the plan while a lock is running.'));
+            ctx.refresh();
+        }));
+        card.appendChild(switchRow(t('lecture.switch', 'Save slides from lectures'), state.lectureSlides !== false, !state.lock, async on => {
+            const focus = { ...object(object(state.study).focus) };
+            if (on) delete focus.slides; else focus.slides = false;
+            const result = await send({ action: 'FilterTube_StudyUpdate', patch: { focus } });
             if (result?.ok === false) ctx.toast(t('study.saveRefused', 'Can\'t change the plan while a lock is running.'));
             ctx.refresh();
         }));
@@ -3672,6 +3695,8 @@
             replaceKeepingFocus(host, view);
             return;
         }
+        const notes = lectureNotesCard(data);
+        if (notes) view.appendChild(notes);
         view.appendChild(heroCard(data, local));
         const resume = continueRow(state);
         if (resume) view.appendChild(resume);
@@ -4571,8 +4596,9 @@
             // A child's "Ask for time" and who gave the minutes running now.
             const time = state.isChild ? await send({ action: 'FilterTube_AskParentTimeState' }) : null;
             const grantName = state.grantBy ? await profileName(state.grantBy) : '';
+            const lectures = await send({ action: 'FilterTube_LectureCount' });
             const first = !last;
-            last = { state, parentName, time, grantName: grantName || text(time?.parentName) };
+            last = { state, parentName, time, lectures, grantName: grantName || text(time?.parentName) };
             // Every refresh after the first keeps motion for moments only (the draw-on is once a day).
             draw(!first);
             clearTimeout(timer);

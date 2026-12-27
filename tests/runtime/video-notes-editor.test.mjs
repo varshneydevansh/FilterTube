@@ -24,7 +24,7 @@ class Element {
 }
 function fixture(initial = null, initialDraft = null) {
     const nodes = new Map(), requests = [], storageListeners = []; let runtimeListener;
-    const ids = ['text', 'status', 'updates', 'versions', 'counter', 'save', 'delete', 'undo', 'preview', 'keep', 'form', 'review', 'close', 'confirm', 'stay', 'discard', 'insert-time', 'moments', 'moments-list'];
+    const ids = ['text', 'status', 'updates', 'versions', 'counter', 'save', 'delete', 'undo', 'preview', 'keep', 'form', 'review', 'close', 'confirm', 'stay', 'discard', 'insert-time', 'moments', 'moments-list', 'slides'];
     for (const id of ids) nodes.set(id, new Element(id));
     for (const id of ['updates', 'versions', 'keep', 'undo', 'confirm']) nodes.get(id).hidden = true;
     let record = initial, draft = initialDraft, denied = false, deferredSave = false, resolveSave = null;

@@ -1,0 +1,51 @@
+/* My notes: slides saved from lectures. Paper, brick and the study teal come from paperkit.css. */
+body { margin: 0; background: var(--ft-color-bg-base); color: var(--pk-ink); font: 400 16px/1.5 var(--pk-font-display); }
+main { max-width: 760px; margin: 0 auto; padding: 28px 20px 80px; display: grid; gap: 16px; }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.7rem; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+h2 { font: 400 1.15rem/1.3 var(--pk-font-hand); margin-top: 8px; }
+.soft { color: var(--ft-color-text-secondary); font-size: .92rem; }
+button { font: inherit; cursor: pointer; }
+.top { display: flex; align-items: center; gap: 12px; }
+.back { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--pk-line); background: var(--pk-paper); color: inherit; font-size: 1.2rem; flex: none; }
+[dir=rtl] .back { transform: scaleX(-1); }
+.btn-primary, .btn-secondary { padding: 0 20px; min-height: 44px; font-weight: 600; }
+input[type=search], textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: var(--pk-paper); border: 1px solid var(--pk-line); border-radius: 14px; padding: 12px 16px; }
+textarea { min-height: 90px; resize: vertical; }
+.chips, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { min-height: 38px; padding: 0 16px; border-radius: 19px; border: 1px solid var(--pk-line); background: var(--pk-paper); color: inherit; }
+.chip[aria-pressed=true] { background: #1F6F6A; border-color: #1F6F6A; color: #fff; }
+.paper { background: var(--pk-paper); border: 1px solid var(--pk-line); border-radius: 18px; box-shadow: 0 2px 0 var(--pk-ledge); }
+.lecture { display: grid; grid-template-columns: 168px 1fr; gap: 16px; align-items: center; width: 100%; box-sizing: border-box; padding: 12px; text-align: start; color: inherit; }
+.lecture strong { display: block; font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; }
+.lecture:hover { border-color: var(--pk-brick); }
+.shot { display: block; width: 100%; border-radius: 10px; background: color-mix(in srgb, var(--pk-ink) 8%, transparent); aspect-ratio: 16 / 9; object-fit: contain; }
+.list { display: grid; gap: 12px; }
+.slide { padding: 14px; display: grid; gap: 12px; }
+.slide .line { font-size: 1.08rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.said b { display: block; font-size: .85rem; }
+.said { white-space: pre-wrap; overflow-wrap: anywhere; }
+.play { color: var(--pk-brick); font-weight: 600; text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; }
+.play:hover { text-decoration: underline; }
+.quiet { border: 0; background: none; color: var(--ft-color-text-secondary); min-height: 40px; padding: 0 8px; }
+.hard[aria-pressed=true] { background: #FDF3E1; color: #854F0B; border-color: #EF9F27; }
+.end { margin-inline-start: auto; width: 44px; font-size: 1.5rem; line-height: 1; }
+.quiet:hover { color: var(--pk-brick); }
+.empty { text-align: center; display: grid; justify-items: center; gap: 10px; padding: 32px 0; }
+.empty img { height: 170px; }
+.backup { padding: 16px; display: grid; gap: 12px; }
+.files { padding: 8px; display: grid; }
+.files button { text-align: start; background: none; border: 0; color: inherit; border-radius: 12px; padding: 12px; }
+.files button:hover { background: color-mix(in srgb, var(--pk-ink) 6%, transparent); }
+#toast { position: fixed; inset-inline: 0; bottom: 24px; margin: 0 auto; width: fit-content; max-width: 80vw; padding: 12px 18px; border-radius: 14px; background: #163f3c; color: #fff; }
+:focus-visible { outline: 2px solid var(--pk-ink); outline-offset: 2px; }
+@media (max-width: 520px) { .lecture { grid-template-columns: 112px 1fr; gap: 12px; } }
+@media print {
+    body { background: #fff; color: #1b1a18; font-size: 11pt; }
+    main { max-width: none; padding: 0; display: block; }
+    .noprint, #toast { display: none !important; }
+    .slide { border: 0; box-shadow: none; padding: 0 0 14pt; break-inside: avoid; background: #fff; }
+    .shot { max-height: 105mm; width: auto; max-width: 100%; margin: 0; aspect-ratio: auto; }
+    .soft, .said { color: #6b625a; } .play { color: #B3452F; min-height: 0; } h1 { margin-bottom: 4pt; } h1 + .soft { margin-bottom: 14pt; }
+}

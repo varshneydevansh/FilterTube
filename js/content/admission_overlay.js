@@ -1220,6 +1220,7 @@
         isDark: () => admissionOverlayUsesDarkTheme(),
         loadHand: () => loadAdmissionHand(),
         getCompanion: () => companionMode,
-        getDirection: () => localeDirection
+        getDirection: () => localeDirection,
+        getLanguage: () => localeLanguage
     };
 })(typeof window !== 'undefined' ? window : globalThis);

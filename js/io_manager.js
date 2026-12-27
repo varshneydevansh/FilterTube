@@ -19,6 +19,7 @@
     const NANAH_DEVICE_ID_KEY = 'ftNanahDeviceId';
     const DEFAULT_PROFILE_ID = 'default';
     const SAVED_NOTES_KEY = 'ftSavedVideoNotesV1';
+    const LECTURE_NOTES_KEY = 'ftLectureNotesV1';
     const LOCAL_PLAYLISTS_KEY = 'ftLocalPlaylistsV1';
     const KIDS_PERSONA_LINKS_KEY = 'kidsPersonaLinks';
     const THEME_PREFERENCE_KEY = 'ftThemePreference';
@@ -1184,7 +1185,7 @@
     async function restoreStorageSnapshot(snapshot) {
         // Profile import does not own private notes, installation writers or Auto-sync
         // grants/queues. Rollback must not revive revoked consent or old deliveries.
-        const privateNotesKeys = new Set([SAVED_NOTES_KEY, 'ftSavedVideoNotesWriterV1', LOCAL_PLAYLISTS_KEY, 'ftDeviceAutoSyncV1', 'ftAutoSyncQueueV1']);
+        const privateNotesKeys = new Set([SAVED_NOTES_KEY, LECTURE_NOTES_KEY, 'ftSavedVideoNotesWriterV1', LOCAL_PLAYLISTS_KEY, 'ftDeviceAutoSyncV1', 'ftAutoSyncQueueV1']);
         const safeSnapshot = Object.fromEntries(Object.entries(safeObject(snapshot)).filter(([key]) => !privateNotesKeys.has(key)));
         const current = await readStorage(null, { required: true });
         const extraKeys = Object.keys(safeObject(current)).filter(
@@ -1534,7 +1535,7 @@
 
     // Top-level profile keys with a meaning of their own; a merge never takes them from the file.
     const OWN_ROOT_KEYS = new Set(['schemaVersion', 'storageEncodingVersion', 'activeProfileId', 'mainAccountLinks',
-        KIDS_PERSONA_LINKS_KEY, 'profiles', 'theme', 'meta', 'integrity', 'savedVideoNotes', 'localPlaylists', 'nanahState',
+        KIDS_PERSONA_LINKS_KEY, 'profiles', 'theme', 'meta', 'integrity', 'savedVideoNotes', 'lectureNotes', 'localPlaylists', 'nanahState',
         '__proto__', 'prototype', 'constructor']);
 
     /** Like the Android app's merge: a key only another app understands comes along, and the file's value wins. */
@@ -2867,6 +2868,7 @@
         const activeOnly = normalizeString(meta.exportType) === 'profile';
         const snapshot = { ...root };
         delete snapshot.savedVideoNotes;
+        delete snapshot.lectureNotes;
         delete snapshot.localPlaylists;
         delete snapshot.meta;
         delete snapshot[INTEGRITY_KEY];
@@ -2908,6 +2910,7 @@
             maps: { channelMap: safeObject(profileSettings.channelMap) }
         };
         if (Object.prototype.hasOwnProperty.call(root, 'savedVideoNotes')) converted.savedVideoNotes = root.savedVideoNotes;
+        if (Object.prototype.hasOwnProperty.call(root, 'lectureNotes')) converted.lectureNotes = root.lectureNotes;
         if (Object.prototype.hasOwnProperty.call(root, 'localPlaylists')) converted.localPlaylists = root.localPlaylists;
         // The integrity block covers the file as written; the import checks it against the original.
         convertedBackupOriginals.set(converted, data);
@@ -2916,7 +2919,7 @@
 
     /** Validates backup notes and playlists before anything is written. */
     function readBackupPrivateData(root) {
-        const result = { notes: null, playlists: null };
+        const result = { notes: null, playlists: null, lectures: null };
         if (Object.prototype.hasOwnProperty.call(root, 'savedVideoNotes')) {
             const contract = global.FilterTubeSavedVideoNotes;
             if (!contract) throw new Error('This backup includes saved video notes, but notes support is unavailable here. Reload this page and try again. Nothing was imported.');
@@ -2937,6 +2940,15 @@
                 throw new Error('The FilterTube playlists in this backup are not valid. Keep the original file; nothing was imported.');
             }
         }
+        if (Object.prototype.hasOwnProperty.call(root, 'lectureNotes')) {
+            const contract = global.FilterTubeLectureNotes;
+            if (!contract) throw new Error('This backup includes lecture notes, but notes support is unavailable here. Reload this page and try again. Nothing was imported.');
+            try {
+                result.lectures = contract.decode(root.lectureNotes);
+            } catch (e) {
+                throw new Error('The lecture notes in this backup are not valid. Keep the original file; nothing was imported.');
+            }
+        }
         return result;
     }
 
@@ -2945,9 +2957,9 @@
      * incoming-to-local profile mapping the import used. Unmapped profiles are dropped.
      */
     async function mergeBackupPrivateData(backup, mapping) {
-        const counts = { savedVideoNotes: 0, localPlaylists: 0 };
-        if (!backup.notes && !backup.playlists) return counts;
-        const stored = await readStorage([SAVED_NOTES_KEY, LOCAL_PLAYLISTS_KEY], { required: true });
+        const counts = { savedVideoNotes: 0, localPlaylists: 0, lectureSlides: 0 };
+        if (!backup.notes && !backup.playlists && !backup.lectures) return counts;
+        const stored = await readStorage([SAVED_NOTES_KEY, LOCAL_PLAYLISTS_KEY, LECTURE_NOTES_KEY], { required: true });
         const update = {};
         if (backup.notes) {
             const contract = global.FilterTubeSavedVideoNotes;
@@ -2978,6 +2990,19 @@
                 if (encoded !== raw) update[LOCAL_PLAYLISTS_KEY] = encoded;
             }
         }
+        if (backup.lectures) {
+            // Words, times and marks; the pictures are a file of their own (My notes, "Restore pictures").
+            const contract = global.FilterTubeLectureNotes;
+            const raw = stored[LECTURE_NOTES_KEY];
+            const all = typeof raw === 'string' ? contract.decode(JSON.parse(raw)) : Object.create(null);
+            for (const [id, slides] of Object.entries(backup.lectures)) {
+                if (!Object.prototype.hasOwnProperty.call(mapping, id) || !slides.length) continue;
+                all[mapping[id]] = contract.mergeAll(all[mapping[id]] || [], slides);
+                counts.lectureSlides += slides.filter(slide => !slide.deleted).length;
+            }
+            const encoded = JSON.stringify(contract.encode(all));
+            if (encoded !== raw && Object.keys(all).length) update[LECTURE_NOTES_KEY] = encoded;
+        }
         if (Object.keys(update).length) requireStorageSuccess(await writeStorage(update), 'Saved notes and playlists write');
         return counts;
     }
@@ -2996,7 +3021,14 @@
     /** Adds the exported profiles' notes and playlists to a backup, when there are any. */
     async function attachBackupPrivateData(payload, profileIds) {
         if (!profileIds.length) return payload;
-        const stored = await readStorage([SAVED_NOTES_KEY, LOCAL_PLAYLISTS_KEY]);
+        const stored = await readStorage([SAVED_NOTES_KEY, LOCAL_PLAYLISTS_KEY, LECTURE_NOTES_KEY]);
+        const lectureContract = global.FilterTubeLectureNotes;
+        const lectureRaw = stored?.[LECTURE_NOTES_KEY];
+        if (lectureContract && typeof lectureRaw === 'string') {
+            const all = lectureContract.decode(JSON.parse(lectureRaw));
+            const chosen = Object.fromEntries(Object.entries(all).filter(([id, slides]) => profileIds.includes(id) && slides.length));
+            if (Object.keys(chosen).length) payload.lectureNotes = lectureContract.encode(chosen);
+        }
         const notesContract = global.FilterTubeSavedVideoNotes;
         const notesRaw = stored?.[SAVED_NOTES_KEY];
         if (notesContract && typeof notesRaw === 'string') {
@@ -3703,6 +3735,7 @@
             sourceBytes: storagePreflight.sourceBytes,
             savedVideoNotes: privateDataCounts.savedVideoNotes,
             localPlaylists: privateDataCounts.localPlaylists,
+            lectureSlides: privateDataCounts.lectureSlides,
             verified: true
         };
 

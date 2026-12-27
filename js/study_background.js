@@ -366,6 +366,8 @@
                 // The timetable period running now ({id, packIds, label?}), or null: the Study page names it.
                 timetableLane: clock.lane || null,
                 phase: applied.phase || 'normal',
+                // The slide button on the player (Android "Save slides from lectures"); on until turned off.
+                lectureSlides: object(object(study).focus).slides !== false,
                 failClosed: applied.failClosed === true,
                 setByParentId: clock.setByParentId || null,
                 clockHold: clock.clockHold === true,

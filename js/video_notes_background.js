@@ -114,7 +114,7 @@
             grant.editorDocumentId = sender.documentId || null;
             if (!await authorize(grant.key, scope)) throw Error('access_changed');
             const name = draftKey(grant);
-            if (action === prefix + 'Read') return { ok: true, record: await store.read(grant.key, scope), draft: drafts.get(name) || null };
+            if (action === prefix + 'Read') return { ok: true, record: await store.read(grant.key, scope), draft: drafts.get(name) || null, videoId: grant.key.videoId };
             if (action === prefix + 'Draft') {
                 if (!Number.isSafeInteger(request.sequence) || request.sequence < 0 || typeof request.text !== 'string') throw Error('draft_invalid');
                 root.FilterTubeSavedVideoNotes.edit(grant.key, request.base, 'validation', request.text);
