@@ -6,7 +6,7 @@ No additional changes recorded after the 3.7.0 release.
 
 ## Version 3.7.0 — Website Limits, Friends And Notes On Any Video
 
-Prepared December 27, 2026. Not published yet.
+Released December 28, 2026.
 
 The What's New text in every language is machine-drafted; yo, ha, jv, bho, apd,
 apc, wuu-Hans, pa-Arab, am and pcm want a native read.

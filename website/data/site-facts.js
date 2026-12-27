@@ -12,8 +12,8 @@ import { extensionInstallHref } from "@/components/site-shell-data";
 export const SITE_URL = "https://filtertube.in";
 
 export const release = {
-  current: "3.6.5",
-  currentDate: "22 November 2026",
+  current: "3.7.0",
+  currentDate: "28 December 2026",
 };
 
 export const links = {

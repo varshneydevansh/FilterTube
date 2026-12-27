@@ -210,7 +210,7 @@ const browserPermissions = [
   {
     title: "tabs",
     detail:
-      "Notices when a supported tab changes page so filtering keeps up, and opens the dashboard and help pages.",
+      "Notices when a supported tab changes page so filtering keeps up, and opens the dashboard and help pages. If you set limits for websites, it also checks the address of open tabs against your rules on your computer. It keeps daily totals for the sites you chose and never records other sites or sends addresses anywhere.",
   },
   {
     title: "downloads",
@@ -229,6 +229,31 @@ const browserPermissions = [
 ];
 
 const otherServices = [
+  {
+    title: "Friends (optional)",
+    detail:
+      "You invite up to 10 people with a link. The name you type and your daily totals (short videos, focus minutes and streak) go to the friends you invited. They are encrypted on your device. Our relay on Cloudflare Workers passes them on, sees your IP address, stores none of it and cannot read it. Friends is not in children's profiles.",
+  },
+  {
+    title: "App controls on Android (optional)",
+    detail:
+      "With your permission, Android's Accessibility service tells FilterTube which app is open and, only in apps you chose, the names of on-screen parts such as a short-video tab. Usage access adds up time in those apps. FilterTube does not read messages, passwords or typed text. The reasons you give for opening an app stay on the device.",
+  },
+  {
+    title: "App controls in a family",
+    detail:
+      "If a parent links a child's device, the child's last seven days (time, short videos and blocks for the chosen apps, and the streak), requests for more time, and any time the service was off go to the parent's device, end-to-end encrypted.",
+  },
+  {
+    title: "Sangeet sources (optional)",
+    detail:
+      "Podcasts by feed address, internet radio (radio-browser.info), LibriVox, the Internet Archive and your own music server are contacted only when you use them. Each one sees your IP address and what you search for or play there. Your music server's login stays on your device.",
+  },
+  {
+    title: "ListenBrainz (optional)",
+    detail:
+      "Off until you add your own ListenBrainz token. It then receives the title, artist and time of songs you play in Sangeet. It is not available in children's profiles.",
+  },
   {
     title: "Update check (direct builds)",
     detail:
@@ -285,7 +310,7 @@ const faq = [
   {
     question: "Can the extension read every website I visit?",
     answer:
-      "No. It runs on YouTube, YouTube Music, YouTube Kids, youtube-nocookie.com embeds and Google Search results pages. It asks for one more address only if you set up Internet Pickup.",
+      "No. It reads pages only on YouTube, YouTube Music, YouTube Kids, youtube-nocookie.com embeds and Google Search results. If you set limits for websites, it checks the address of your open tabs against your rules on your computer, but not what is on those pages. It asks for one more address only if you set up Internet Pickup.",
   },
   {
     question: "Is Nanah an online backup?",
@@ -305,6 +330,11 @@ const faq = [
 ];
 
 const changeLog = [
+  {
+    title: "28 December 2026",
+    detail:
+      "Added what is new in 3.7.0: Friends, App controls on Android and in a family, website limits in the extension, and Sangeet's podcasts, radio, audiobooks, music servers and ListenBrainz.",
+  },
   {
     title: "22 November 2026",
     detail:
@@ -409,7 +439,7 @@ export default function PrivacyPage() {
               Privacy policy
             </h1>
             <p className="mt-6 max-w-[72ch] text-base leading-8 text-[var(--color-muted)] md:text-lg">
-              Last updated: 22 November 2026. This policy covers the FilterTube
+              Last updated: 28 December 2026. This policy covers the FilterTube
               browser extension, the Android app for phone, tablet and TV, the
               iPhone and iPad app, the website, and optional Nanah sync.
             </p>
