@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
-  DeviceMobile,
   Play,
 } from "@phosphor-icons/react/ssr";
 
@@ -21,7 +20,6 @@ import { P2PSyncExplainer } from "@/components/p2p-sync-video";
 import {
   appDemoVideoHref,
   androidPlayStoreHref,
-  demoVideoHref,
   browserLinks,
   docsHref,
   githubHref,
@@ -189,7 +187,7 @@ export default function HomePage() {
                   </a>
                   <a
                     className="group inline-flex min-h-11 items-center gap-3 overflow-visible whitespace-nowrap rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#20242f] shadow-[0_20px_40px_-30px_rgba(14,16,24,0.45)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 active:translate-y-px active:scale-[0.98]"
-                    href={demoVideoHref}
+                    href={appDemoVideoHref}
                     rel="noreferrer"
                     target="_blank"
                   >
@@ -197,19 +195,8 @@ export default function HomePage() {
                       <Play aria-hidden="true" size={14} weight="fill" />
                     </span>
                     <span className="pr-0.5 leading-[1.05]">
-                      Watch the quick demo
+                      Watch the 6-minute demo
                     </span>
-                  </a>
-                  <a
-                    className="group inline-flex min-h-11 items-center gap-3 overflow-visible whitespace-nowrap rounded-full border border-white/40 bg-[rgba(14,20,30,0.38)] px-6 py-3 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.26),0_18px_44px_-26px_rgba(4,8,14,0.72)] backdrop-blur-2xl transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 hover:border-white/55 hover:bg-[rgba(14,20,30,0.52)] active:translate-y-px active:scale-[0.98]"
-                    href={appDemoVideoHref}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/16 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
-                      <DeviceMobile aria-hidden="true" size={15} weight="light" />
-                    </span>
-                    Watch app demo
                   </a>
                 </div>
               </div>

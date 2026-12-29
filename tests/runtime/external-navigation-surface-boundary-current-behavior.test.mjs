@@ -269,8 +269,8 @@ test('website external links are split across shared and page-local helpers', ()
   assert.match(footer, /rel="noreferrer"[\s\S]+target="_blank"/);
   assert.match(downloads, /function ExternalTextLink\(\{ href, children \}\)/);
   assert.match(downloads, /<ActionLink external href=\{action\.href\}/);
-  assert.match(homepage, /href=\{demoVideoHref\}[\s\S]+target="_blank"/);
-  assert.match(homepage, /support\.google\.com\/youtubekids\/thread\/54509605/);
+  assert.match(homepage, /href=\{appDemoVideoHref\}[\s\S]+target="_blank"/);
+  assert.match(read('website/components/meet-mascots.js'), /support\.google\.com\/youtubekids\/thread\/54509605/);
   assert.match(privacy, /function PolicyLink\(\{ href, children \}\)/);
   assert.match(privacy, /target=\{href\.startsWith\("http"\) \? "_blank" : undefined\}/);
 });

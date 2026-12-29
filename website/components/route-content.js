@@ -11,7 +11,7 @@ export { extensionInstallHref, navigationLinks };
 export const heroVideoUrl = "/videos/homepage/day/homepage_hero_day.mp4";
 
 export const demoVideoHref = "https://www.youtube.com/watch?v=dmLUu3lm7dE";
-export const appDemoVideoHref = "https://www.youtube.com/watch?v=SHvSICSMHL4";
+export const appDemoVideoHref = "https://www.youtube.com/watch?v=uPN4R_UZvAc";
 
 export const docsHref =
   "https://github.com/varshneydevansh/FilterTube/tree/master/docs";
@@ -579,13 +579,13 @@ export const detailPages = {
     },
     secondaryCta: {
       label: "Watch FilterTube working",
-      href: demoVideoHref,
+      href: appDemoVideoHref,
       external: true,
     },
     appPreview: {
       title: "See FilterTube’s custom mobile experience.",
       body: "Watch the working phone and tablet experience, including the calmer custom interface built for Main and Kids.",
-      embedHref: "https://www.youtube-nocookie.com/embed/SHvSICSMHL4?rel=0",
+      embedHref: "https://www.youtube-nocookie.com/embed/uPN4R_UZvAc?rel=0",
       watchHref: appDemoVideoHref,
     },
     featureCards: [
@@ -652,6 +652,12 @@ export const detailPages = {
         height: 2348,
       },
     ],
+    appPreview: {
+      title: "See it on an iPad and a phone.",
+      body: "A 6-minute demo by the person who makes FilterTube.",
+      embedHref: "https://www.youtube-nocookie.com/embed/uPN4R_UZvAc?rel=0",
+      watchHref: appDemoVideoHref,
+    },
     screenshotsTitle: "A closer look at iPhone and iPad",
     screenshotsDescription: "Real screens from the latest iPhone and iPad build.",
     screenshotRails: [
@@ -794,8 +800,8 @@ export const detailPages = {
     },
     appPreview: {
       title: "See the custom viewing experience.",
-      body: "A look at FilterTube on phone and tablet.",
-      embedHref: "https://www.youtube-nocookie.com/embed/SHvSICSMHL4?rel=0",
+      body: "A 6-minute demo on phone and tablet, by the person who makes FilterTube.",
+      embedHref: "https://www.youtube-nocookie.com/embed/uPN4R_UZvAc?rel=0",
       watchHref: appDemoVideoHref,
     },
     deviceSyncHref: "#android-p2p",
