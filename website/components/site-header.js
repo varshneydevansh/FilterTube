@@ -54,6 +54,10 @@ export function SiteHeader() {
     setMenuOpen(false);
   }, [pathname]);
 
+  function closeOnEscape(event) {
+    if (event.key === "Escape") setMenuOpen(false);
+  }
+
   function toggleMenu() {
     startTransition(() => {
       setMenuOpen((current) => !current);
@@ -62,7 +66,7 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 px-4 pt-5 md:px-6 md:pt-6">
+      <header onKeyDown={closeOnEscape} className="pointer-events-none fixed inset-x-0 top-0 z-30 px-4 pt-5 md:px-6 md:pt-6">
         <div className="ft-shell-strong mx-auto flex max-w-[1400px] items-center justify-between gap-4 rounded-[1rem] border border-[color:var(--color-line)] px-3 py-2 shadow-[0_18px_45px_-34px_rgba(18,19,29,0.45)] backdrop-blur-xl">
           <Link
             className="pointer-events-auto inline-flex min-h-11 items-center gap-3 rounded-[0.9rem] px-3 py-2 transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-[color:var(--color-tile)]"
@@ -90,7 +94,7 @@ export function SiteHeader() {
             />
           </Link>
 
-          <nav className="pointer-events-auto hidden items-center gap-8 md:flex">
+          <nav className="pointer-events-auto hidden items-center gap-5 xl:flex 2xl:gap-8">
             {navigationLinks.map((link) => (
               <NavLink
                 href={link.href}
@@ -138,7 +142,7 @@ export function SiteHeader() {
               </span>
             </a>
             <a
-              className="group hidden min-h-11 items-center gap-3 whitespace-nowrap rounded-[0.95rem] bg-[#222] px-4 py-2.5 text-sm font-medium text-[#fffdf9] shadow-[0_18px_38px_-28px_rgba(8,10,16,0.42)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 hover:bg-[#171717] active:translate-y-px active:scale-[0.98] md:inline-flex"
+              className="group hidden min-h-11 items-center gap-3 whitespace-nowrap rounded-[0.95rem] bg-[#222] px-4 py-2.5 text-sm font-medium text-[#fffdf9] shadow-[0_18px_38px_-28px_rgba(8,10,16,0.42)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 hover:bg-[#171717] active:translate-y-px active:scale-[0.98] xl:inline-flex"
               href={githubHref}
               rel="noreferrer"
               target="_blank"
@@ -151,7 +155,7 @@ export function SiteHeader() {
             <button
               aria-expanded={menuOpen}
               aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="ft-tile inline-flex min-h-11 min-w-11 items-center justify-center rounded-[0.95rem] border border-[color:var(--color-line)] text-[var(--color-ink)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 md:hidden"
+              className="ft-tile inline-flex min-h-11 min-w-11 items-center justify-center rounded-[0.95rem] border border-[color:var(--color-line)] text-[var(--color-ink)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 xl:hidden"
               onClick={toggleMenu}
               type="button"
             >
@@ -179,7 +183,8 @@ export function SiteHeader() {
       </header>
 
       <div
-        className={`fixed inset-0 z-20 bg-[rgba(15,18,26,0.48)] px-4 pt-28 backdrop-blur-2xl transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] md:hidden ${
+        onKeyDown={closeOnEscape}
+        className={`fixed inset-0 z-20 bg-[rgba(15,18,26,0.48)] px-4 pt-28 backdrop-blur-2xl transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] xl:hidden ${
           menuOpen
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0"

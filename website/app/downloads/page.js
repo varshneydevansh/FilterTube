@@ -53,14 +53,14 @@ const primaryDownloads = [
     label: "Available on Google Play",
     platform: "android",
     description:
-      "The Android custom viewing app is publicly available on Google Play. Install it from the listing or search Google Play for FilterTube. The direct APK is a separate, simpler build and does not include the complete custom frontend.",
+      "The Android custom viewing app is publicly available on Google Play. Install it from the listing or search Google Play for FilterTube. The APK on GitHub is the same build, for phones without Google Play.",
     actions: [
       {
         label: "Open on Google Play",
         href: androidPlayStoreHref,
       },
       {
-        label: "Simpler direct APK",
+        label: "Direct APK",
         href: latestReleaseHref,
         variant: "secondary",
       },
@@ -91,7 +91,7 @@ const androidMarkets = [
   {
     title: "Direct APK",
     detail:
-      "The direct-install APK is not the complete custom frontend available through Google Play.",
+      "The Google Play build for direct installs, including GrapheneOS. A separate Direct build adds saving videos to watch offline.",
   },
   {
     title: "IzzyOnDroid",
@@ -188,7 +188,7 @@ export default function DownloadsPage() {
             </h1>
             <p className="mt-6 max-w-[68ch] text-pretty text-base leading-8 text-[var(--color-muted)] md:text-lg">
               Browser releases are on GitHub and the browser stores. Android
-              phone and tablet builds are on Google Play, and a simpler direct
+              phone and tablet builds are on Google Play, and a direct
               APK is on GitHub. Trouble
               on Apple&apos;s side delays the App Store version, so iPhone and
               iPad install directly with SideStore, or AltStore.
@@ -255,7 +255,7 @@ export default function DownloadsPage() {
                 </h2>
                 <p className="mt-5 text-sm leading-7 text-[var(--color-muted)]">
                   Google Play is the simplest way to get the complete phone and
-                  tablet app. The direct APK is a separate, simpler build.
+                  tablet app. The APK is the same build for direct installs.
                   Android TV uses the same Google Play listing, and a TV APK is
                   on every GitHub release. Fire TV is planned.
                 </p>

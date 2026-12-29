@@ -13,6 +13,35 @@ import { AppScreenStack } from "@/components/app-screen-stack";
 import { CapturePending } from "@/components/capture-pending";
 import { HeroVideo } from "@/components/hero-video";
 import { getTonePreset } from "@/components/scenic-tones";
+import { LocalAiNote } from "@/components/local-ai-note";
+import { highlights } from "@/data/highlights";
+
+function Highlights({ items }) {
+  return (
+    <div className="nx">
+      <section>
+        <div className="wrap hl">
+          {items.map((item) => (
+            <article data-tone={item.tone} id={item.id} key={item.id}>
+              <div>
+                <h2>{item.title}</h2>
+                <p className="lead">{item.body}</p>
+                {item.points ? <ul className="points">{item.points.map((point) => <li key={point}>{point}</li>)}</ul> : null}
+                {item.note ? <p className="note" style={{ marginTop: 22 }}>{item.note}</p> : null}
+              </div>
+              <div className={`stage${item.card ? " card" : ""}${item.wide ? " wide" : ""}`}>
+                {item.shots.map((shot) => {
+                  const image = <img alt={shot.alt} height={shot.height} key={shot.name} loading="lazy" src={`/refresh/s-${shot.name}.webp`} width={shot.width} />;
+                  return item.card || item.wide ? image : <div className="phone" key={shot.name}>{image}</div>;
+                })}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
 
 function RelatedCard({ relatedPage }) {
   const tone = getTonePreset(relatedPage.tone);
@@ -227,6 +256,12 @@ export function ScenicDetailPage({ page, relatedPages, children = null }) {
       </section>
 
       {children}
+
+      {highlights[page.slug] ? <Highlights items={highlights[page.slug]} /> : null}
+
+      {page.slug === "ml-ai" ? (
+        <section className="px-4 pt-10 md:px-6 md:pt-16"><div className="mx-auto max-w-[1400px]"><LocalAiNote /></div></section>
+      ) : null}
 
       {page.appPreview ? (
         <section className="px-4 py-10 md:px-6 md:py-16">

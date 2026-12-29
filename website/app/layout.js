@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
 import "./globals.css";
+import "./refresh.css";
 
 // Fonts are bundled in app/fonts (Latin variable WOFF2 from Google Fonts, SIL Open Font
 // License) so builds never fetch fonts over the network; Vercel builds failed when that fetch did.

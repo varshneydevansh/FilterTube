@@ -249,7 +249,7 @@ function InstallGuide() {
                       ))}
                       .
                     </li>
-                    <li>Open iloader and sign in with your Apple ID (your iCloud email and password).</li>
+                    <li>Open iloader and sign in with your Apple ID (your iCloud email and password). A spare free one works too.</li>
                   </Steps>
                 </StepCard>
                 <StepCard number="3" where="Phone and computer" title="Connect the phone and put SideStore on it" mascot={kritiThumbs}>
@@ -280,7 +280,8 @@ function InstallGuide() {
                     Since November 2026, Apple only accepts SideStore&apos;s
                     sign-in after a short one-time setup. Open SideStore (with
                     LocalDevVPN on), tap Settings at the bottom right, and go
-                    down this list:
+                    down this list. You don&apos;t need to know what the names
+                    mean, just match them:
                   </p>
                   <Steps>
                     <li>User Customizations: turn off On-Device Anisette.</li>
@@ -376,7 +377,7 @@ function InstallGuide() {
                 </div>
               </details>
 
-              <details className="ft-disclosure mt-6 rounded-[1.2rem] border border-[color:var(--color-line)] p-5">
+              <details id="altstore" className="ft-disclosure mt-6 rounded-[1.2rem] border border-[color:var(--color-line)] p-5">
                 <summary className="cursor-pointer font-medium text-[var(--color-ink)]">
                   Prefer AltStore?
                 </summary>

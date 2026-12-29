@@ -13,6 +13,7 @@ export const iosChecklist = [
   { text: "An Apple Account (Apple ID). A spare free one works fine" },
   { text: "Wi-Fi. Mobile data won't work for the setup" },
   { text: "About 15 minutes" },
+  { text: "A minute once a week, on the same iPhone or iPad, to refresh the app (step 7)" },
 ];
 
 export const iosSafetyPoints = [

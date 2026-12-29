@@ -8,7 +8,6 @@ import {
   detailPages,
   homeAppCards,
   homeCapabilityCards,
-  homeFaqItems,
   homeQuickSteps,
   homeTechnicalFeatures,
 } from "@/components/route-content";
@@ -198,10 +197,6 @@ ${homeCapabilityCards.map((card) => `### ${card.title}\n\n${card.description}\n\
 ## Every feature
 
 ${homeTechnicalFeatures.map((item) => `- **${item.title}${item.status ? ` (${item.status})` : ""}:** ${item.description}${item.detail ? ` ${item.detail}` : ""}`).join("\n")}
-
-## Common questions
-
-${homeFaqItems.map((item) => `### ${item.question}\n\n${item.answer}`).join("\n\n")}
 
 More: [FAQ](${SITE_URL}/faq) · [Compare](${SITE_URL}/compare) · [Study mode](${SITE_URL}/study) · [Privacy](${links.privacy})
 `;

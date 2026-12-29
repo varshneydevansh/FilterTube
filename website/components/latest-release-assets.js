@@ -99,7 +99,7 @@ export async function LatestReleaseAssets() {
       </div>
       {release ? (
         <>
-          <p className="mt-4 text-sm leading-7 text-[var(--color-muted)]">Manual browser packages and direct APK files. Google Play provides the complete custom Android app; the direct APK is a separate, simpler build. Apple and TV availability is listed separately below.</p>
+          <p className="mt-4 text-sm leading-7 text-[var(--color-muted)]">Manual browser packages and direct APK files. The phone and TV APKs are the Google Play builds, for direct installs. The Direct build adds saving videos to watch offline. Apple and TV availability is listed separately below.</p>
           {release.main.length ? <div className="mt-3"><DownloadRows files={release.main} /></div> : <p className="mt-4 text-sm text-[var(--color-muted)]">This release has no standard install packages. Other files are listed below.</p>}
           {release.developer.length ? (
             <details className="ft-disclosure mt-4 rounded-xl border border-[color:var(--color-line)] px-4 py-1">

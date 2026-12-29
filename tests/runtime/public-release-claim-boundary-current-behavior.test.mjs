@@ -45,16 +45,16 @@ test('downloads page exposes available browser claims with fixed store URLs', ()
   assert.match(page, /href: releaseHref/);
 });
 
-test('Android public Play install and simpler direct APK remain clearly distinguished', () => {
+test('Android public Play install and direct APK remain clearly distinguished', () => {
   const page = read('website/app/downloads/page.js');
 
   assert.match(page, /title: "Android phone\/tablet"/);
   assert.match(page, /label: "Available on Google Play"/);
-  assert.match(page, /label: "Simpler direct APK"/);
+  assert.match(page, /label: "Direct APK"/);
   assert.match(page, /href: latestReleaseHref/);
   assert.match(page, /href: androidPlayStoreHref/);
   assert.match(page, /publicly available on Google Play/);
-  assert.match(page, /direct APK is a separate, simpler build/);
+  assert.match(page, /APK is the same build for direct installs/);
   assert.doesNotMatch(page, /\bpublicReleaseClaimAuthority\b/);
   assert.doesNotMatch(page, /\bartifactManifest\b/);
   assert.doesNotMatch(page, /\breleaseClaimIds\b/);

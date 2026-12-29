@@ -72,15 +72,14 @@ test('README privacy language is now scoped to local-first extension runtime', (
   assert.match(readme, /Nanah Device Trust & Sync/);
 });
 
-test('downloads page distinguishes the complete Play app from the simpler direct APK', () => {
+test('downloads page distinguishes the complete Play app from the direct APK', () => {
   const downloads = read('website/app/downloads/page.js');
 
   assert.match(downloads, /const latestReleaseHref = `\$\{githubHref\}\/releases\/latest`/);
   assert.match(downloads, /label: "Open on Google Play"/);
-  assert.match(downloads, /label: "Simpler direct APK"/);
+  assert.match(downloads, /label: "Direct APK"/);
   assert.match(downloads, /href: latestReleaseHref/);
-  assert.match(downloads, /direct APK is a separate, simpler build/);
-  assert.match(downloads, /does not include the complete custom frontend/);
+  assert.match(downloads, /APK is the same build for direct installs/);
   assert.equal(fs.existsSync(path.join(repoRoot, 'release-artifacts/manifest.json')), false);
 });
 

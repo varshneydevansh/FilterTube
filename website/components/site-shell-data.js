@@ -6,7 +6,9 @@ export const navigationLinks = [
   { label: "iOS", href: "/ios" },
   { label: "Extension", href: "/extension" },
   { label: "Kids", href: "/kids" },
+  { label: "Study", href: "/study" },
   { label: "Features", href: "/#capabilities" },
+  { label: "Questions", href: "/faq" },
   { label: "Downloads", href: "/downloads" },
 ];
 

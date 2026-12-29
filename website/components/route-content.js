@@ -232,39 +232,6 @@ export const systemSteps = [
   },
 ];
 
-export const homeFaqItems = [
-  {
-    question: "How do I start?",
-    answer:
-      "Install the Android app or browser extension, add one channel or keyword, then check the result. In the extension, refresh the page after your first rule. Add profiles, PINs, Kids rules, and imports when you need them.",
-  },
-  {
-    question: "What does Exact mean?",
-    answer:
-      "Exact off is wider: poop can also catch poops or pooping. Exact on matches the word poop. Use it when a short word hides more than you intended.",
-  },
-  {
-    question: "Can a child change the rules?",
-    answer:
-      "Protected child profiles require parent approval for managed changes. A child PIN protects switching into that profile; it does not unlock parent controls. Lock the parent or master session after making changes.",
-  },
-  {
-    question: "How private is device sync?",
-    answer:
-      "Rules are stored locally. Verified devices exchange encrypted updates, with connection services available to help them meet or relay data. Optional pickup can hold encrypted parent updates. Providers can still see connection metadata; there is no central FilterTube account storing your readable rules.",
-  },
-  {
-    question: "Do I need an invitation for Android?",
-    answer:
-      "No. Install FilterTube from the public Google Play listing. No invitation or email needed. The separate direct APK is a simpler build, not the same custom app.",
-  },
-  {
-    question: "What if a filter misses something?",
-    answer:
-      "Check the active profile, rule space, and Exact setting first. Page layout changes can also affect filtering. A small example, page type, and screenshot help diagnose it; share only the private details you choose.",
-  },
-];
-
 export const homeAppCards = [
   {
     title: "Your videos, on Android.",
@@ -277,7 +244,7 @@ export const homeAppCards = [
   },
   {
     title: "iPhone and iPad, together.",
-    body: "A native app for smaller screens and a wider iPad workspace. Trouble on Apple's side delays the App Store version; until then, install with SideStore, or AltStore.",
+    body: "A native app for smaller screens and a wider iPad workspace. Trouble on Apple's side delays the App Store version; until then, set it up once with a computer and cable (about 15 minutes), then refresh it once a week.",
     image: "/apps/app-store-transparent.png",
     imageAlt: "FilterTube iPhone and iPad app artwork",
     action: "Install on iPhone or iPad",
@@ -992,7 +959,7 @@ export const detailPages = {
       "New in 3.7.0: limits for distracting apps, Friends with one weekly number, notes on any video, and Sangeet's equalizer, podcasts, radio and lossless sound.",
       "Offline video saving: direct GitHub build only, encrypted and expiring after 30 days. Google Play builds do not download videos.",
       "Fire TV compatibility is planned.",
-      "The separate direct APK has a simpler frontend than the Google Play app.",
+      "The APK on GitHub is the Google Play build, for direct installs such as GrapheneOS.",
     ],
     related: ["extension", "ios", "kids"],
   },

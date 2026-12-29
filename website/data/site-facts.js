@@ -220,6 +220,27 @@ export const studyFacts = {
 // Markdown. `links` render after the answer.
 export const faqGroups = [
   {
+    title: "Getting started",
+    items: [
+      {
+        q: "How do I start?",
+        a: "Install the app or the browser extension, add one channel or word, then check the result. In the browser, refresh the page after your first rule. Add profiles, PINs and Kids rules when you need them.",
+      },
+      {
+        q: "Do I need an invitation for Android?",
+        a: "No. Install FilterTube from its public Google Play page. No invitation or email needed. The APK on GitHub is the same build, for phones without Google Play.",
+      },
+      {
+        q: "What does Exact mean?",
+        a: "Exact off is wider: poop also catches poops and pooping. Exact on matches only the word poop. Turn it on when a short word hides more than you intended.",
+      },
+      {
+        q: "What if a filter misses something?",
+        a: "First check which profile is active, whether the rule is for Main or Kids, and the Exact setting. YouTube also changes its pages, which can affect filtering. Email hello@filtertube.in with the kind of page, a screenshot and a small example. Share only the private details you choose.",
+      },
+    ],
+  },
+  {
     title: "Choosing a blocker",
     items: [
       {
@@ -291,6 +312,10 @@ export const faqGroups = [
     title: "Kids and families",
     items: [
       {
+        q: "Can a child change the rules?",
+        a: "Not in a protected child profile: changes need a parent. A child's PIN opens their own profile and never opens parent settings. Lock your own session after making changes. In a browser you don't manage, whoever owns the computer can still turn off or remove any extension.",
+      },
+      {
         q: "How do I block YouTube channels for my kid?",
         a: "Create a Kids profile for your child with its own PIN, then block channels and words in that profile, or switch it to allow-only mode. Your child's PIN opens their profile but never unlocks parent settings. You can make changes later from your own phone and send them to your child's device.",
         links: [{ label: "FilterTube for Kids", href: `${SITE_URL}/kids` }],
@@ -351,6 +376,14 @@ export const faqGroups = [
         links: [{ label: "Install on iPhone or iPad", href: links.ios }],
       },
       {
+        q: "How private is device sync?",
+        a: "Your rules are stored on your devices. Linked devices swap locked updates that only they can open. A small relay can help them find each other or hold a locked update until the other device is back. A network provider can still see that a connection happened, but no FilterTube account or server stores rules anyone could read.",
+      },
+      {
+        q: "Why does App controls need Accessibility on Android?",
+        a: "To see which app is open and, in the apps you chose, whether a short-video screen is showing. It doesn't read messages, passwords or anything you type.",
+      },
+      {
         q: "Do I need an account?",
         a: "No. There is no FilterTube sign-up. Your rules, profiles, PINs and history stay on your device, and no FilterTube server keeps your settings or what you watch.",
         links: [{ label: "Privacy policy", href: links.privacy }],
@@ -362,7 +395,7 @@ export const faqGroups = [
       },
       {
         q: "What is the current version?",
-        a: `FilterTube ${release.current} came out on ${release.currentDate} for iPhone, iPad, Android, Android TV and the browser extension. It gives the apps a new icon, Uljhan peeking, makes the iPhone and iPad download much smaller, and fixes videos that froze or opened paused in the browser extension. The release before, 3.6.4, brought parent updates that arrive within seconds, a calendar-style Study timetable with a widget and calendar export, and 415 Study packs for 81 countries.`,
+        a: `FilterTube ${release.current} came out on ${release.currentDate} for iPhone, iPad, Android, Android TV and the browser extension. It adds App controls (limits, breaks and a focus timer for other apps on Android and for websites in the browser), a weekly comparison with friends, video notes, Study rounds, and more to hear in Sangeet.`,
       },
       {
         q: "Is FilterTube made by YouTube or Google?",

@@ -14,26 +14,27 @@ import { HeroVideo } from "@/components/hero-video";
 import { HowItWorks } from "@/components/how-it-works";
 import { MeetMascots } from "@/components/meet-mascots";
 import { ActionLink, Panel, SectionHeading } from "@/components/marketing-ui";
+import { Clothesline } from "@/components/refresh/clothesline";
+import { BigScreen, FourWays, FriendsSection, NotesSection, SangeetSection } from "@/components/refresh/home-sections";
+import { SyncKites } from "@/components/refresh/sync-kites";
 import { Reveal } from "@/components/reveal";
 import { P2PSyncExplainer } from "@/components/p2p-sync-video";
 import {
   appDemoVideoHref,
   androidPlayStoreHref,
   demoVideoHref,
+  browserLinks,
   detailPages,
   docsHref,
-  featuredRouteSlugs,
   githubHref,
   heroVideoUrl,
   homeCapabilityCards,
   homeAppCards,
-  homeFaqItems,
   homeQuickSteps,
   homeStoryNotes,
   homeTechnicalFeatures,
   homeUserVoices,
 } from "@/components/route-content";
-import { getTonePreset } from "@/components/scenic-tones";
 import { release } from "@/data/site-facts";
 import { JsonLd, softwareApplicationsJsonLd, webSiteJsonLd } from "@/lib/structured-data";
 
@@ -44,111 +45,15 @@ export const metadata = {
   },
 };
 
-const featuredSpans = [
-  "xl:col-span-6",
-  "xl:col-span-6",
-  "xl:col-span-5",
-  "xl:col-span-7",
-];
-
-const featuredPages = featuredRouteSlugs.map((slug) => detailPages[slug]);
-const shortcutPages = ["ml-ai"].map((slug) => detailPages[slug]);
-
-function FeaturedPlatformCard({ page, span }) {
-  const tone = getTonePreset(page.tone);
-  const isDarkTone = page.tone === "ink";
-  const headingClass = isDarkTone ? "text-[#fffaf4]" : "text-[#1d1b18]";
-  const mutedClass = isDarkTone ? "text-white/82" : "text-[#4f4b45]";
-
+function BrowserRow() {
   return (
-    <Link
-      data-tone={page.tone}
-      className={`group ft-shell ft-platform-theme block h-full rounded-[2rem] p-2 ring-1 ring-[color:var(--color-line)] shadow-[var(--shadow-diffuse)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-1 ${span}`}
-      href={`/${page.slug}`}
-      prefetch
-    >
-      <div
-        className={`ft-inset relative h-full overflow-hidden rounded-[calc(2rem-0.5rem)] p-6 md:p-7 ${tone.surface}`}
-      >
-        <div className={`absolute inset-0 ${tone.heroBackdrop} opacity-82`} />
-        <div
-          className={`absolute -left-10 top-8 h-28 w-28 rounded-full blur-3xl ${tone.primaryOrb}`}
-        />
-        <div
-          className={`absolute bottom-0 right-0 h-36 w-36 rounded-full blur-[100px] ${tone.secondaryOrb}`}
-        />
-        <div className="relative z-10 flex h-full flex-col">
-          <div className="flex items-start justify-between gap-4">
-            <span
-              className={`ft-platform-badge inline-flex min-h-9 items-center rounded-full px-3 py-1 text-[0.68rem] font-medium uppercase tracking-[0.22em] ${tone.accentBadge}`}
-            >
-              {page.status}
-            </span>
-          </div>
-          <h3
-            className={`mt-6 max-w-[14ch] text-balance font-display text-4xl tracking-[-0.06em] ${headingClass}`}
-          >
-            {page.navTitle}
-          </h3>
-          <p className={`mt-4 max-w-[34ch] text-sm leading-7 ${mutedClass}`}>
-            {page.routeSummary}
-          </p>
-          <span
-            className={`mt-8 inline-flex items-center gap-2 text-sm font-medium ${headingClass}`}
-          >
-            Open overview
-            <ArrowRight
-              aria-hidden="true"
-              className="transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-1"
-              size={16}
-              weight="light"
-            />
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-function ShortcutCard({ page }) {
-  const tone = getTonePreset(page.tone);
-  const isDarkTone = page.tone === "ink";
-  const headingClass = isDarkTone ? "text-[#fffaf4]" : "text-[#1d1b18]";
-  const mutedClass = isDarkTone ? "text-white/82" : "text-[#4f4b45]";
-
-  return (
-    <Link
-      className="group ft-shell block h-full rounded-[1.6rem] p-2 ring-1 ring-[color:var(--color-line)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5"
-      href={`/${page.slug}`}
-      prefetch
-    >
-      <div
-        className={`ft-inset relative h-full overflow-hidden rounded-[calc(1.6rem-0.5rem)] p-5 ${tone.surface}`}
-      >
-        <div className={`absolute inset-0 ${tone.heroBackdrop} opacity-72`} />
-        <div className="relative z-10">
-          <h3
-            className={`text-balance font-display text-2xl tracking-[-0.05em] ${headingClass}`}
-          >
-            {page.navTitle}
-          </h3>
-          <p className={`mt-3 text-sm leading-7 ${mutedClass}`}>
-            {page.routeSummary}
-          </p>
-          <span
-            className={`mt-4 inline-flex items-center gap-2 text-sm font-medium ${headingClass}`}
-          >
-            See details
-            <ArrowUpRight
-              aria-hidden="true"
-              className="transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              size={15}
-              weight="light"
-            />
-          </span>
-        </div>
-      </div>
-    </Link>
+    <nav aria-label="Get FilterTube" className="browsers wrap">
+      {browserLinks.map((item) => (
+        <a href={item.href} key={item.name} {...(item.internal ? {} : { rel: "noreferrer", target: "_blank" })}>
+          <img alt="" height="26" src={item.logo} width="26" />{item.name}
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -199,115 +104,75 @@ function AppReleaseStatusSection() {
   );
 }
 
-function QuickGuideSection() {
+function EverythingItDoes() {
   return (
-    <section id="system" className="px-4 py-20 md:px-6 md:py-28 lg:py-32">
-      <div className="mx-auto max-w-[1400px]">
-        <Reveal>
-          <SectionHeading
-            title="Start small, then add family controls only when needed."
-          />
-        </Reveal>
-
-        <ol className="mt-12 grid gap-4 md:grid-cols-3">
-          {homeQuickSteps.map(([number, title, body]) => (
-            <li className="ft-shell flex h-full flex-col rounded-[1.6rem] border border-[color:var(--color-line)] p-2" key={number}>
-              <div className="ft-inset flex h-full flex-col rounded-[1.2rem] bg-[var(--color-surface)] p-5 md:p-6">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-accent)] font-mono text-sm font-bold text-[#fff8f1]">
-                  {number}
-                </span>
-                <h3 className="mt-5 font-display text-2xl tracking-[-0.045em] text-[var(--color-ink)]">
-                  {title}
-                </h3>
-                <p className="mt-2 text-sm leading-7 text-[var(--color-muted)]">
-                  {body}
-                </p>
-              </div>
-            </li>
-          ))}
+    <section className="nx ft-band" id="capabilities">
+      <div className="wrap">
+        <h2>Start small, add more when you need it</h2>
+        <ol className="steps3" id="system">
+          {homeQuickSteps.map(([number, title, body]) => <li key={number}><b>{title}</b><span>{body}</span></li>)}
         </ol>
-        <details className="ft-disclosure ft-shell mt-6 rounded-[1.5rem] border border-[color:var(--color-line)]">
-          <summary className="cursor-pointer px-6 py-5 font-semibold text-[var(--color-ink)]">
-            If filtering misses something
-          </summary>
-          <div className="px-6 pb-6 text-sm leading-7 text-[var(--color-muted)]">
-            <p>
-              Platforms change their layouts and players. Check the active profile
-              and rule first, then report what happened with the page type, a
-              screenshot and a small example of the affected word or channel.
-            </p>
-            <p className="mt-3">
-              Email{" "}
-              <a
-                className="underline underline-offset-4"
-                href="mailto:hello@filtertube.in"
-              >
-                hello@filtertube.in
-              </a>
-              , open a{" "}
-              <a
-                className="underline underline-offset-4"
-                href={`${githubHref}/issues`}
-              >
-                GitHub issue
-              </a>
-              , or reply where you found FilterTube. Share private family rules
-              only if you choose to; a small example is usually enough.
-            </p>
-          </div>
-        </details>
-
-        <Reveal>
-          <Panel className="mt-16 md:mt-20" innerClassName="p-5 md:p-8 lg:p-10">
-            <div id="device-sync">
-              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end lg:gap-12">
-                <div>
-                  <h3 className="max-w-[14ch] font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-5xl">
-                    Peer-to-peer device sync
-                  </h3>
-                </div>
-                <div className="max-w-[52ch] text-base leading-8 text-[var(--color-muted)]">
-                  <p>
-                    Your phone and your child&apos;s phone, tablet or TV talk straight to each other.
-                    What passes between them is locked, so only those devices can open it. No
-                    FilterTube sign-up, and no servers keep your data.
-                  </p>
-                  <p className="mt-3 text-[var(--color-ink)]">
-                    We don&apos;t run a server that reads your family&apos;s settings. We couldn&apos;t
-                    afford one, and we don&apos;t want one.
-                  </p>
-                </div>
-              </div>
-              <div className="mx-auto mt-8 max-w-[1040px] md:mt-10">
-                <P2PSyncExplainer />
-              </div>
-              <dl className="mt-10 grid gap-x-8 gap-y-5 text-sm leading-7 md:grid-cols-2 xl:grid-cols-4">
-                {[
-                  ["Pair and verify", "Use a short code or the QR, then check that both screens show the same safety phrase."],
-                  ["You choose", "Pick the profile and what to share. The other device reviews it first, and only approved parents can change a child’s protected settings."],
-                  ["Locked, direct", "A relay can help your devices find each other across networks. It only passes locked data it can’t open."],
-                  ["Auto-sync, opt-in", "Verified devices can keep each other up to date. Changes wait on the device while you’re offline."],
-                ].map(([term, detail]) => (
-                  <div className="border-t border-[color:var(--color-line)] pt-4" key={term}>
-                    <dt className="font-semibold text-[var(--color-ink)]">{term}</dt>
-                    <dd className="mt-1 text-[var(--color-muted)]">{detail}</dd>
-                  </div>
-                ))}
-              </dl>
-              <details className="ft-disclosure mt-8 rounded-[1.2rem] border border-[color:var(--color-line)] bg-[color:var(--color-soft-panel)]">
-                <summary className="cursor-pointer px-5 py-4 font-semibold text-[var(--color-ink)]">
-                  More on syncing across networks
-                </summary>
-                <div className="space-y-4 px-5 pb-5 text-sm leading-7 text-[var(--color-muted)]">
-                  <p>Nearby devices are never trusted automatically. Both devices approve personal links.</p>
-                  <p>Parent updates reach a child's open FilterTube, or their browser with the extension, within seconds. Optional Home Pickup and
-                    Internet Pickup separately deliver approved parent updates. Queued, received and applied are
-                    different states, and background delivery is not guaranteed.</p>
-                </div>
-              </details>
+        <div className="fold">
+          <details>
+            <summary>Blocking, profiles and family controls</summary>
+            <div className="grid">
+              {homeCapabilityCards.map((card) => (
+                <div key={card.title}><b>{card.title}</b><p>{card.description}</p><ul>{card.points.map((point) => <li key={point}>{point}</li>)}</ul></div>
+              ))}
             </div>
-          </Panel>
-        </Reveal>
+          </details>
+          <details>
+            <summary>The full feature guide</summary>
+            <div className="grid">
+              {homeTechnicalFeatures.map((feature) => (
+                <div key={feature.title}><b>{feature.title}{feature.status ? ` (${feature.status})` : ""}</b><p>{feature.description}{feature.detail ? ` ${feature.detail}` : ""}</p></div>
+              ))}
+            </div>
+          </details>
+          <details>
+            <summary>If filtering misses something</summary>
+            <p>
+              Platforms change their layouts and players. Check the active profile and rule first, then tell us what
+              happened, with the page type, a screenshot and a small example of the word or channel. Email{" "}
+              <a href="mailto:hello@filtertube.in">hello@filtertube.in</a>, open a{" "}
+              <a href={`${githubHref}/issues`}>GitHub issue</a>, or reply where you found FilterTube. Share private
+              family rules only if you choose to.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DeviceSyncSection() {
+  return (
+    <section className="ft-band" id="device-sync">
+      <div className="nx">
+      <div className="wrap">
+        <h2>One rule, every device</h2>
+        <p className="lead">
+          Change a rule on your phone and your child&apos;s phone, tablet, TV or browser follows within seconds.
+          What passes between your devices is locked, so only they can open it. No FilterTube sign-up, and only
+          approved parents can change a child&apos;s protected settings.
+        </p>
+      </div>
+      <SyncKites />
+      </div>
+      <div className="mx-auto mt-14 max-w-[1040px] px-4 md:px-6">
+        <P2PSyncExplainer />
+        <div className="nx mt-6">
+          <details>
+            <summary>How it stays private, and what happens offline</summary>
+            <div className="space-y-3 pb-6">
+              <p><b>Pair and verify.</b> Use a short code or the QR, then check that both screens show the same safety phrase. Nearby devices are never trusted automatically.</p>
+              <p><b>You choose.</b> Pick the profile and what to share. The other device reviews it first.</p>
+              <p><b>Straight between your devices.</b> A small relay can help them find each other across networks. It only passes locked data it can’t open. We don’t run a server that reads your family’s settings. We couldn’t afford one, and we don’t want one.</p>
+              <p><b>Auto-sync is off until you turn it on.</b> Verified devices can then keep each other up to date. Changes wait on the device while you’re offline.</p>
+              <p><b>Pickup.</b> Optional Home Pickup and Internet Pickup deliver approved parent updates separately. Queued, received and applied are different states, and background delivery is not guaranteed.</p>
+            </div>
+          </details>
+        </div>
       </div>
     </section>
   );
@@ -318,13 +183,13 @@ export default function HomePage() {
     <>
       <JsonLd data={webSiteJsonLd()} />
       <JsonLd data={softwareApplicationsJsonLd()} />
-      <section className="relative min-h-[100dvh] overflow-hidden px-4 pb-12 pt-28 md:px-6 md:pb-20 md:pt-36">
+      <section className="relative min-h-[100dvh] overflow-hidden px-4 pt-28 md:px-6 md:pt-36">
         <HeroVideo showControls src={heroVideoUrl} />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.18),transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02)_30%,rgba(18,16,20,0.12)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(180deg,transparent,rgba(11,14,18,0.08))]" />
 
         <div className="relative z-10 mx-auto max-w-[1400px]">
-          <Reveal className="mx-auto flex min-h-[calc(100dvh-7rem)] w-full flex-col justify-between pb-4 pt-4 md:pb-6 md:pt-8">
+          <Reveal className="mx-auto flex min-h-[calc(100dvh-9rem)] w-full flex-col justify-between pb-4 pt-4 md:pb-6 md:pt-8">
             <div className="grid flex-1 items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.04fr)] lg:gap-10 xl:gap-16">
               <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
                 <div className="inline-flex min-h-11 items-center gap-3 rounded-full border border-white/30 bg-[rgba(13,18,27,0.2)] px-4 py-2 text-sm font-medium text-[#fffaf4] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-xl">
@@ -359,7 +224,13 @@ export default function HomePage() {
                   or allow only the channels you trust.
                 </p>
 
-                <div className="mt-9 flex flex-col items-center gap-4 sm:flex-row lg:items-start">
+                <div className="mt-9 flex flex-col items-center gap-4 sm:flex-row sm:flex-wrap sm:justify-center lg:justify-start">
+                  <a
+                    className="inline-flex min-h-[3.25rem] items-center whitespace-nowrap rounded-full bg-[#a93e31] px-7 py-3 text-sm font-semibold text-white shadow-[0_20px_40px_-24px_rgba(14,16,24,0.6)] transition duration-300 hover:bg-[#8d3025] active:scale-[0.98]"
+                    href="#download"
+                  >
+                    Get FilterTube
+                  </a>
                   <a
                     className="group inline-flex min-h-11 items-center gap-3 overflow-visible whitespace-nowrap rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#20242f] shadow-[0_20px_40px_-30px_rgba(14,16,24,0.45)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 active:translate-y-px active:scale-[0.98]"
                     href={demoVideoHref}
@@ -396,214 +267,65 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mx-auto w-full max-w-[1080px] pt-14 md:pt-16 lg:pt-16">
-              <BrowserLogoRail muted />
-              <div className="mx-auto mt-6 flex max-w-[920px] flex-wrap items-center justify-center gap-3 text-sm text-white/88">
-                <span className="rounded-full border border-white/24 bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[#fffaf4] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl">
-                  Ad-free playback
-                </span>
-                <span className="rounded-full border border-white/24 bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[#fffaf4] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl">
-                  Kids Mode
-                </span>
-                <span className="rounded-full border border-white/24 bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[#fffaf4] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl">
-                  Hide Shorts
-                </span>
-                <a href="#how-it-works" className="rounded-full border border-white/24 bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[#fffaf4] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl underline decoration-white/50 underline-offset-4">
-                  Whitelist and Study mode
-                </a>
-                <span className="rounded-full border border-white/24 bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[#fffaf4] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl">
-                  PIN locked profiles
-                </span>
-                <a href="#device-sync" className="rounded-full border border-white/24 bg-[rgba(255,255,255,0.08)] px-4 py-2 text-[#fffaf4] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl underline decoration-white/50 underline-offset-4">
-                  Peer-to-peer device sync
-                </a>
-              </div>
-            </div>
           </Reveal>
         </div>
+        <div className="nx relative z-10 -mx-4 md:-mx-6"><Clothesline /></div>
       </section>
+
+      <div className="nx">
+        <BrowserRow />
+        <FourWays />
+      </div>
 
       <HowItWorks />
 
-      <DeviceStrip />
+      <div id="platforms">
+        <DeviceStrip />
+        <AppReleaseStatusSection />
+      </div>
+
+      <DeviceSyncSection />
+
+      <div className="nx">
+        <BigScreen />
+        <NotesSection />
+        <SangeetSection />
+        <FriendsSection />
+      </div>
 
       <CommunityTools />
 
-      <AppReleaseStatusSection />
-
-      <QuickGuideSection />
+      <EverythingItDoes />
 
       <MeetMascots />
 
-      <section id="story" className="px-4 py-20 md:px-6 md:py-28 lg:py-32">
-        <div className="mx-auto grid max-w-[1400px] gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
+      <section id="story" className="px-4 py-16 md:px-6 md:py-24">
+        <div className="mx-auto max-w-[1400px]">
           <Reveal>
             <SectionHeading
               title="A calmer place for what you choose to watch."
               description="FilterTube is a YouTube content filter for parents, students, and everyday users who need clear controls: add words, block channels, hide Shorts, set stricter profiles, and keep the setup local."
             />
-            <div className="mt-8 space-y-4">
+            <div className="mt-10 grid gap-4 md:grid-cols-2">
               {homeStoryNotes.map((note) => (
                 <div
-                  className="ft-shell flex gap-3 rounded-[1.5rem] border border-[color:var(--color-line)] px-5 py-4 text-sm leading-7 text-[var(--color-muted)]"
+                  className="ft-shell flex gap-3 rounded-[1.5rem] border border-[color:var(--color-line)] px-5 py-4 text-base leading-7 text-[var(--color-muted)]"
                   key={note}
                 >
-                  <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
+                  <span className="mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
                   <span>{note}</span>
                 </div>
               ))}
             </div>
-          </Reveal>
-
-          <Reveal delay={120}>
-            <Panel innerClassName="relative overflow-hidden p-7 md:p-8">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(240,209,194,0.26),transparent_30%),radial-gradient(circle_at_82%_18%,rgba(181,205,193,0.2),transparent_26%)]" />
-              <div className="relative z-10">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <a
-                    className="ft-shell-strong inline-flex min-h-11 items-center gap-2 rounded-full border border-[color:var(--color-line)] px-4 py-2 text-sm text-[var(--color-ink)] transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 hover:border-[color:var(--color-accent)] hover:text-[var(--color-accent)] active:translate-y-px active:scale-[0.99]"
-                    href="https://support.google.com/youtubekids/thread/54509605/how-to-block-videos-by-keyword-or-tag?hl=en"
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    View the parent request
-                    <ArrowUpRight aria-hidden="true" size={16} weight="light" />
-                  </a>
-                </div>
-
-                <blockquote className="mt-8 max-w-[17ch] font-display text-4xl tracking-[-0.06em] text-[var(--color-ink)] md:text-6xl md:leading-[0.96]">
-                  Start with one blocked word or channel. Add stricter family
-                  controls only when you need them.
-                </blockquote>
-
-                <div className="mt-10 grid gap-4 md:grid-cols-3">
-                  <div className="rounded-[1.5rem] bg-[var(--color-panel)] p-5">
-                    <p className="text-[0.72rem] uppercase tracking-[0.22em] text-[var(--color-muted)]">
-                      Live today
-                    </p>
-                    <p className="mt-3 font-display text-3xl tracking-[-0.05em] text-[var(--color-ink)]">
-                      Android + browsers
-                    </p>
-                    <p className="mt-3 text-sm leading-7 text-[var(--color-muted)]">
-                      Install the Android phone/tablet app or use FilterTube in
-                      a supported desktop browser.
-                    </p>
-                  </div>
-                  <div className="ft-tile rounded-[1.5rem] p-5 ring-1 ring-[color:var(--color-line)]">
-                    <p className="text-[0.72rem] uppercase tracking-[0.22em] text-[var(--color-muted)]">
-                      Common first steps
-                    </p>
-                    <p className="mt-3 font-display text-3xl tracking-[-0.05em] text-[var(--color-ink)]">
-                      Kids + Shorts
-                    </p>
-                    <p className="mt-3 text-sm leading-7 text-[var(--color-muted)]">
-                      Use Whitelist mode for trusted channels only, or hide
-                      Shorts when scrolling is the main problem.
-                    </p>
-                  </div>
-                  <div className="rounded-[1.5rem] border border-white/8 bg-[linear-gradient(180deg,#18202a,#10161d)] p-5 text-[#f8f6f2] shadow-[0_24px_48px_-34px_rgba(4,8,14,0.7)]">
-                    <p className="text-[0.72rem] uppercase tracking-[0.22em] text-white/72">
-                      More screens
-                    </p>
-                    <p className="mt-3 font-display text-3xl tracking-[-0.05em] text-[#fffaf4]">
-                      iOS + Android TV
-                    </p>
-                    <p className="mt-3 text-sm leading-7 text-white/84">
-                      Android TV is on Google Play. iPhone and iPad install with
-                      SideStore while trouble on Apple&apos;s side delays the App Store.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </Panel>
-          </Reveal>
-        </div>
-      </section>
-
-      <section
-        id="capabilities"
-        className="px-4 py-20 md:px-6 md:py-28 lg:py-32"
-      >
-        <div className="mx-auto max-w-[1400px]">
-          <Reveal>
-            <SectionHeading
-              title="Block channels, videos and Shorts, or allow only what you trust."
-              description="Most people can start with a Blocklist; YouTube ads are blocked from the start. Families can add profiles, PINs, Whitelist mode, and send rule changes to a child's device as the setup grows."
-            />
-          </Reveal>
-          <div className="mt-12 grid auto-rows-fr gap-5 xl:grid-cols-12">
-            {homeCapabilityCards.map((card, index) => (
-              <Reveal className={card.span} delay={index * 80} key={card.title}>
-                <Panel innerClassName="h-full p-6 md:p-7">
-                  <h3 className="max-w-[18ch] font-display text-3xl tracking-[-0.05em] text-[var(--color-ink)]">
-                    {card.title}
-                  </h3>
-                  <p className="mt-5 max-w-[58ch] text-base leading-8 text-[var(--color-muted)]">
-                    {card.description}
-                  </p>
-                  <ul className="mt-6 space-y-3 text-sm leading-7 text-[var(--color-muted)]">
-                    {card.points.map((point) => (
-                      <li className="flex gap-3" key={point}>
-                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
-                        <span>{point}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </Panel>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="platforms" className="px-4 py-20 md:px-6 md:py-28 lg:py-32">
-        <div className="mx-auto max-w-[1400px]">
-          <Reveal>
-            <SectionHeading
-              title="On your phone, your tablet, and more screens."
-              description="Android phones, tablets and TVs are available now. iPhone and iPad install directly, and the browser extension works on desktop."
-            />
-          </Reveal>
-
-          <div className="mt-12 grid gap-5 xl:grid-cols-12">
-            {featuredPages.map((page, index) => (
-              <Reveal
-                className={featuredSpans[index]}
-                delay={index * 80}
-                key={page.slug}
-              >
-                <FeaturedPlatformCard page={page} span={featuredSpans[index]} />
-              </Reveal>
-            ))}
-          </div>
-
-          <Reveal delay={120}>
-            <div className="ft-shell mt-8 rounded-[1.9rem] p-2 ring-1 ring-[color:var(--color-line)] shadow-[var(--shadow-diffuse)]">
-              <div className="ft-inset ft-shell-strong rounded-[calc(1.9rem-0.5rem)] p-5 md:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <p className="max-w-[30ch] text-sm leading-7 text-[var(--color-muted)]">
-                      Android TV uses the same app as Android phones. Fire TV
-                      is planned.
-                    </p>
-                  </div>
-                  <Link
-                    className="ft-shell-strong inline-flex min-h-11 items-center gap-2 rounded-full border border-[color:var(--color-line)] px-4 py-2 text-sm font-medium text-[var(--color-ink)] transition duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 hover:border-[color:var(--color-accent)] hover:text-[var(--color-accent)]"
-                    href="/android"
-                    prefetch
-                  >
-                    Android app and TV
-                    <ArrowUpRight aria-hidden="true" size={16} weight="light" />
-                  </Link>
-                </div>
-
-                <div className="mt-6 grid auto-rows-fr gap-4">
-                  {shortcutPages.map((page) => (
-                    <ShortcutCard key={page.slug} page={page} />
-                  ))}
-                </div>
-              </div>
-            </div>
+            <a
+              className="mt-6 inline-flex min-h-11 items-center gap-2 text-base font-semibold text-[var(--color-ink)] underline underline-offset-4"
+              href="https://support.google.com/youtubekids/thread/54509605/how-to-block-videos-by-keyword-or-tag?hl=en"
+              rel="noreferrer"
+              target="_blank"
+            >
+              View the parent request that shaped it
+              <ArrowUpRight aria-hidden="true" size={16} weight="light" />
+            </a>
           </Reveal>
         </div>
       </section>
@@ -612,81 +334,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-[1400px]">
           <Reveal>
             <SectionHeading
-              title="Feature guide"
-              description="Experimental features are labelled; support differs by platform."
-            />
-          </Reveal>
-          <details className="ft-disclosure ft-shell mt-8 rounded-[2rem] border border-[color:var(--color-line)] p-2">
-            <summary className="ft-inset cursor-pointer rounded-[1.5rem] px-6 py-5 font-display text-xl text-[var(--color-ink)]">
-              Explore all features
-            </summary>
-            <div className="grid auto-rows-fr gap-5 px-2 pb-2 pt-5 md:grid-cols-2">
-              {homeTechnicalFeatures.map((feature, index) => (
-                <Reveal
-                  className="h-full"
-                  delay={index * 70}
-                  key={feature.title}
-                >
-                  <Panel
-                    className="h-full"
-                    innerClassName="flex h-full flex-col p-6 md:p-7"
-                  >
-                    {feature.status ? (
-                      <p className="text-[0.72rem] uppercase tracking-[0.22em] text-[var(--color-muted)]">
-                        {feature.status}
-                      </p>
-                    ) : null}
-                    <h3 className={`${feature.status ? "mt-4 " : ""}max-w-[18ch] font-display text-3xl tracking-[-0.05em] text-[var(--color-ink)]`}>
-                      {feature.title}
-                    </h3>
-                    <p className="mt-4 text-sm leading-7 text-[var(--color-muted)]">
-                      {feature.description}
-                    </p>
-                    {feature.detail ? (
-                      <p className="mt-auto pt-6 text-[0.72rem] uppercase tracking-[0.2em] text-[var(--color-accent)]">
-                        {feature.detail}
-                      </p>
-                    ) : null}
-                  </Panel>
-                </Reveal>
-              ))}
-            </div>
-          </details>
-        </div>
-      </section>
-
-      <section className="px-4 py-20 md:px-6 md:py-28">
-        <div className="mx-auto max-w-[1400px]">
-          <Reveal>
-            <SectionHeading
-              title="Common questions"
-            />
-          </Reveal>
-          <div className="mt-12 grid auto-rows-fr gap-5 md:grid-cols-2">
-            {homeFaqItems.map((item, index) => (
-              <Reveal className="h-full" delay={index * 80} key={item.question}>
-                <Panel
-                  className="h-full"
-                  innerClassName="flex h-full flex-col p-6 md:p-7"
-                >
-                  <h3 className="max-w-[18ch] font-display text-3xl tracking-[-0.05em] text-[var(--color-ink)]">
-                    {item.question}
-                  </h3>
-                  <p className="mt-4 text-sm leading-7 text-[var(--color-muted)]">
-                    {item.answer}
-                  </p>
-                </Panel>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="px-4 py-20 md:px-6 md:py-28">
-        <div className="mx-auto max-w-[1400px]">
-          <Reveal>
-            <SectionHeading
-              title="The roadmap is being shaped by parents and caregivers."
+              title="Shaped by parents and caregivers."
               description="The strongest feedback has been simple: make the product easier to understand, stronger for family setups, and clearer about what works today."
             />
           </Reveal>
@@ -724,6 +372,14 @@ export default function HomePage() {
               </Reveal>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="nx ft-band" id="questions">
+        <div className="wrap ask">
+          <h2>Questions?</h2>
+          <p className="lead">Short answers on starting out, children&apos;s rules, privacy, iPhone and more.</p>
+          <Link className="btn" href="/faq">Read the answers</Link>
         </div>
       </section>
 

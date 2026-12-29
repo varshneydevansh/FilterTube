@@ -38,9 +38,7 @@ export function SiteFooter() {
   return (
     <footer className="relative z-10 px-4 pb-8 pt-16 md:px-6 md:pt-24">
       <div className="ft-shell mx-auto max-w-[1600px] overflow-hidden rounded-[2.8rem] border border-[color:var(--color-line)] p-2 shadow-[0_36px_110px_-56px_rgba(27,26,31,0.3)]">
-        <div className="ft-shell-strong relative overflow-hidden rounded-[calc(2.8rem-0.5rem)]">
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.2),transparent_24%,rgba(255,255,255,0.06)_100%)]" />
-
+        <div className="ft-footer-brick relative overflow-hidden rounded-[calc(2.8rem-0.5rem)]">
           <div className="relative z-10 px-6 pb-10 pt-8 md:px-8 md:pb-12 md:pt-10 lg:px-10 lg:pt-12">
             <div className="grid gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start">
               <div>

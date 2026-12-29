@@ -156,7 +156,7 @@ export const devices = {
     label: "Android TV",
     platform: "Android TV",
     href: "/android-tv",
-    status: "TV APK on GitHub",
+    status: "Google Play",
     layout: "desktop",
     featured: "watch",
     captures: {
