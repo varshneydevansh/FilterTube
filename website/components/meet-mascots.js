@@ -22,6 +22,19 @@ export function MeetMascots() {
                 we’d rather not see: not something to hate, just not what you want in your feed. Kriti clears it
                 gently, and Uljhan hops off happily.
               </p>
+              <p className="mt-4 max-w-[60ch] text-base leading-8 text-[#3f3a34]" id="story">
+                FilterTube began when one neurodivergent developer wanted calmer viewing for ADHD focus. Parents,
+                caregivers, and autistic and other neurodivergent people have shaped it since: keep the creators
+                you choose, and give each person rules that fit them.
+              </p>
+              <a
+                className="mt-3 inline-flex min-h-11 items-center text-base font-semibold text-[#1d1b18] underline underline-offset-4"
+                href="https://support.google.com/youtubekids/thread/54509605/how-to-block-videos-by-keyword-or-tag?hl=en"
+                rel="noreferrer"
+                target="_blank"
+              >
+                The parent request that shaped it
+              </a>
             </div>
             <Mascot className="mx-auto h-32 w-auto md:h-40" describe pose="uljhanHop" />
           </div>

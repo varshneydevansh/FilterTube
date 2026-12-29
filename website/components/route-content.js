@@ -127,13 +127,6 @@ export const footerLinks = {
   ],
 };
 
-export const homeStoryNotes = [
-  "FilterTube began with a neurodivergent developer who wanted calmer viewing for ADHD focus.",
-  "Parents, caregivers, and autistic and other neurodivergent users have helped shape clearer controls for different needs.",
-  "The goal is practical: enjoy the creators you choose, keep unwanted content out, and give each person rules that fit them.",
-  "Independent development keeps the project close to that feedback. Community reports and contributions help it improve across phones, tablets, TVs, and browsers.",
-];
-
 export const homeCapabilityCards = [
   {
     title: "Keep the video you chose at the center.",

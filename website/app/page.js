@@ -28,7 +28,6 @@ import {
   heroVideoUrl,
   homeCapabilityCards,
   homeQuickSteps,
-  homeStoryNotes,
   homeTechnicalFeatures,
   homeUserVoices,
 } from "@/components/route-content";
@@ -110,7 +109,14 @@ function DeviceSyncSection() {
       <SyncKites />
       </div>
       <div className="mx-auto mt-14 max-w-[1040px] px-4 md:px-6">
-        <P2PSyncExplainer />
+        <details className="ft-disclosure ft-shell rounded-[1.5rem] border border-[color:var(--color-line)]">
+          <summary className="cursor-pointer px-6 py-5 font-display text-xl font-semibold text-[var(--color-ink)]">
+            Watch two devices pair, in 20 seconds
+          </summary>
+          <div className="px-3 pb-6 md:px-6">
+            <P2PSyncExplainer />
+          </div>
+        </details>
         <div className="nx mt-6">
           <details>
             <summary>How it stays private, and what happens offline</summary>
@@ -247,37 +253,6 @@ export default function HomePage() {
       <EverythingItDoes />
 
       <MeetMascots />
-
-      <section id="story" className="px-4 py-16 md:px-6 md:py-24">
-        <div className="mx-auto max-w-[1400px]">
-          <Reveal>
-            <SectionHeading
-              title="A calmer place for what you choose to watch."
-              description="FilterTube is a YouTube content filter for parents, students, and everyday users who need clear controls: add words, block channels, hide Shorts, set stricter profiles, and keep the setup local."
-            />
-            <div className="mt-10 grid gap-4 md:grid-cols-2">
-              {homeStoryNotes.map((note) => (
-                <div
-                  className="ft-shell flex gap-3 rounded-[1.5rem] border border-[color:var(--color-line)] px-5 py-4 text-base leading-7 text-[var(--color-muted)]"
-                  key={note}
-                >
-                  <span className="mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
-                  <span>{note}</span>
-                </div>
-              ))}
-            </div>
-            <a
-              className="mt-6 inline-flex min-h-11 items-center gap-2 text-base font-semibold text-[var(--color-ink)] underline underline-offset-4"
-              href="https://support.google.com/youtubekids/thread/54509605/how-to-block-videos-by-keyword-or-tag?hl=en"
-              rel="noreferrer"
-              target="_blank"
-            >
-              View the parent request that shaped it
-              <ArrowUpRight aria-hidden="true" size={16} weight="light" />
-            </a>
-          </Reveal>
-        </div>
-      </section>
 
       <section className="px-4 py-20 md:px-6 md:py-28">
         <div className="mx-auto max-w-[1400px]">
