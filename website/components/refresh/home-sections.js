@@ -119,8 +119,8 @@ export function BigScreen() {
             <Link className="text-link" href="/android-tv">See the TV app</Link>
           </div>
           <div>
-            <h3>Coming soon: your phone as the remote</h3>
-            <p>Press buttons and type on the TV from your phone, over the same Wi-Fi. The TV asks before it lets a phone in. Try the idea here.</p>
+            <h3>Made for your TV remote</h3>
+            <p>Arrows to move, OK to choose, Back to return. Try it here.</p>
           </div>
         </div>
         <TvRemote />

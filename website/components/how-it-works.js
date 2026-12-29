@@ -1,11 +1,10 @@
+import Link from "next/link";
 import { LockSimple } from "@phosphor-icons/react/ssr";
 
 import { Mascot } from "@/components/mascot";
 import { MascotSprite } from "@/components/mascot-sprite";
 import { Reveal } from "@/components/reveal";
-import { RuleDemo } from "@/components/rule-demo";
 import { StudyLoopVideo } from "@/components/study-loop-video";
-import { devices } from "@/data/screenshots";
 
 const studyPlan = [
   { kind: "round", label: "Round 1", minutes: 50 },
@@ -13,32 +12,6 @@ const studyPlan = [
   { kind: "round", label: "Round 2", minutes: 50 },
   { kind: "break", label: "Break", minutes: 10 },
   { kind: "round", label: "Round 3", minutes: 50 },
-];
-
-// Real Pixel captures from data/screenshots.js, looked up by file so new captures flow in.
-const pixel = (file) => devices.androidPhone?.extras?.find((screen) => screen.src.endsWith(`/${file}.webp`));
-
-const studyMoments = [
-  {
-    screen: pixel("phone-study-session"),
-    title: "Rounds you planned",
-    body: "Set when study starts and ends, how long each round is and how long each break is. The ring shows what’s left of the round.",
-  },
-  {
-    screen: pixel("phone-watch-study"),
-    title: "Only your plan’s channels",
-    body: "During a round, Home, search and Up next come only from the channels and topics in your plan. Comments stay off while you study.",
-  },
-  {
-    screen: pixel("phone-study-break"),
-    title: "Breaks are real breaks",
-    body: "Stand up, drink some water, look at something far away. On a roll? Skip break adds the time to the next round.",
-  },
-  {
-    screen: pixel("phone-study-done"),
-    title: "Then, “That counts”",
-    body: "When the day’s rounds are done, every one is listed and the minutes add up to your week.",
-  },
 ];
 
 const keptOut = [
@@ -85,28 +58,14 @@ export function HowItWorks() {
               <LockSimple aria-hidden="true" size={16} weight="bold" />
               In a round, rules can only get stricter, never looser. Your Blocklist still applies.
             </p>
+            <Link className="mt-5 inline-flex min-h-11 items-center text-base font-semibold text-[var(--color-ink)] underline underline-offset-4" href="/study">
+              See a study session, step by step
+            </Link>
           </Reveal>
           <Reveal>
             <StudyLoopVideo />
           </Reveal>
         </div>
-
-        <ol aria-label="A study session, start to finish" className="ft-study-moments mt-14">
-          {studyMoments.map((moment, index) => (
-            <li className="ft-study-moment" key={moment.title}>
-              <span className="ft-study-moment-shot">
-                {moment.screen ? (
-                  <img alt={moment.screen.alt} decoding="async" height={moment.screen.height} loading="lazy" src={moment.screen.src} width={moment.screen.width} />
-                ) : null}
-              </span>
-              <h3 className="mt-5 flex items-center gap-2 font-display text-xl tracking-[-0.035em] text-[var(--color-ink)] md:text-2xl">
-                <span aria-hidden="true" className="ft-step-dot">{index + 1}</span>
-                {moment.title}
-              </h3>
-              <p className="mt-2 text-sm leading-7 text-[var(--color-muted)]">{moment.body}</p>
-            </li>
-          ))}
-        </ol>
 
         <div className="mt-24 grid items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]" id="whitelist">
           <Reveal>
@@ -143,17 +102,6 @@ export function HowItWorks() {
             </figure>
           </Reveal>
         </div>
-
-        <Reveal>
-          <div className="ft-shell mt-10 rounded-[2rem] p-2 ring-1 ring-[color:var(--color-line)] shadow-[var(--shadow-diffuse)]">
-            <div className="ft-inset rounded-[calc(2rem-0.5rem)] bg-[var(--color-surface)] p-5 md:p-8">
-              <h3 className="font-display text-2xl tracking-[-0.04em] text-[var(--color-ink)] md:text-3xl">Try both on the same feed</h3>
-              <div className="mt-6">
-                <RuleDemo />
-              </div>
-            </div>
-          </div>
-        </Reveal>
 
         <div className="mt-20 grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
           <div>

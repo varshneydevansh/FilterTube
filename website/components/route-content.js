@@ -235,7 +235,7 @@ export const systemSteps = [
 export const homeAppCards = [
   {
     title: "Your videos, on Android.",
-    body: "A custom Main and Kids app, with filters and family profiles, plus Sangeet for music, video Notes and Offline Media. Install from Google Play. No invitation or email needed.",
+    body: "A custom Main and Kids app, with filters and family profiles, plus Sangeet for music, video Notes and Offline Media. Install from Google Play.",
     image: "/apps/android.png",
     imageAlt: "FilterTube Android app artwork",
     action: "Explore Android",
@@ -617,7 +617,7 @@ export const detailPages = {
     milestoneIntro:
       "FilterTube has native apps for Android and for iPhone and iPad. How you install them differs.",
     milestones: [
-      "Android phones and tablets: install from Google Play. No invitation or email is needed.",
+      "Android phones and tablets: install from Google Play.",
       "iPhone and iPad: install directly with SideStore or AltStore while the App Store version is delayed by trouble on Apple's side.",
       "Android TV uses the same Google Play listing. See the Android page for TV details.",
     ],
@@ -951,7 +951,7 @@ export const detailPages = {
     milestoneIntro:
       "Phones, tablets and TVs share one app. Here is what is available now and what comes next.",
     milestones: [
-      "Phone and tablet: public on Google Play. No invitation or email needed.",
+      "Phone and tablet: public on Google Play.",
       "Sangeet, Notes, Auto-sync and Offline Media are in the current app.",
       "Android TV: on the same Google Play listing, with a TV APK on every GitHub release.",
       "In the app since 3.6.2: Kriti and Uljhan, the rebuilt Study planner, Ask a parent, and the Sangeet, Clips, Following and Saved names in every language.",
@@ -1170,7 +1170,7 @@ export const detailPages = {
     milestoneTitle: "Choose where your child watches",
     milestoneIntro: "Kids works on every FilterTube platform. How you install it differs.",
     milestones: [
-      "Android phones and tablets: the custom Main and Kids app is on Google Play. No invitation or email is needed.",
+      "Android phones and tablets: the custom Main and Kids app is on Google Play.",
       "Browser extension: adds filtering to supported Kids pages. Use the full settings page to manage profiles and Kids rules.",
       "iPhone and iPad: Kids viewing and family controls are included. Trouble on Apple's side delays the App Store version; until then, install with SideStore, or AltStore.",
       "Android TV: Kids viewing, profiles, PINs and Kids controls, on the same Google Play listing. Ask a parent on TV comes in a later update. Fire TV compatibility is planned.",

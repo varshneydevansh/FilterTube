@@ -137,7 +137,7 @@ export const platforms = [
   {
     id: "android",
     name: "Android phones and tablets",
-    detail: "Native app with Main, Kids and the Sangeet music space. Public on Google Play; no invitation needed.",
+    detail: "Native app with Main, Kids and the Sangeet music space. Public on Google Play.",
     installs: [{ label: "Google Play", href: links.googlePlay }],
   },
   {
@@ -225,10 +225,6 @@ export const faqGroups = [
       {
         q: "How do I start?",
         a: "Install the app or the browser extension, add one channel or word, then check the result. In the browser, refresh the page after your first rule. Add profiles, PINs and Kids rules when you need them.",
-      },
-      {
-        q: "Do I need an invitation for Android?",
-        a: "No. Install FilterTube from its public Google Play page. No invitation or email needed. The APK on GitHub is the same build, for phones without Google Play.",
       },
       {
         q: "What does Exact mean?",

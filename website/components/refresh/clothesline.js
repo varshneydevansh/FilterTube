@@ -13,12 +13,14 @@ const videos = [
   ["cat", "Cats against cucumbers", "Short · Big Bites", "short"],
 ];
 const rules = [["ad", "Ads"], ["prank", "The word “prank”"], ["larry", "Loud Larry’s channel"], ["short", "Shorts"]];
+const trusted = ["dal", "bridge"];
 
 /** A feed hung out on a line: pick what should go, and it drops off. Sits at the foot of the home hero. */
 export function Clothesline() {
   const line = useRef(null);
   const [size, setSize] = useState(null);
   const [off, setOff] = useState([]);
+  const [only, setOnly] = useState(false);
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect.width));
@@ -35,7 +37,8 @@ export function Clothesline() {
   const y = (x) => top + sag * (1 - ((x - W / 2) / (W / 2)) ** 2);
   const rope = `M-20 ${y(-20)} Q${W / 2} ${top + sag * 2} ${W + 20} ${y(W + 20)}`;
   const place = (count, index) => W / 2 + (index - (count - 1) / 2) * (width + gap);
-  const live = videos.filter((video) => !off.includes(video[3]));
+  const gets = ([id, , , rule]) => (only ? trusted.includes(id) : !off.includes(rule));
+  const live = videos.filter(gets);
   const gone = videos.length - live.length;
 
   return (
@@ -46,8 +49,8 @@ export function Clothesline() {
           <path d={rope} fill="none" stroke="#a98be6" strokeDasharray="26 9" strokeLinecap="round" strokeWidth="1.6" />
         </svg>
         {videos.map((video, index) => {
-          const [id, title, channel, rule] = video;
-          const hidden = off.includes(rule);
+          const [id, title, channel] = video;
+          const hidden = !gets(video);
           const x = hidden ? place(videos.length, index) : place(live.length, live.indexOf(video));
           const transform = hidden
             ? `translate(${x - width / 2}px,${y(x) + 266}px) rotate(${index % 2 ? 24 : -24}deg)`
@@ -72,10 +75,11 @@ export function Clothesline() {
           <p id="try-rules">Try it. What should go?</p>
           <div aria-labelledby="try-rules" className="chips" role="group">
             {rules.map(([id, label]) => (
-              <button aria-pressed={off.includes(id)} key={id} onClick={() => setOff((now) => (now.includes(id) ? now.filter((rule) => rule !== id) : [...now, id]))} type="button">{label}</button>
+              <button aria-pressed={!only && off.includes(id)} key={id} onClick={() => { setOnly(false); setOff((now) => (now.includes(id) && !only ? now.filter((rule) => rule !== id) : only ? [id] : [...now, id])); }} type="button">{label}</button>
             ))}
+            <button aria-pressed={only} className="only" onClick={() => setOnly((now) => !now)} type="button">Allow only two channels</button>
           </div>
-          <output>{!gone ? `${live.length} videos on the line.` : off.length === rules.length ? "What’s left is yours." : `${gone} gone. ${live.length} left on the line.`}</output>
+          <output>{only ? "Only Nani’s Kitchen and Small Physics get in." : !gone ? `${live.length} videos on the line.` : off.length === rules.length ? "What’s left is yours." : `${gone} gone. ${live.length} left on the line.`}</output>
         </div>
         <img alt="Uljhan, a friendly purple tangle" className="u" height="460" loading="lazy" src="/refresh/m-ub01.webp" width="405" />
       </div>

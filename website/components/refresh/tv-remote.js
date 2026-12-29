@@ -6,7 +6,7 @@ import { useState } from "react";
 const shows = [["dal", "Dal the way my nani makes it"], ["bridge", "How bridges stay up"], ["tabla", "Tabla for beginners"], ["burger", "Stacking the biggest burger"], ["cat", "Cats against cucumbers"], ["pie", "Office pie prank"]];
 const moves = [["Up", ArrowUp, 0, -1], ["Left", ArrowLeft, -1, 0], ["Right", ArrowRight, 1, 0], ["Down", ArrowDown, 0, 1]];
 
-/** A small working model of the coming phone remote: the phone's buttons move the choice on the TV. */
+/** A small working model of the TV app: the remote's arrows move the choice on the screen. */
 export function TvRemote() {
   const [at, setAt] = useState(1);
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function TvRemote() {
         </div>
       </div>
       <div className="handset">
-        <div aria-label="Example phone remote" className="pad" role="group">
+        <div aria-label="Example TV remote" className="pad" role="group">
           {moves.map(([label, Icon, dx, dy]) => <button aria-label={label} className={label.toLowerCase()} key={label} onClick={() => move(dx, dy)} type="button"><Icon aria-hidden="true" size={22} weight="bold" /></button>)}
           <button className="ok" onClick={() => setOpen((now) => !now)} type="button">{open ? "Back" : "OK"}</button>
         </div>
