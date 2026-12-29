@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  ArrowRight,
   ArrowUpRight,
   DeviceMobile,
   Play,
@@ -24,12 +23,10 @@ import {
   androidPlayStoreHref,
   demoVideoHref,
   browserLinks,
-  detailPages,
   docsHref,
   githubHref,
   heroVideoUrl,
   homeCapabilityCards,
-  homeAppCards,
   homeQuickSteps,
   homeStoryNotes,
   homeTechnicalFeatures,
@@ -54,53 +51,6 @@ function BrowserRow() {
         </a>
       ))}
     </nav>
-  );
-}
-
-function AppReleaseStatusSection() {
-
-  return (
-    <section className="px-4 py-10 md:px-6 md:py-14">
-      <div className="mx-auto max-w-[1400px]">
-        <Reveal>
-          <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
-            {homeAppCards.map((card) => {
-              return (
-                <article
-                  className="ft-app-release-card ft-platform-theme ft-platform-surface relative isolate min-h-[22rem] overflow-hidden rounded-[2rem] border p-6 shadow-[var(--shadow-diffuse)] md:p-7"
-                  data-tone={detailPages[card.platform].tone}
-                  key={card.title}
-                >
-                  <div className="relative z-10 flex h-full flex-col sm:max-w-[62%]">
-                    <h2 className="text-balance font-display text-3xl tracking-[-0.055em] text-[var(--color-ink)] md:text-4xl">
-                      {card.title}
-                    </h2>
-                    <p className="mb-6 mt-4 text-sm leading-7 text-[var(--color-muted)]">
-                      {card.body}
-                    </p>
-                    <Link
-                      className="ft-platform-action mt-auto inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition hover:-translate-y-0.5"
-                      href={card.href}
-                    >
-                      {card.action}
-                      <ArrowUpRight aria-hidden="true" size={16} weight="light" />
-                    </Link>
-                  </div>
-                  <img
-                    alt={card.imageAlt}
-                    className={`ft-app-release-art absolute hidden sm:block -bottom-2 -right-8 h-[62%] w-[54%] object-contain object-bottom drop-shadow-[0_24px_30px_rgba(39,48,48,0.22)] sm:-right-5 sm:h-[72%] ${card.imageClass || ""}`}
-                    src={card.image}
-                    width={768}
-                    height={512}
-                    loading="lazy"
-                  />
-                </article>
-              );
-            })}
-          </div>
-        </Reveal>
-      </div>
-    </section>
   );
 }
 
@@ -281,7 +231,6 @@ export default function HomePage() {
 
       <div id="platforms">
         <DeviceStrip />
-        <AppReleaseStatusSection />
       </div>
 
       <DeviceSyncSection />
@@ -417,7 +366,7 @@ export default function HomePage() {
                     <Link className="underline underline-offset-4" href="/ios#install">
                       iPhone guide
                     </Link>{" "}
-                    walks you through it.
+                    walks you through it. You need a computer and a cable once, about 15 minutes, then a quick refresh every week.
                   </p>
                   <div className="mt-4 flex flex-wrap gap-3">
                     <a
